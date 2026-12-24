@@ -1,0 +1,720 @@
+name: Release Koda Term Desktop
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: 'release-${{ github.ref }}'
+  cancel-in-progress: false
+
+env:
+  PACKAGE_MANAGER: bun
+  GOPRIVATE: github.com/kodahq-cloud/*
+
+jobs:
+  prepare-version:
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.version_step.outputs.version }}
+      tag_name: ${{ steps.version_step.outputs.tag_name }}
+      target_branch: ${{ steps.version_step.outputs.target_branch }}
+      is_main: ${{ steps.version_step.outputs.is_main }}
+      changelog: ${{ steps.version_step.outputs.changelog }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract Tag, Version, and Check main
+        id: version_step
+        run: |
+          TAG_NAME="${GITHUB_REF_NAME}"
+          VERSION="${TAG_NAME#v}"
+          echo "Processing Release for Tag: $TAG_NAME (Version: $VERSION)"
+          echo "tag_name=$TAG_NAME" >> "$GITHUB_OUTPUT"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+          git fetch origin main:refs/remotes/origin/main 2>/dev/null || true
+          echo "target_branch=main" >> "$GITHUB_OUTPUT"
+
+          if git merge-base --is-ancestor "${{ github.sha }}" origin/main; then
+            echo "is_main=true" >> "$GITHUB_OUTPUT"
+            echo "Verified: Tag $TAG_NAME is on main."
+          else
+            echo "is_main=false" >> "$GITHUB_OUTPUT"
+            echo "Tag $TAG_NAME (${{ github.sha }}) is not on main. Skipping build."
+          fi
+
+          TAG_MSG=$(git for-each-ref --format='%(contents)' "refs/tags/${TAG_NAME}" 2>/dev/null | sed '/^-----BEGIN PGP SIGNATURE-----/,$d' | sed -e 's/[[:space:]]*$//' || true)
+          if [ -n "$TAG_MSG" ]; then
+            {
+              echo "changelog<<CHANGELOG_EOF"
+              echo "$TAG_MSG"
+              echo "CHANGELOG_EOF"
+            } >> "$GITHUB_OUTPUT"
+          else
+            PREV_TAG=$(git describe --tags --abbrev=0 "${TAG_NAME}^" 2>/dev/null || true)
+            if [ -n "$PREV_TAG" ]; then
+              COMMITS=$(git log --no-merges --pretty=format:"- %s" "${PREV_TAG}..HEAD" | grep -v "^- publish: version " | head -n 30 || true)
+            else
+              COMMITS=$(git log --no-merges -n 20 --pretty=format:"- %s" | grep -v "^- publish: version " || true)
+            fi
+            if [ -z "$COMMITS" ]; then
+              COMMITS="- Release ${TAG_NAME}"
+            fi
+            {
+              echo "changelog<<CHANGELOG_EOF"
+              echo "### What's New in ${TAG_NAME}"
+              echo ""
+              echo "$COMMITS"
+              echo "CHANGELOG_EOF"
+            } >> "$GITHUB_OUTPUT"
+          fi
+
+  sync-version:
+    needs: prepare-version
+    if: needs.prepare-version.outputs.is_main == 'true'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    outputs:
+      commit_sha: ${{ steps.sync_step.outputs.commit_sha }}
+    steps:
+      - name: Checkout target branch
+        uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ needs.prepare-version.outputs.target_branch }}
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Setup Go
+        uses: actions/setup-go@v7.1.0
+        with:
+          go-version-file: 'go.mod'
+          check-latest: false
+
+      - name: Cache Wails v3 CLI
+        id: wails-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/go/bin/wails3
+          key: wails3-v3.2.0-${{ runner.os }}-${{ runner.arch }}
+
+      - name: Install Wails v3 CLI
+        run: |
+          if [ "${{ steps.wails-cache.outputs.cache-hit }}" != "true" ]; then
+            for i in 1 2 3; do
+              if CGO_ENABLED=0 go install github.com/wailsapp/wails/v3/cmd/wails3@v3.2.0; then
+                break
+              fi
+              if [ "$i" -eq 3 ]; then
+                exit 1
+              fi
+              echo "Attempt $i failed, retrying in 5s..."
+              sleep 5
+            done
+          fi
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+
+      - name: Sync Version across Config and Tag
+        id: sync_step
+        run: |
+          VERSION="${{ needs.prepare-version.outputs.version }}"
+          TAG_NAME="${{ needs.prepare-version.outputs.tag_name }}"
+          TARGET_BRANCH="${{ needs.prepare-version.outputs.target_branch }}"
+
+          python3 -c "
+          import re
+          with open('build/config.yml', 'r') as f:
+              content = f.read()
+          pattern = r'(info:\s*\n(?:[ \t]+.*\n)*?[ \t]+version:\s*[\"\'\']).*?([\"\'\'][ \t]*(?:#.*)?)'
+          new_content = re.sub(pattern, rf'\g<1>${VERSION}\g<2>', content, count=1)
+          with open('build/config.yml', 'w') as f:
+              f.write(new_content)
+          "
+          echo "==> Updated build/config.yml with version: $VERSION"
+
+          make update-asset
+
+          git config --local user.name "github-actions[bot]"
+          git config --local user.email "github-actions[bot]@users.noreply.github.com"
+
+          if git diff --quiet && git diff --staged --quiet; then
+            echo "==> No changes detected. Version already up-to-date."
+          else
+            git add -A
+            git commit -m "publish: version ${VERSION}"
+            git push origin "$TARGET_BRANCH"
+            git tag -f "$TAG_NAME"
+            git push origin "refs/tags/${TAG_NAME}" --force
+          fi
+
+          COMMIT_SHA=$(git rev-parse HEAD)
+          echo "commit_sha=$COMMIT_SHA" >> "$GITHUB_OUTPUT"
+
+  typecheck:
+    needs:
+      - prepare-version
+      - sync-version
+    if: needs.prepare-version.outputs.is_main == 'true'
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ needs.sync-version.outputs.commit_sha }}
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+
+      - name: Cache Bun & frontend dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ${{ env.HOME }}/.bun/install/cache
+            frontend/node_modules
+          key: bun-linux-${{ hashFiles('frontend/bun.lock') }}
+          restore-keys: |
+            bun-linux-
+
+      - name: Install & Typecheck Frontend
+        working-directory: frontend
+        run: |
+          bun install --frozen-lockfile
+          bun run typecheck
+
+  build-linux:
+    needs:
+      - prepare-version
+      - sync-version
+    if: needs.prepare-version.outputs.is_main == 'true'
+    runs-on: ubuntu-24.04
+    env:
+      GIT_COMMITTER_NAME: "github-actions[bot]"
+      GIT_COMMITTER_EMAIL: "github-actions[bot]@users.noreply.github.com"
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ needs.sync-version.outputs.commit_sha }}
+
+      - name: Setup Go
+        uses: actions/setup-go@v7.1.0
+        with:
+          go-version-file: 'go.mod'
+          check-latest: false
+
+      - name: Cache Wails v3 CLI
+        id: wails-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/go/bin/wails3
+          key: wails3-v3.2.0-${{ runner.os }}-${{ runner.arch }}
+
+      - name: Install Wails v3 CLI
+        run: |
+          if [ "${{ steps.wails-cache.outputs.cache-hit }}" != "true" ]; then
+            CGO_ENABLED=0 go install github.com/wailsapp/wails/v3/cmd/wails3@v3.2.0
+          fi
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+
+      - name: Install Linux GTK4 / WebKitGTK build dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends libgtk-4-dev libwebkitgtk-6.0-dev pkg-config
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+
+      - name: Resolve cache paths
+        id: cache-paths
+        shell: bash
+        run: |
+          echo "gomodcache=$(go env GOMODCACHE)" >> "$GITHUB_OUTPUT"
+          echo "gocache=$(go env GOCACHE)" >> "$GITHUB_OUTPUT"
+          echo "buncache=${HOME}/.bun/install/cache" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Go modules & build cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ${{ steps.cache-paths.outputs.gomodcache }}
+            ${{ steps.cache-paths.outputs.gocache }}
+          key: go-linux-${{ hashFiles('go.sum') }}
+          restore-keys: |
+            go-linux-
+
+      - name: Cache Bun & frontend dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ${{ steps.cache-paths.outputs.buncache }}
+            frontend/node_modules
+          key: bun-linux-${{ hashFiles('frontend/bun.lock') }}
+          restore-keys: |
+            bun-linux-
+
+      - name: Configure Git for private Go modules
+        shell: bash
+        env:
+          GH_PAT: ${{ secrets.GH_PAT }}
+        run: |
+          if [ -n "$GH_PAT" ]; then
+            git config --global url."https://x-access-token:${GH_PAT}@github.com/".insteadOf "https://github.com/"
+          fi
+
+      - name: Setup .env from ENV_FILE secret
+        shell: bash
+        env:
+          ENV_FILE: ${{ secrets.ENV_FILE }}
+        run: |
+          if [ -n "$ENV_FILE" ]; then
+            printf '%s\n' "$ENV_FILE" > .env
+            grep -E '^(GRPC_SERVER_ADDR|GRPC_USE_TLS|APP_ENV)=' .env >> "$GITHUB_ENV" || true
+          fi
+
+      - name: Build Linux & Package (.deb / .rpm)
+        env:
+          GOARCH: amd64
+          VERSION: ${{ needs.prepare-version.outputs.version }}
+        run: |
+          wails3 task linux:build
+          wails3 task linux:generate:deb
+          wails3 task linux:generate:rpm
+          mv "bin/koda-term.deb" "bin/koda-term_${VERSION}_linux_amd64.deb"
+          mv "bin/koda-term.rpm" "bin/koda-term-${VERSION}-1.x86_64.rpm"
+
+      - name: Upload Linux Artifacts
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: linux-artifacts
+          path: |
+            bin/koda-term_${{ needs.prepare-version.outputs.version }}_linux_amd64.deb
+            bin/koda-term-${{ needs.prepare-version.outputs.version }}-1.x86_64.rpm
+          if-no-files-found: error
+
+  build-windows:
+    needs:
+      - prepare-version
+      - sync-version
+    if: needs.prepare-version.outputs.is_main == 'true'
+    runs-on: ubuntu-24.04
+    env:
+      GIT_COMMITTER_NAME: "github-actions[bot]"
+      GIT_COMMITTER_EMAIL: "github-actions[bot]@users.noreply.github.com"
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ needs.sync-version.outputs.commit_sha }}
+
+      - name: Setup Go
+        uses: actions/setup-go@v7.1.0
+        with:
+          go-version-file: 'go.mod'
+          check-latest: false
+
+      - name: Cache Wails v3 CLI
+        id: wails-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/go/bin/wails3
+          key: wails3-v3.2.0-${{ runner.os }}-${{ runner.arch }}
+
+      - name: Install Wails v3 CLI
+        run: |
+          if [ "${{ steps.wails-cache.outputs.cache-hit }}" != "true" ]; then
+            CGO_ENABLED=0 go install github.com/wailsapp/wails/v3/cmd/wails3@v3.2.0
+          fi
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+
+      - name: Install NSIS
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends nsis
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+
+      - name: Resolve cache paths
+        id: cache-paths
+        shell: bash
+        run: |
+          echo "gomodcache=$(go env GOMODCACHE)" >> "$GITHUB_OUTPUT"
+          echo "gocache=$(go env GOCACHE)" >> "$GITHUB_OUTPUT"
+          echo "buncache=${HOME}/.bun/install/cache" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Go modules & build cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ${{ steps.cache-paths.outputs.gomodcache }}
+            ${{ steps.cache-paths.outputs.gocache }}
+          key: go-windows-${{ hashFiles('go.sum') }}
+          restore-keys: |
+            go-windows-
+
+      - name: Cache Bun & frontend dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ${{ steps.cache-paths.outputs.buncache }}
+            frontend/node_modules
+          key: bun-windows-${{ hashFiles('frontend/bun.lock') }}
+          restore-keys: |
+            bun-windows-
+
+      - name: Configure Git for private Go modules
+        shell: bash
+        env:
+          GH_PAT: ${{ secrets.GH_PAT }}
+        run: |
+          if [ -n "$GH_PAT" ]; then
+            git config --global url."https://x-access-token:${GH_PAT}@github.com/".insteadOf "https://github.com/"
+          fi
+
+      - name: Setup .env from ENV_FILE secret
+        shell: bash
+        env:
+          ENV_FILE: ${{ secrets.ENV_FILE }}
+        run: |
+          if [ -n "$ENV_FILE" ]; then
+            printf '%s\n' "$ENV_FILE" > .env
+            grep -E '^(GRPC_SERVER_ADDR|GRPC_USE_TLS|APP_ENV)=' .env >> "$GITHUB_ENV" || true
+          fi
+
+      - name: Build Windows Installers (amd64 & arm64)
+        env:
+          VERSION: ${{ needs.prepare-version.outputs.version }}
+        run: |
+          for arch in amd64 arm64; do
+            wails3 task windows:package ARCH="$arch"
+            mv "bin/koda-term-${arch}-installer.exe" "bin/koda-term-${VERSION}-windows-${arch}-installer.exe"
+          done
+
+      - name: Upload Windows Artifacts
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: windows-artifacts
+          path: |
+            bin/koda-term-${{ needs.prepare-version.outputs.version }}-windows-amd64-installer.exe
+            bin/koda-term-${{ needs.prepare-version.outputs.version }}-windows-arm64-installer.exe
+          if-no-files-found: error
+
+  build-macos:
+    needs:
+      - prepare-version
+      - sync-version
+    if: needs.prepare-version.outputs.is_main == 'true'
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ needs.sync-version.outputs.commit_sha }}
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+
+      - name: Resolve cache paths
+        id: cache-paths
+        shell: bash
+        run: |
+          if command -v go >/dev/null 2>&1; then
+            echo "gomodcache=$(go env GOMODCACHE)" >> "$GITHUB_OUTPUT"
+            echo "gocache=$(go env GOCACHE)" >> "$GITHUB_OUTPUT"
+          else
+            echo "gomodcache=${HOME}/go/pkg/mod" >> "$GITHUB_OUTPUT"
+            echo "gocache=${HOME}/Library/Caches/go-build" >> "$GITHUB_OUTPUT"
+          fi
+          echo "buncache=${HOME}/.bun/install/cache" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Go modules & build cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ${{ steps.cache-paths.outputs.gomodcache }}
+            ${{ steps.cache-paths.outputs.gocache }}
+          key: go-macos-${{ runner.arch }}-${{ hashFiles('go.sum') }}
+          restore-keys: |
+            go-macos-${{ runner.arch }}-
+
+      - name: Cache Bun & frontend dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ${{ steps.cache-paths.outputs.buncache }}
+            frontend/node_modules
+          key: bun-macos-${{ runner.arch }}-${{ hashFiles('frontend/bun.lock') }}
+          restore-keys: |
+            bun-macos-${{ runner.arch }}-
+
+      - name: Configure Git for private Go modules
+        shell: bash
+        env:
+          GH_PAT: ${{ secrets.GH_PAT }}
+        run: |
+          if [ -n "$GH_PAT" ]; then
+            git config --global url."https://x-access-token:${GH_PAT}@github.com/".insteadOf "https://github.com/"
+          fi
+
+      - name: Setup .env from ENV_FILE secret
+        shell: bash
+        env:
+          ENV_FILE: ${{ secrets.ENV_FILE }}
+        run: |
+          if [ -n "$ENV_FILE" ]; then
+            printf '%s\n' "$ENV_FILE" > .env
+            grep -E '^(GRPC_SERVER_ADDR|GRPC_USE_TLS|APP_ENV)=' .env >> "$GITHUB_ENV" || true
+          fi
+
+      - name: Build macOS
+        uses: tss182/action-wails3-macos@v1.0.1
+        with:
+          app-name: koda-term
+          version: ${{ needs.prepare-version.outputs.version }}
+          package-manager: bun
+          wails-version: v3.2.0
+          universal: "true"
+          zip-app: "false"
+          dmg-fail-on-error: "true"
+
+      - name: Upload macOS Artifacts
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: macos-artifacts
+          path: |
+            bin/koda-term-${{ needs.prepare-version.outputs.version }}-macos.dmg
+          if-no-files-found: error
+
+  upload-r2:
+    needs:
+      - prepare-version
+      - typecheck
+      - build-linux
+      - build-windows
+      - build-macos
+    if: needs.prepare-version.outputs.is_main == 'true'
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Download all build artifacts
+        uses: actions/download-artifact@v8.0.2
+        with:
+          path: dist-release
+          merge-multiple: true
+
+      - name: Sign Windows Installers
+        env:
+          WINDOWS_PFX_BASE64: ${{ secrets.WINDOWS_PFX_BASE64 }}
+          WINDOWS_PFX_PASSWORD: ${{ secrets.WINDOWS_PFX_PASSWORD }}
+        run: |
+          if [ -z "$WINDOWS_PFX_BASE64" ]; then
+            echo "Skipping Windows code signing: WINDOWS_PFX_BASE64 secret is not set."
+            exit 0
+          fi
+          if [ -z "$WINDOWS_PFX_PASSWORD" ]; then
+            echo "Error: WINDOWS_PFX_PASSWORD secret is required when WINDOWS_PFX_BASE64 is set." >&2
+            exit 1
+          fi
+
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq osslsigncode
+
+          PFX_FILE=$(mktemp /tmp/win-cert-XXXXXX.pfx)
+          trap 'rm -f "$PFX_FILE"' EXIT
+          printf '%s' "$WINDOWS_PFX_BASE64" | base64 -d > "$PFX_FILE"
+
+          for exe in dist-release/*.exe; do
+            [ -f "$exe" ] || continue
+            echo "Signing $exe..."
+            osslsigncode sign \
+              -pkcs12 "$PFX_FILE" \
+              -pass "$WINDOWS_PFX_PASSWORD" \
+              -n "Koda Term" \
+              -h sha256 \
+              -ts http://timestamp.digicert.com \
+              -in "$exe" \
+              -out "${exe}.signed"
+            mv "${exe}.signed" "$exe"
+          done
+
+      - name: Generate SHA256 Checksums
+        run: |
+          cd dist-release
+          find . -maxdepth 1 -type f ! -name 'checksums.txt' -exec sha256sum {} + > checksums.txt
+          ls -lh
+          cat checksums.txt
+
+      - name: Upload to S3-compatible storage (Cloudflare R2)
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: ${{ vars.R2_REGION || 'auto' }}
+          R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+          R2_PREFIX: ${{ vars.R2_PREFIX || 'term' }}
+          TAG_NAME: ${{ needs.prepare-version.outputs.tag_name }}
+        run: |
+          for var in AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY R2_ENDPOINT R2_BUCKET; do
+            if [ -z "${!var}" ]; then
+              echo "Error: Required secret $var is not set" >&2
+              exit 1
+            fi
+          done
+
+          PREFIX="${R2_PREFIX%/}"
+          aws s3 sync dist-release/ "s3://${R2_BUCKET}/${PREFIX}/${TAG_NAME}/" --endpoint-url "${R2_ENDPOINT}"
+          aws s3 sync dist-release/ "s3://${R2_BUCKET}/${PREFIX}/latest/" --endpoint-url "${R2_ENDPOINT}" --delete
+
+      - name: Publish Release Metadata to API Server
+        env:
+          API_BASE_URL: ${{ secrets.API_BASE_URL || vars.API_BASE_URL || 'https://api.kodahq.cloud' }}
+          RELEASE_PUBLISH_SECRET: ${{ secrets.RELEASE_PUBLISH_SECRET }}
+          R2_PREFIX: ${{ vars.R2_PREFIX || 'term' }}
+          R2_PUBLIC_BASE_URL: ${{ vars.R2_PUBLIC_BASE_URL }}
+          TAG_NAME: ${{ needs.prepare-version.outputs.tag_name }}
+          VERSION: ${{ needs.prepare-version.outputs.version }}
+          RELEASE_CHANGELOG: ${{ needs.prepare-version.outputs.changelog }}
+        run: |
+          if [ -z "$API_BASE_URL" ] || [ -z "$RELEASE_PUBLISH_SECRET" ]; then
+            echo "Skipping API release publish: API_BASE_URL or RELEASE_PUBLISH_SECRET not configured."
+            exit 0
+          fi
+
+          python3 - <<'PY' > release_payload.json
+          import json, os, pathlib
+
+          dist_dir = pathlib.Path("dist-release")
+          checksums = {}
+          cs_file = dist_dir / "checksums.txt"
+          if cs_file.exists():
+              for line in cs_file.read_text().splitlines():
+                  parts = line.strip().split()
+                  if len(parts) >= 2:
+                      fname = parts[-1].lstrip("./")
+                      checksums[fname] = parts[0]
+
+          prefix = os.environ.get("R2_PREFIX", "term").strip("/")
+          tag = os.environ["TAG_NAME"]
+          version = os.environ["VERSION"]
+          public_base = os.environ.get("R2_PUBLIC_BASE_URL", "").strip().rstrip("/")
+
+          downloads = []
+          for p in sorted(dist_dir.iterdir()):
+              if not p.is_file() or p.name == "checksums.txt":
+                  continue
+              name = p.name
+              lower = name.lower()
+              if lower.endswith(".deb"):
+                  platform, arch, pkg = "linux", "arm64" if "arm64" in lower else "x64", "deb"
+              elif lower.endswith(".rpm"):
+                  platform, arch, pkg = "linux", "arm64" if "aarch64" in lower or "arm64" in lower else "x64", "rpm"
+              elif lower.endswith(".appimage"):
+                  platform, arch, pkg = "linux", "arm64" if "arm64" in lower else "x64", "appimage"
+              elif lower.endswith(".exe"):
+                  platform, arch, pkg = "windows", "arm64" if "arm64" in lower else "x64", "exe"
+              elif lower.endswith(".msi"):
+                  platform, arch, pkg = "windows", "arm64" if "arm64" in lower else "x64", "msi"
+              elif lower.endswith(".dmg"):
+                  platform, pkg = "macos", "dmg"
+                  if "arm64" in lower:
+                      arch = "arm64"
+                  elif "amd64" in lower or "x64" in lower or "x86_64" in lower:
+                      arch = "x64"
+                  else:
+                      arch = "universal"
+              else:
+                  continue
+
+              obj_key = f"{prefix}/{tag}/{name}" if prefix else f"{tag}/{name}"
+              url = f"{public_base}/{obj_key}" if public_base else obj_key
+              downloads.append({
+                  "platform": platform,
+                  "arch": arch,
+                  "package_type": pkg,
+                  "file_name": name,
+                  "download_url": url,
+                  "file_size_bytes": p.stat().st_size,
+                  "checksum_sha256": checksums.get(name, ""),
+              })
+
+          payload = {
+              "version": version,
+              "title": f"Koda Term Desktop v{version}",
+              "changelog": os.environ.get("RELEASE_CHANGELOG", "").strip() or f"Release v{version}",
+              "is_latest": True,
+              "downloads": downloads,
+          }
+          print(json.dumps(payload))
+          PY
+
+          curl -fsS -X POST "${API_BASE_URL%/}/v1/platform/releases/publish" \
+            -H "Content-Type: application/json" \
+            -H "X-Release-Secret: ${RELEASE_PUBLISH_SECRET}" \
+            --data-binary @release_payload.json
+
+      - name: Update Homebrew Tap
+        env:
+          GH_PAT: ${{ secrets.GH_PAT }}
+          VERSION: ${{ needs.prepare-version.outputs.version }}
+          TAP_REPO: kodahq-cloud/homebrew-tap
+          TAP_BRANCH: master
+          CASK_PATH: Casks/koda-term.rb
+          DMG_NAME: koda-term-${{ needs.prepare-version.outputs.version }}-macos.dmg
+        run: |
+          if [ -z "$GH_PAT" ]; then
+            echo "Skipping Homebrew tap update: GH_PAT secret is not configured."
+            exit 0
+          fi
+
+          DMG_SHA256="$(awk -v target="$DMG_NAME" '{ f = $NF; sub(/^\.\//, "", f); if (f == target) { print $1; exit } }' dist-release/checksums.txt)"
+          if [ -z "$DMG_SHA256" ]; then
+            echo "Error: SHA-256 for ${DMG_NAME} not found in dist-release/checksums.txt" >&2
+            exit 1
+          fi
+
+          rm -rf /tmp/homebrew-tap
+          AUTH_HEADER="$(printf 'x-access-token:%s' "$GH_PAT" | base64 -w0)"
+          git -c http.extraheader="AUTHORIZATION: basic ${AUTH_HEADER}" clone --depth 1 --branch "$TAP_BRANCH" "https://github.com/${TAP_REPO}.git" /tmp/homebrew-tap
+
+          if [ ! -f "/tmp/homebrew-tap/${CASK_PATH}" ]; then
+            echo "Skipping Homebrew tap update: ${CASK_PATH} does not exist yet."
+            exit 0
+          fi
+
+          python3 - "$DMG_SHA256" <<'PY'
+          import os, pathlib, re, sys
+
+          sha = sys.argv[1]
+          version = os.environ["VERSION"]
+          cask_file = pathlib.Path("/tmp/homebrew-tap") / os.environ["CASK_PATH"]
+          content = cask_file.read_text()
+
+          content, n_ver = re.subn(r'(^\s*version\s+)"[^"]+"', rf'\1"{version}"', content, count=1, flags=re.MULTILINE)
+          content, n_sha = re.subn(r'(^\s*sha256\s+)(?::no_check|"[^"]+")(?:\s*#.*)?', rf'\1"{sha}"', content, count=1, flags=re.MULTILINE)
+
+          if n_ver != 1 or n_sha != 1:
+              raise SystemExit(f"Failed to update cask {cask_file}: matched version={n_ver}, sha256={n_sha}")
+
+          cask_file.write_text(content)
+          PY
+
+          cd /tmp/homebrew-tap
+          if git diff --quiet -- "$CASK_PATH"; then
+            echo "Homebrew cask ${CASK_PATH} is already up to date (v${VERSION})."
+            exit 0
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "$CASK_PATH"
+          git commit -m "chore: update koda-term to v${VERSION}"
+          git -c http.extraheader="AUTHORIZATION: basic ${AUTH_HEADER}" push origin "$TAP_BRANCH"

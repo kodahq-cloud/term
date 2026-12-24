@@ -1,0 +1,166 @@
+.PHONY: help dev dev-app app desktop run install deps frontend check \
+	build build-app \
+	build\:all build-all build\:windows build-windows build\:macos build-macos build\:mac build-mac build\:mac\:dmg build-mac-dmg \
+	build\:deb build-deb build\:rpm build-rpm build\:appimage build-appimage \
+	tidy bindings update-assets update-asset reset\:sqlite reset-sqlite db\:reset reset-db clean
+
+WAILS ?= wails3
+BUN ?= bun
+APP_NAME ?= koda-term
+BIN_DIR ?= bin
+INSTALL_SCOPE ?= user
+
+ifeq ($(shell uname -s),Darwin)
+DB_DIR ?= $(HOME)/Library/Application Support/cloud.kodahq.term
+else
+DB_DIR ?= $(HOME)/.config/cloud.kodahq.term
+endif
+DB_FILE ?= $(DB_DIR)/koda-term.db
+
+# Default target
+all: help
+
+help:
+	@echo "Available commands:"
+	@echo "  make dev                 - Run desktop app with live reload (wails3 dev)"
+	@echo "  make install             - Install frontend dependencies (bun install)"
+	@echo "  make check               - Type-check frontend and vet Go backend"
+	@echo "  make build               - Build desktop application (wails3 build)"
+	@echo "  make build:all           - Build desktop app for all OS (Windows, macOS, Linux deb/rpm)"
+	@echo "  make build:windows       - Build desktop app for Windows (per-user NSIS installer)"
+	@echo "  make build:macos         - Build desktop app for macOS (universal binary)"
+	@echo "  make build:mac:dmg       - Build desktop app for macOS (DMG installer)"
+	@echo "  make build:deb           - Build desktop app for Linux (.deb package)"
+	@echo "  make build:rpm           - Build desktop app for Linux (.rpm package)"
+	@echo "  make build:appimage      - Build desktop app for Linux (AppImage)"
+	@echo "  make tidy                - Run go mod tidy"
+	@echo "  make bindings            - Generate Go-TypeScript bindings (wails3 task common:generate:bindings)"
+	@echo "  make update-assets       - Update build assets from build/config.yml"
+	@echo "  make reset:sqlite        - Reset local SQLite database"
+	@echo "  make clean               - Remove temporary build files"
+
+## Development
+install deps:
+	@cd frontend && $(BUN) install
+
+dev-app:
+	@echo "Starting desktop application with Wails..."
+	@WEBKIT_DISABLE_DMABUF_RENDERER=1 GDK_BACKEND=x11 XCURSOR_THEME=Adwaita XCURSOR_SIZE=24 $(WAILS) dev
+
+dev: dev-app
+app: dev-app
+desktop: dev-app
+run: dev-app
+
+frontend:
+	@cd frontend && $(BUN) run build
+
+check:
+	@cd frontend && $(BUN) x tsc --noEmit
+	@go vet ./...
+
+## Build
+build-app:
+	@echo "Building desktop app with Wails..."
+	@$(WAILS) build
+
+build: build-app
+
+build-all: build\:all
+build\:all:
+	@echo "Building desktop app for all platforms..."
+	@$(MAKE) build:windows
+	@$(MAKE) build:macos
+	@$(MAKE) build:deb
+	@$(MAKE) build:rpm
+	@echo "All builds completed! Artifacts saved in builds/"
+
+build-windows: build\:windows
+build\:windows:
+	@echo "Building desktop app for Windows (per-user NSIS installer)..."
+	@mkdir -p builds/windows
+	@$(WAILS) task windows:package GOOS=windows ARCH=amd64 INSTALL_SCOPE=$(INSTALL_SCOPE)
+	@cp -r $(BIN_DIR)/* builds/windows/ 2>/dev/null || true
+	@echo "Windows build saved to builds/windows/"
+
+build-macos: build\:macos
+build\:macos:
+	@echo "Building desktop app for macOS (universal)..."
+	@mkdir -p builds/macos
+	@$(WAILS) task darwin:package:universal
+	@cp -r $(BIN_DIR)/* builds/macos/ 2>/dev/null || true
+	@echo "macOS build saved to builds/macos/"
+
+build-mac: build\:macos
+build\:mac: build\:macos
+
+build-mac-dmg: build\:mac\:dmg
+build\:mac\:dmg:
+	@echo "Building macOS DMG package..."
+	@$(WAILS) task darwin:package:dmg
+
+build-deb: build\:deb
+build\:deb:
+	@echo "Building desktop app for Linux (deb package)..."
+	@mkdir -p builds/linux
+	@if [ "$$(uname -s)" = "Linux" ]; then \
+		$(WAILS) task linux:create:deb && \
+		cp -f $(BIN_DIR)/*.deb builds/linux/ && \
+		echo "Linux .deb package created in builds/linux/"; \
+	else \
+		echo "Note: Wails requires a Linux host to build Linux packages."; \
+	fi
+
+build-rpm: build\:rpm
+build\:rpm:
+	@echo "Building desktop app for Linux (rpm package)..."
+	@mkdir -p builds/linux
+	@if [ "$$(uname -s)" = "Linux" ]; then \
+		$(WAILS) task linux:create:rpm && \
+		cp -f $(BIN_DIR)/*.rpm builds/linux/ && \
+		echo "Linux .rpm package created in builds/linux/"; \
+	else \
+		echo "Note: Wails requires a Linux host to build Linux packages."; \
+	fi
+
+build-appimage: build\:appimage
+build\:appimage:
+	@echo "Building desktop app for Linux (AppImage)..."
+	@mkdir -p builds/linux
+	@if [ "$$(uname -s)" = "Linux" ]; then \
+		$(WAILS) task linux:create:appimage && \
+		cp -f $(BIN_DIR)/*.AppImage builds/linux/ 2>/dev/null || true; \
+		echo "Linux AppImage created in builds/linux/"; \
+	else \
+		echo "Note: Wails requires a Linux host to build Linux packages."; \
+	fi
+
+## Code Generation & Tooling
+tidy:
+	@echo "Tidying Go dependencies..."
+	@go mod tidy
+
+bindings:
+	@echo "==> Generating Wails bindings..."
+	@$(WAILS) task common:generate:bindings
+
+update-assets:
+	@echo "==> Updating build assets from build/config.yml..."
+	@$(WAILS) task common:update:build-assets
+
+update-asset: update-assets
+
+## Utilities
+reset\:sqlite:
+	@echo "==> Resetting local SQLite database..."
+	@rm -f "$(DB_FILE)" "$(DB_FILE)-wal" "$(DB_FILE)-shm"
+	@echo "==> SQLite database reset complete."
+
+reset-sqlite: reset\:sqlite
+db\:reset: reset\:sqlite
+reset-db: reset\:sqlite
+
+## Cleanup
+clean:
+	@echo "Cleaning temporary files..."
+	@rm -rf $(BIN_DIR) builds *.syso frontend/dist build/linux/appimage/build

@@ -1,0 +1,134 @@
+import { useCallback, useEffect, useState } from "react";
+import { logout as authLogout, restoreSession } from "./auth";
+import { insertWorkspace, listSnippets, listWorkspaces, renameWorkspace } from "./db";
+import HostsView from "./components/HostsView";
+import KeychainView from "./components/KeychainView";
+import SftpView from "./components/SftpView";
+import Login from "./components/Login";
+import { InvoicesPage, WorkspacePage } from "./components/Pages";
+import Sidebar from "./components/Sidebar";
+import TopBar from "./components/TopBar";
+import { isMac } from "./components/WindowControls";
+import { DEFAULT_SNIPPETS, Nav, Session, Snippet, Workspace, uid } from "./types";
+
+const ACTIVE_WS_KEY = "koda-term.active-workspace";
+
+export default function App() {
+  const [session, setSession] = useState<Session | null | undefined>(undefined); // undefined = restoring
+  const [nav, setNav] = useState<Nav>("hosts");
+  const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
+  const [activeWs, setActiveWs] = useState<string>(() => localStorage.getItem(ACTIVE_WS_KEY) ?? "default");
+  const [snippets, setSnippets] = useState<Snippet[]>(DEFAULT_SNIPPETS);
+  const [palette, setPalette] = useState(false);
+
+  const refreshWorkspaces = useCallback(async () => {
+    const ws = await listWorkspaces();
+    setWorkspaces(ws);
+    setActiveWs((cur) => (ws.some((w) => w.id === cur) ? cur : ws[0]?.id ?? "default"));
+    return ws;
+  }, []);
+
+  useEffect(() => {
+    refreshWorkspaces().catch(console.error);
+    listSnippets().then((s) => s.length && setSnippets(s)).catch(console.error);
+  }, [refreshWorkspaces]);
+
+  useEffect(() => localStorage.setItem(ACTIVE_WS_KEY, activeWs), [activeWs]);
+
+  useEffect(() => {
+    const h = (e: KeyboardEvent) => {
+      const mod = isMac ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey;
+      if (mod && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "p" && session) {
+        e.preventDefault();
+        setNav("hosts");
+        setPalette((p) => !p);
+      }
+    };
+    window.addEventListener("keydown", h);
+    return () => window.removeEventListener("keydown", h);
+  }, [session]);
+
+  useEffect(() => {
+    restoreSession().then(setSession);
+  }, []);
+
+  const startSession = async (s: Session) => {
+    setSession(s);
+    // First sign-in: name the untouched default workspace after the user.
+    const first = s.user.name.split(" ")[0];
+    const ws = await listWorkspaces();
+    const def = ws.find((w) => w.id === "default");
+    if (def && def.name === "Personal" && first) {
+      await renameWorkspace("default", `${first}'s Workspace`).catch(console.error);
+      await refreshWorkspaces();
+    }
+  };
+
+  const logout = () => {
+    authLogout();
+    setSession(null);
+    setNav("hosts");
+  };
+
+  const createWorkspace = async (name: string) => {
+    const w = { id: uid(), name };
+    await insertWorkspace(w).catch(console.error);
+    await refreshWorkspaces();
+    setActiveWs(w.id);
+    setNav("hosts");
+  };
+
+  if (session === undefined) return <div className="shell" />;
+
+  if (!session) {
+    return <Login onSuccess={startSession} />;
+  }
+
+  const active = workspaces.find((w) => w.id === activeWs);
+
+  return (
+    <div className="shell">
+      <TopBar
+        session={session}
+        onSearch={() => { setNav("hosts"); setPalette(true); }}
+        onLogout={logout}
+      />
+      <div className="body">
+        <Sidebar
+          nav={nav}
+          onNav={setNav}
+          workspaces={workspaces}
+          activeId={activeWs}
+          onSelectWorkspace={(id) => { setActiveWs(id); setNav("hosts"); }}
+          onCreateWorkspace={createWorkspace}
+        />
+        <main className="content">
+          {/* Kept mounted so open terminals survive switching menus */}
+          <div className="view" style={{ display: nav === "hosts" ? "flex" : "none" }}>
+            <HostsView
+              key={activeWs}
+              workspaceId={activeWs}
+              snippets={snippets}
+              isActive={nav === "hosts"}
+              paletteOpen={palette}
+              onPaletteClose={() => setPalette(false)}
+            />
+          </div>
+          {nav === "keychain" && <KeychainView key={activeWs} workspaceId={activeWs} />}
+          <div className="view" style={{ display: nav === "sftp" ? "flex" : "none" }}>
+            <SftpView key={activeWs} workspaceId={activeWs} isActive={nav === "sftp"} />
+          </div>
+          {nav === "workspace" && (
+            <WorkspacePage
+              key={activeWs}
+              workspace={active}
+              session={session}
+              onRename={async (n) => { await renameWorkspace(activeWs, n).catch(console.error); await refreshWorkspaces(); }}
+            />
+          )}
+          {nav === "invoices" && <InvoicesPage />}
+        </main>
+      </div>
+    </div>
+  );
+}

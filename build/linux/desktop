@@ -1,0 +1,13 @@
+[Desktop Entry]
+Version=1.0
+Name=Koda Term
+Comment=Koda Term - fast, minimal SSH terminal client
+# The Exec line includes %u to pass the URL to the application
+Exec=/usr/local/bin/koda-term %u
+Terminal=false
+Type=Application
+Icon=koda-term
+Categories=Utility;
+StartupWMClass=koda-term
+
+ 

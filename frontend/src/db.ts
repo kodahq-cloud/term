@@ -1,0 +1,150 @@
+import { callService } from "./lib/wails";
+import type { Folder, GeneratedKeyPair, Host, KeychainItem, Snippet, SSHKeyType, Workspace } from "./types";
+
+const STORE = "github.com/kodahq-cloud/term/internal/store.Service";
+
+// ---- workspaces ----
+export async function listWorkspaces(): Promise<Workspace[]> {
+  return (await callService<Workspace[]>(`${STORE}.ListWorkspaces`)) ?? [];
+}
+
+export async function insertWorkspace(w: Workspace): Promise<void> {
+  await callService<void>(`${STORE}.InsertWorkspace`, w);
+}
+
+export async function renameWorkspace(id: string, name: string): Promise<void> {
+  await callService<void>(`${STORE}.RenameWorkspace`, id, name);
+}
+
+// ---- folders ----
+export async function listFolders(workspaceId: string): Promise<Folder[]> {
+  return (await callService<Folder[]>(`${STORE}.ListFolders`, workspaceId)) ?? [];
+}
+
+export async function insertFolder(f: Folder): Promise<void> {
+  await callService<void>(`${STORE}.InsertFolder`, f);
+}
+
+/** Cascades to sub-folders and the hosts inside them. */
+export async function deleteFolder(id: string): Promise<void> {
+  await callService<void>(`${STORE}.DeleteFolder`, id);
+}
+
+// ---- hosts ----
+export async function listHosts(workspaceId: string): Promise<Host[]> {
+  const rows = (await callService<Host[]>(`${STORE}.ListHosts`, workspaceId)) ?? [];
+  return rows.map((r) => ({ ...r, identity: r.identity || undefined, keychainId: r.keychainId || null }));
+}
+
+export async function insertHost(h: Host): Promise<void> {
+  await callService<void>(`${STORE}.InsertHost`, h);
+}
+
+export async function updateHost(h: Host): Promise<void> {
+  await callService<void>(`${STORE}.UpdateHost`, h);
+}
+
+export async function deleteHost(id: string): Promise<void> {
+  await callService<void>(`${STORE}.DeleteHost`, id);
+}
+
+// ---- snippets ----
+export async function listSnippets(): Promise<Snippet[]> {
+  return (await callService<Snippet[]>(`${STORE}.ListSnippets`)) ?? [];
+}
+
+// ---- keychain ----
+export async function listKeychainItems(workspaceId: string): Promise<KeychainItem[]> {
+  return (await callService<KeychainItem[]>(`${STORE}.ListKeychainItems`, workspaceId)) ?? [];
+}
+
+export async function insertKeychainItem(item: KeychainItem): Promise<void> {
+  await callService<void>(`${STORE}.InsertKeychainItem`, item);
+}
+
+export async function updateKeychainItem(item: KeychainItem): Promise<void> {
+  await callService<void>(`${STORE}.UpdateKeychainItem`, item);
+}
+
+export async function deleteKeychainItem(id: string): Promise<void> {
+  await callService<void>(`${STORE}.DeleteKeychainItem`, id);
+}
+
+export async function generateSSHKey(
+  keyType: SSHKeyType,
+  label: string,
+  passphrase: string,
+): Promise<GeneratedKeyPair> {
+  return await callService<GeneratedKeyPair>(`${STORE}.GenerateSSHKey`, keyType, label, passphrase);
+}
+
+// ---- sftp ----
+const SFTP = "github.com/kodahq-cloud/term/internal/sftp.Service";
+
+export interface SftpFileEntry {
+  name: string;
+  path: string;
+  isDir: boolean;
+  size: number;
+  modTime: string;
+  kind: string;
+}
+
+export interface SftpListResult {
+  path: string;
+  sep: string;
+  entries: SftpFileEntry[];
+}
+
+export interface SftpConnectResult {
+  sessionId: string;
+  homeDir: string;
+  hostName: string;
+}
+
+export async function sftpLocalHomeDir(): Promise<string> {
+  return await callService<string>(`${SFTP}.LocalHomeDir`);
+}
+
+export async function sftpListLocal(dir: string): Promise<SftpListResult> {
+  return await callService<SftpListResult>(`${SFTP}.ListLocal`, dir);
+}
+
+export async function sftpMkdirLocal(dir: string): Promise<void> {
+  await callService<void>(`${SFTP}.MkdirLocal`, dir);
+}
+
+export async function sftpDeleteLocal(target: string): Promise<void> {
+  await callService<void>(`${SFTP}.DeleteLocal`, target);
+}
+
+export async function sftpConnectHost(hostId: string): Promise<SftpConnectResult> {
+  return await callService<SftpConnectResult>(`${SFTP}.ConnectHost`, hostId);
+}
+
+export async function sftpDisconnectHost(sessionId: string): Promise<void> {
+  await callService<void>(`${SFTP}.DisconnectHost`, sessionId);
+}
+
+export async function sftpListRemote(sessionId: string, dir: string): Promise<SftpListResult> {
+  return await callService<SftpListResult>(`${SFTP}.ListRemote`, sessionId, dir);
+}
+
+export async function sftpMkdirRemote(sessionId: string, dir: string): Promise<void> {
+  await callService<void>(`${SFTP}.MkdirRemote`, sessionId, dir);
+}
+
+export async function sftpDeleteRemote(sessionId: string, target: string): Promise<void> {
+  await callService<void>(`${SFTP}.DeleteRemote`, sessionId, target);
+}
+
+export async function sftpTransferFile(
+  srcKind: "local" | "remote",
+  srcSessionId: string,
+  srcPath: string,
+  dstKind: "local" | "remote",
+  dstSessionId: string,
+  dstDir: string,
+): Promise<void> {
+  await callService<void>(`${SFTP}.TransferFile`, srcKind, srcSessionId, srcPath, dstKind, dstSessionId, dstDir);
+}

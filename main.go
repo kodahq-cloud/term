@@ -1,0 +1,101 @@
+package main
+
+import (
+	"embed"
+	"log"
+	"os"
+	"runtime"
+
+	"github.com/kodahq-cloud/term/internal/auth"
+	"github.com/kodahq-cloud/term/internal/pty"
+	"github.com/kodahq-cloud/term/internal/sftp"
+	"github.com/kodahq-cloud/term/internal/store"
+
+	"github.com/wailsapp/wails/v3/pkg/application"
+)
+
+//go:embed all:frontend/dist
+var assets embed.FS
+
+//go:embed build/appicon.png
+var appIcon []byte
+
+func init() {
+	if runtime.GOOS == "linux" {
+		// Prevent WebKitGTK / Wayland protocol error 71 and EGL/Zink crashes on WSL2.
+		if os.Getenv("WEBKIT_DISABLE_DMABUF_RENDERER") == "" {
+			_ = os.Setenv("WEBKIT_DISABLE_DMABUF_RENDERER", "1")
+		}
+		if os.Getenv("WSL_DISTRO_NAME") != "" {
+			if os.Getenv("GDK_BACKEND") == "" {
+				_ = os.Setenv("GDK_BACKEND", "x11")
+			}
+			if os.Getenv("XCURSOR_THEME") == "" {
+				_ = os.Setenv("XCURSOR_THEME", "Adwaita")
+			}
+			if os.Getenv("XCURSOR_SIZE") == "" {
+				_ = os.Setenv("XCURSOR_SIZE", "24")
+			}
+		}
+	}
+}
+
+func main() {
+	storeSvc, err := store.NewService()
+	if err != nil {
+		log.Fatalf("failed to initialize database: %v", err)
+	}
+	defer func() {
+		_ = storeSvc.Close()
+	}()
+
+	authSvc := auth.NewService()
+	ptySvc := pty.NewService()
+	sftpSvc := sftp.NewService(storeSvc)
+	defer sftpSvc.Close()
+
+	wailsApp := application.New(application.Options{
+		Name:        "Koda Term",
+		Description: "Koda Term - fast, minimal SSH terminal client",
+		Icon:        appIcon,
+		Linux: application.LinuxOptions{
+			ProgramName:   "koda-term",
+			ApplicationID: "cloud.kodahq.term",
+		},
+		Services: []application.Service{
+			application.NewService(authSvc),
+			application.NewService(storeSvc),
+			application.NewService(ptySvc),
+			application.NewService(sftpSvc),
+		},
+		Assets: application.AssetOptions{
+			Handler: application.AssetFileServerFS(assets),
+		},
+		Mac: application.MacOptions{
+			ApplicationShouldTerminateAfterLastWindowClosed: true,
+		},
+	})
+
+	ptySvc.SetEmitter(func(name string, data any) {
+		wailsApp.Event.Emit(name, data)
+	})
+
+	wailsApp.Window.NewWithOptions(application.WebviewWindowOptions{
+		Title:            "Koda Term",
+		Width:            1200,
+		Height:           760,
+		MinWidth:         720,
+		MinHeight:        480,
+		Frameless:        true,
+		StartState:       application.WindowStateMaximised,
+		BackgroundColour: application.NewRGB(10, 15, 29),
+		URL:              "/",
+		Linux: application.LinuxWindow{
+			Icon: appIcon,
+		},
+	})
+
+	if err := wailsApp.Run(); err != nil {
+		log.Fatalf("application runtime error: %v", err)
+	}
+}
