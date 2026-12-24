@@ -121,8 +121,8 @@ export default function KeychainView({ workspaceId }: Props) {
   };
 
   const renderCard = (item: KeychainItem) => {
-    const isOpen = revealed.has(item.id);
     const isKey = item.kind === "private_key";
+    const isOpen = !isKey && revealed.has(item.id);
     const usage = usageSummary(item);
     const linkedKey = !isKey && item.linkedKeyId ? keyMap.get(item.linkedKeyId) : undefined;
     const subtitle = isKey
@@ -138,7 +138,11 @@ export default function KeychainView({ workspaceId }: Props) {
     return (
       <div key={item.id} className={`card kc-card ${isOpen ? "open" : ""}`}>
         <div className="kc-card-head">
-          <div className="kc-card-title" onClick={() => toggleReveal(item.id)}>
+          <div
+            className="kc-card-title"
+            style={isKey ? { cursor: "default" } : undefined}
+            onClick={isKey ? undefined : () => toggleReveal(item.id)}
+          >
             <span className={`kc-icon ${isKey ? "key" : "cred"}`}>
               <Icon name={isKey ? "key" : "user"} size={18} />
             </span>
@@ -151,13 +155,15 @@ export default function KeychainView({ workspaceId }: Props) {
             </div>
           </div>
           <div className="kc-card-actions">
-            <button
-              className="icon-btn"
-              title={isOpen ? "Hide details" : "Show details"}
-              onClick={() => toggleReveal(item.id)}
-            >
-              <Icon name={isOpen ? "eyeOff" : "eye"} size={14} />
-            </button>
+            {!isKey && (
+              <button
+                className="icon-btn"
+                title={isOpen ? "Hide details" : "Show details"}
+                onClick={() => toggleReveal(item.id)}
+              >
+                <Icon name={isOpen ? "eyeOff" : "eye"} size={14} />
+              </button>
+            )}
             <button
               className="icon-btn"
               title="Edit"
@@ -171,45 +177,7 @@ export default function KeychainView({ workspaceId }: Props) {
           </div>
         </div>
 
-        {isOpen && (isKey ? (
-          <div className="kc-body">
-            <div className="kc-row">
-              <span className="kc-label">Private key</span>
-              <div className="kc-secret-wrap">
-                <pre className="kc-pre mono">{item.privateKey || "(empty)"}</pre>
-                {item.privateKey && (
-                  <button className="btn sm" onClick={() => copyText(item.id + ":pk", item.privateKey || "")}>
-                    <Icon name="copy" size={12} /> {copied === item.id + ":pk" ? "Copied" : "Copy"}
-                  </button>
-                )}
-              </div>
-            </div>
-
-            {item.publicKey ? (
-              <div className="kc-row">
-                <span className="kc-label">Public key</span>
-                <div className="kc-secret-wrap">
-                  <pre className="kc-pre mono">{item.publicKey}</pre>
-                  <button className="btn sm" onClick={() => copyText(item.id + ":pub", item.publicKey || "")}>
-                    <Icon name="copy" size={12} /> {copied === item.id + ":pub" ? "Copied" : "Copy"}
-                  </button>
-                </div>
-              </div>
-            ) : null}
-
-            {item.passphrase ? (
-              <div className="kc-row">
-                <span className="kc-label">Passphrase</span>
-                <div className="kc-secret-wrap">
-                  <code className="mono">{item.passphrase}</code>
-                  <button className="btn sm" onClick={() => copyText(item.id + ":pp", item.passphrase || "")}>
-                    <Icon name="copy" size={12} /> {copied === item.id + ":pp" ? "Copied" : "Copy"}
-                  </button>
-                </div>
-              </div>
-            ) : null}
-          </div>
-        ) : (
+        {isOpen && (
           <div className="kc-body">
             <div className="kc-row">
               <span className="kc-label">Username</span>
@@ -246,7 +214,7 @@ export default function KeychainView({ workspaceId }: Props) {
               </div>
             )}
           </div>
-        ))}
+        )}
       </div>
     );
   };
@@ -450,7 +418,7 @@ function KeyModal({
           </div>
           <textarea
             className="mono"
-            rows={6}
+            rows={10}
             placeholder="-----BEGIN OPENSSH PRIVATE KEY-----&#10;...&#10;-----END OPENSSH PRIVATE KEY-----"
             value={privateKey}
             onChange={(e) => setPrivateKey(e.target.value)}
@@ -474,7 +442,7 @@ function KeyModal({
           </div>
           <textarea
             className="mono"
-            rows={2}
+            rows={10}
             placeholder="ssh-ed25519 AAAA... user@host"
             value={publicKey}
             onChange={(e) => setPublicKey(e.target.value)}

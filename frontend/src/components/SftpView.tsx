@@ -14,6 +14,7 @@ import {
 } from "../db";
 import type { Host } from "../types";
 import { Icon } from "./Icon";
+import { ConfirmModal } from "./Modals";
 
 interface Props {
   workspaceId: string;
@@ -132,6 +133,7 @@ export default function SftpView({ workspaceId, isActive }: Props) {
   const [actionsSide, setActionsSide] = useState<"left" | "right" | null>(null);
   const [transferring, setTransferring] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState<{ side: "left" | "right"; entry: SftpFileEntry } | null>(null);
   const pickerRef = useRef<HTMLDivElement>(null);
   const actionsRef = useRef<HTMLDivElement>(null);
 
@@ -275,10 +277,18 @@ export default function SftpView({ workspaceId, isActive }: Props) {
     }
   };
 
-  const handleDelete = async (side: "left" | "right", entry: SftpFileEntry) => {
+  const handleDelete = (side: "left" | "right", entry: SftpFileEntry) => {
     const pane = side === "left" ? left : right;
     if (pane.target.kind === "none") return;
-    if (!window.confirm(`Delete "${entry.name}"?`)) return;
+    setConfirmDelete({ side, entry });
+  };
+
+  const executeDelete = async () => {
+    if (!confirmDelete) return;
+    const { side, entry } = confirmDelete;
+    setConfirmDelete(null);
+    const pane = side === "left" ? left : right;
+    if (pane.target.kind === "none") return;
     try {
       if (pane.target.kind === "local") await sftpDeleteLocal(entry.path);
       else await sftpDeleteRemote(pane.target.sessionId, entry.path);
@@ -570,6 +580,18 @@ export default function SftpView({ workspaceId, isActive }: Props) {
       {renderPane("left", left, right, leftTitle)}
       {renderPane("right", right, left, rightTitle)}
       {notice && <div className="sftp-toast">{notice}</div>}
+      {confirmDelete && (
+        <ConfirmModal
+          title={confirmDelete.entry.isDir ? "Delete folder" : "Delete file"}
+          message={
+            confirmDelete.entry.isDir
+              ? `Delete folder "${confirmDelete.entry.name}" and its contents?`
+              : `Delete "${confirmDelete.entry.name}"?`
+          }
+          onClose={() => setConfirmDelete(null)}
+          onConfirm={() => void executeDelete()}
+        />
+      )}
     </div>
   );
 }
