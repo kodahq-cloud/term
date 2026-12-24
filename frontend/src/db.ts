@@ -16,6 +16,10 @@ export async function renameWorkspace(id: string, name: string): Promise<void> {
   await callService<void>(`${STORE}.RenameWorkspace`, id, name);
 }
 
+export async function deleteWorkspaceLocal(id: string): Promise<void> {
+  await callService<void>(`${STORE}.DeleteWorkspace`, id);
+}
+
 // ---- folders ----
 export async function listFolders(workspaceId: string): Promise<Folder[]> {
   return (await callService<Folder[]>(`${STORE}.ListFolders`, workspaceId)) ?? [];
@@ -26,6 +30,10 @@ export async function insertFolder(f: Folder): Promise<void> {
 }
 
 /** Cascades to sub-folders and the hosts inside them. */
+export async function updateFolder(f: Folder): Promise<void> {
+  await callService<void>(`${STORE}.UpdateFolder`, f);
+}
+
 export async function deleteFolder(id: string): Promise<void> {
   await callService<void>(`${STORE}.DeleteFolder`, id);
 }
@@ -143,6 +151,10 @@ export async function sftpDeleteLocal(target: string): Promise<void> {
   await callService<void>(`${SFTP}.DeleteLocal`, target);
 }
 
+export async function sftpRenameLocal(oldPath: string, newPath: string): Promise<void> {
+  await callService<void>(`${SFTP}.RenameLocal`, oldPath, newPath);
+}
+
 export async function sftpConnectHost(hostId: string): Promise<SftpConnectResult> {
   return await callService<SftpConnectResult>(`${SFTP}.ConnectHost`, hostId);
 }
@@ -161,6 +173,10 @@ export async function sftpMkdirRemote(sessionId: string, dir: string): Promise<v
 
 export async function sftpDeleteRemote(sessionId: string, target: string): Promise<void> {
   await callService<void>(`${SFTP}.DeleteRemote`, sessionId, target);
+}
+
+export async function sftpRenameRemote(sessionId: string, oldPath: string, newPath: string): Promise<void> {
+  await callService<void>(`${SFTP}.RenameRemote`, sessionId, oldPath, newPath);
 }
 
 export async function sftpTransferFile(

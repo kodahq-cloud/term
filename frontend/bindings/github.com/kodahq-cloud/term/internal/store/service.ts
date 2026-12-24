@@ -25,6 +25,10 @@ export function DeleteKeychainItem(id: string): $CancellablePromise<void> {
     return $Call.ByID(2915470792, id);
 }
 
+export function DeleteWorkspace(id: string): $CancellablePromise<void> {
+    return $Call.ByID(315704128, id);
+}
+
 /**
  * GenerateSSHKey generates a new OpenSSH keypair (private + public) using the system ssh-keygen binary.
  */
@@ -110,6 +114,10 @@ export function ReplaceWorkspaceSnapshot(workspaceID: string, folders: $models.F
  */
 export function SaveOpenTabs(workspaceID: string, tabsJSON: string, activeTabID: string): $CancellablePromise<void> {
     return $Call.ByID(3092663681, workspaceID, tabsJSON, activeTabID);
+}
+
+export function UpdateFolder(f: $models.Folder): $CancellablePromise<void> {
+    return $Call.ByID(2597563441, f);
 }
 
 export function UpdateHost(h: $models.Host): $CancellablePromise<void> {

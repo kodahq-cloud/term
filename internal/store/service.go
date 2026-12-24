@@ -267,6 +267,27 @@ func (s *Service) RenameWorkspace(id, name string) error {
 	return err
 }
 
+func (s *Service) DeleteWorkspace(id string) error {
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
+	for _, q := range []string{
+		`DELETE FROM hosts WHERE workspace_id = ?`,
+		`DELETE FROM folders WHERE workspace_id = ?`,
+		`DELETE FROM keychain_items WHERE workspace_id = ?`,
+		`DELETE FROM open_tabs WHERE workspace_id = ?`,
+		`DELETE FROM workspaces WHERE id = ?`,
+	} {
+		if _, err := tx.Exec(q, id); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
 // ---- folders ----
 
 func (s *Service) ListFolders(workspaceID string) ([]Folder, error) {
@@ -303,6 +324,18 @@ func (s *Service) InsertFolder(f Folder) error {
 	_, err := s.db.Exec(
 		`INSERT INTO folders (id, workspace_id, parent_id, name) VALUES (?, ?, ?, ?)`,
 		f.ID, f.WorkspaceID, parent, f.Name,
+	)
+	return err
+}
+
+func (s *Service) UpdateFolder(f Folder) error {
+	var parent any
+	if f.ParentID != nil && *f.ParentID != "" {
+		parent = *f.ParentID
+	}
+	_, err := s.db.Exec(
+		`UPDATE folders SET parent_id = ?, name = ? WHERE id = ? AND workspace_id = ?`,
+		parent, f.Name, f.ID, f.WorkspaceID,
 	)
 	return err
 }

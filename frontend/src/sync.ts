@@ -58,3 +58,11 @@ export async function acceptInvitation(invitationId: string, dekEncrypted: strin
 export async function rejectInvitation(invitationId: string): Promise<void> {
   await callService<void>(`${SYNC}.RejectInvitation`, invitationId);
 }
+
+export async function deleteCloudWorkspace(workspaceId: string, password: string): Promise<void> {
+  await callService<void>(`${SYNC}.DeleteWorkspace`, workspaceId, password);
+}
+
+export async function leaveCloudWorkspace(workspaceId: string, password: string): Promise<void> {
+  await callService<void>(`${SYNC}.LeaveWorkspace`, workspaceId, password);
+}

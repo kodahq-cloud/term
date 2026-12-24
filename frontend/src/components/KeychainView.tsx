@@ -8,6 +8,7 @@ import {
   updateKeychainItem,
 } from "../db";
 import { Host, KeychainItem, SSHKeyType, uid } from "../types";
+import { ContextMenu } from "./ContextMenu";
 import { Icon } from "./Icon";
 import { ConfirmModal } from "./Modals";
 
@@ -43,6 +44,7 @@ export default function KeychainView({ workspaceId }: Props) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [modal, setModal] = useState<ModalState>(null);
   const [confirm, setConfirm] = useState<KeychainItem | null>(null);
+  const [ctxMenu, setCtxMenu] = useState<{ x: number; y: number; item: KeychainItem } | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
 
   const reload = useCallback(async () => {
@@ -136,7 +138,15 @@ export default function KeychainView({ workspaceId }: Props) {
           : "No auth method";
 
     return (
-      <div key={item.id} className={`card kc-card ${isOpen ? "open" : ""}`}>
+      <div
+        key={item.id}
+        className={`card kc-card ${isOpen ? "open" : ""}`}
+        onContextMenu={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          setCtxMenu({ x: e.clientX, y: e.clientY, item });
+        }}
+      >
         <div className="kc-card-head">
           <div
             className="kc-card-title"
@@ -333,6 +343,31 @@ export default function KeychainView({ workspaceId }: Props) {
           message={`Delete "${confirm.name}" from Keychain?`}
           onClose={() => setConfirm(null)}
           onConfirm={handleDelete}
+        />
+      )}
+
+      {ctxMenu && (
+        <ContextMenu
+          x={ctxMenu.x}
+          y={ctxMenu.y}
+          onClose={() => setCtxMenu(null)}
+          items={[
+            {
+              label: "Edit",
+              icon: "edit",
+              onClick: () => {
+                const it = ctxMenu.item;
+                setModal(it.kind === "private_key" ? { type: "key", item: it } : { type: "identity", item: it });
+              },
+            },
+            {
+              label: "Delete",
+              icon: "trash",
+              danger: true,
+              separatorBefore: true,
+              onClick: () => setConfirm(ctxMenu.item),
+            },
+          ]}
         />
       )}
     </div>

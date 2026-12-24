@@ -7,10 +7,12 @@ import (
 	"runtime"
 
 	"github.com/kodahq-cloud/term/internal/auth"
+	"github.com/kodahq-cloud/term/internal/billing"
 	"github.com/kodahq-cloud/term/internal/pty"
 	"github.com/kodahq-cloud/term/internal/sftp"
 	"github.com/kodahq-cloud/term/internal/store"
 	"github.com/kodahq-cloud/term/internal/sync"
+	"github.com/kodahq-cloud/term/internal/update"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
@@ -55,6 +57,8 @@ func main() {
 	sftpSvc := sftp.NewService(storeSvc)
 	defer sftpSvc.Close()
 	syncSvc := sync.NewService(storeSvc)
+	updateSvc := update.NewService()
+	billingSvc := billing.NewService()
 
 	wailsApp := application.New(application.Options{
 		Name:        "Koda Term",
@@ -70,6 +74,8 @@ func main() {
 			application.NewService(ptySvc),
 			application.NewService(sftpSvc),
 			application.NewService(syncSvc),
+			application.NewService(updateSvc),
+			application.NewService(billingSvc),
 		},
 		Assets: application.AssetOptions{
 			Handler: application.AssetFileServerFS(assets),

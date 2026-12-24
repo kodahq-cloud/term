@@ -134,35 +134,44 @@ export function HostModal({ workspaceId, folders, keychainItems, initial, defaul
 interface FolderModalProps {
   workspaceId: string;
   folders: Folder[];
+  initial?: Folder;
   defaultParentId: string | null;
   onClose: () => void;
   onSave: (f: Folder) => void;
 }
 
-export function FolderModal({ workspaceId, folders, defaultParentId, onClose, onSave }: FolderModalProps) {
-  const [name, setName] = useState("");
-  const [parentId, setParentId] = useState(defaultParentId ?? "");
+export function FolderModal({ workspaceId, folders, initial, defaultParentId, onClose, onSave }: FolderModalProps) {
+  const [name, setName] = useState(initial?.name ?? "");
+  const [parentId, setParentId] = useState(initial ? initial.parentId ?? "" : defaultParentId ?? "");
+  const availableFolders = initial ? folders.filter((f) => f.id !== initial.id) : folders;
   return (
     <Overlay onClose={onClose}>
       <form
         className="modal"
         onSubmit={(e) => {
           e.preventDefault();
-          if (name.trim()) onSave({ id: uid(), workspaceId, parentId: parentId || null, name: name.trim() });
+          if (name.trim()) {
+            onSave({
+              id: initial?.id ?? uid(),
+              workspaceId,
+              parentId: parentId || null,
+              name: name.trim(),
+            });
+          }
         }}
       >
-        <h2>New group</h2>
+        <h2>{initial ? "Edit group" : "New group"}</h2>
         <div className="field"><label>Name</label><input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="Production" /></div>
         <div className="field">
           <label>Group</label>
           <select value={parentId} onChange={(e) => setParentId(e.target.value)}>
             <option value=""></option>
-            {folderOptions(folders).map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
+            {folderOptions(availableFolders).map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
           </select>
         </div>
         <div className="footer">
           <button type="button" className="btn" onClick={onClose}>Cancel</button>
-          <button type="submit" className="btn primary" disabled={!name.trim()}>Create</button>
+          <button type="submit" className="btn primary" disabled={!name.trim()}>{initial ? "Save" : "Create"}</button>
         </div>
       </form>
     </Overlay>

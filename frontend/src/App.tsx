@@ -10,6 +10,7 @@ import SettingsView from "./components/SettingsView";
 import Sidebar from "./components/Sidebar";
 import TopBar from "./components/TopBar";
 import { isMac } from "./components/WindowControls";
+import { isProActive } from "./sync";
 import { DEFAULT_THEME_ID, THEME_STORAGE_KEY } from "./themes";
 import { DEFAULT_SNIPPETS, Nav, Session, Snippet, Workspace, uid } from "./types";
 
@@ -55,6 +56,17 @@ export default function App() {
 
   useEffect(() => {
     restoreSession().then(setSession);
+  }, []);
+
+  useEffect(() => {
+    const onCtx = (e: MouseEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (!target) return;
+      if (target.closest("input, textarea, [contenteditable='true']")) return;
+      e.preventDefault();
+    };
+    window.addEventListener("contextmenu", onCtx);
+    return () => window.removeEventListener("contextmenu", onCtx);
   }, []);
 
   const startSession = async (s: Session) => {
@@ -117,6 +129,7 @@ export default function App() {
               workspaceId={activeWs}
               snippets={snippets}
               themeId={themeId}
+              isPro={isProActive(session.user)}
               isActive={nav === "hosts"}
               paletteOpen={palette}
               onPaletteClose={() => setPalette(false)}
@@ -130,13 +143,19 @@ export default function App() {
             <WorkspacePage
               key={activeWs}
               workspace={active}
+              workspaceCount={workspaces.length}
               session={session}
               onRename={async (n) => { await renameWorkspace(activeWs, n).catch(console.error); await refreshWorkspaces(); }}
               onRefreshWorkspaces={refreshWorkspaces}
               onSelectWorkspace={(id) => setActiveWs(id)}
+              onWorkspaceRemoved={async () => {
+                const ws = await refreshWorkspaces();
+                if (ws[0]?.id) setActiveWs(ws[0].id);
+                setNav("hosts");
+              }}
             />
           )}
-          {nav === "invoices" && <InvoicesPage />}
+          {nav === "invoices" && <InvoicesPage session={session} workspaceName={active?.name} />}
           {nav === "help" && <HelpPage />}
         </main>
       </div>

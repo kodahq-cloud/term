@@ -10,9 +10,11 @@ import {
   listHosts,
   listKeychainItems,
   saveOpenTabs,
+  updateFolder,
   updateHost,
 } from "../db";
 import { Folder, Host, KeychainItem, Snippet, Status, Tab, uid } from "../types";
+import { ContextMenu } from "./ContextMenu";
 import { Icon } from "./Icon";
 import { ConfirmModal, FolderModal, HostModal, Palette } from "./Modals";
 
@@ -20,6 +22,7 @@ interface Props {
   workspaceId: string;
   snippets: Snippet[];
   themeId: string;
+  isPro: boolean;
   isActive: boolean;
   paletteOpen: boolean;
   onPaletteClose: () => void;
@@ -52,7 +55,7 @@ function parseQuickConnect(raw: string): { host: string; user: string; port: num
   return { host, user, port };
 }
 
-export default function HostsView({ workspaceId, snippets, themeId, isActive, paletteOpen, onPaletteClose }: Props) {
+export default function HostsView({ workspaceId, snippets, themeId, isPro, isActive, paletteOpen, onPaletteClose }: Props) {
   const [folders, setFolders] = useState<Folder[]>([]);
   const [hosts, setHosts] = useState<Host[]>([]);
   const [keychainItems, setKeychainItems] = useState<KeychainItem[]>([]);
@@ -64,8 +67,9 @@ export default function HostsView({ workspaceId, snippets, themeId, isActive, pa
   const [status, setStatus] = useState<Record<string, Status>>({});
   const [sftp, setSftp] = useState(false);
   const [hostModal, setHostModal] = useState<{ host?: Host; folderId: string | null } | null>(null);
-  const [folderModal, setFolderModal] = useState<{ parentId: string | null } | null>(null);
+  const [folderModal, setFolderModal] = useState<{ folder?: Folder; parentId: string | null } | null>(null);
   const [confirm, setConfirm] = useState<Confirm>(null);
+  const [ctxMenu, setCtxMenu] = useState<{ x: number; y: number; target: { kind: "host"; host: Host } | { kind: "folder"; folder: Folder } } | null>(null);
   const senders = useRef<Record<string, (d: string) => void>>({});
   const tabsLoaded = useRef(false);
 
@@ -287,7 +291,9 @@ export default function HostsView({ workspaceId, snippets, themeId, isActive, pa
 
   const saveFolder = async (f: Folder) => {
     try {
-      await insertFolder(f);
+      const isExisting = folderModal?.folder && folders.some((x) => x.id === folderModal.folder!.id);
+      if (isExisting) await updateFolder(f);
+      else await insertFolder(f);
       await reload();
     } catch (e) {
       console.error(e);
@@ -465,7 +471,16 @@ export default function HostsView({ workspaceId, snippets, themeId, isActive, pa
                     const displayUser = kc?.username ? kc.username : h.user;
                     const st = hostStatus(h.id);
                     return (
-                      <div key={h.id} className="ex-card host" onClick={() => openTab(h)}>
+                      <div
+                        key={h.id}
+                        className="ex-card host"
+                        onClick={() => openTab(h)}
+                        onContextMenu={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          setCtxMenu({ x: e.clientX, y: e.clientY, target: { kind: "host", host: h } });
+                        }}
+                      >
                         <div className="ex-card-icon host">
                           <Icon name="server" size={18} />
                         </div>
@@ -538,6 +553,11 @@ export default function HostsView({ workspaceId, snippets, themeId, isActive, pa
                           key={g.id}
                           className="ex-card group"
                           onClick={() => setCurrentFolderId(g.id)}
+                          onContextMenu={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            setCtxMenu({ x: e.clientX, y: e.clientY, target: { kind: "folder", folder: g } });
+                          }}
                         >
                           <div className="ex-card-icon group">
                             <Icon name="folder" size={18} />
@@ -593,7 +613,16 @@ export default function HostsView({ workspaceId, snippets, themeId, isActive, pa
                       const displayUser = kc?.username ? kc.username : h.user;
                       const st = hostStatus(h.id);
                       return (
-                        <div key={h.id} className="ex-card host" onClick={() => openTab(h)}>
+                        <div
+                          key={h.id}
+                          className="ex-card host"
+                          onClick={() => openTab(h)}
+                          onContextMenu={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            setCtxMenu({ x: e.clientX, y: e.clientY, target: { kind: "host", host: h } });
+                          }}
+                        >
                           <div className="ex-card-icon host">
                             <Icon name="server" size={18} />
                           </div>
@@ -659,6 +688,8 @@ export default function HostsView({ workspaceId, snippets, themeId, isActive, pa
                         paneId={p.id}
                         host={p.host}
                         themeId={themeId}
+                        isPro={isPro}
+                        snippets={snippets}
                         visible={t.id === activeTab}
                         focused={t.focused === p.id}
                         onStatus={onStatus}
@@ -709,9 +740,60 @@ export default function HostsView({ workspaceId, snippets, themeId, isActive, pa
         <FolderModal
           workspaceId={workspaceId}
           folders={folders}
+          initial={folderModal.folder}
           defaultParentId={folderModal.parentId}
           onClose={() => setFolderModal(null)}
           onSave={saveFolder}
+        />
+      )}
+      {ctxMenu && (
+        <ContextMenu
+          x={ctxMenu.x}
+          y={ctxMenu.y}
+          onClose={() => setCtxMenu(null)}
+          items={
+            ctxMenu.target.kind === "host"
+              ? [
+                  {
+                    label: "Edit",
+                    icon: "edit",
+                    onClick: () => {
+                      const h = (ctxMenu.target as { kind: "host"; host: Host }).host;
+                      setHostModal({ host: h, folderId: h.folderId });
+                    },
+                  },
+                  {
+                    label: "Delete",
+                    icon: "trash",
+                    danger: true,
+                    separatorBefore: true,
+                    onClick: () => {
+                      const h = (ctxMenu.target as { kind: "host"; host: Host }).host;
+                      setConfirm({ kind: "host", host: h });
+                    },
+                  },
+                ]
+              : [
+                  {
+                    label: "Edit",
+                    icon: "edit",
+                    onClick: () => {
+                      const g = (ctxMenu.target as { kind: "folder"; folder: Folder }).folder;
+                      setFolderModal({ folder: g, parentId: g.parentId });
+                    },
+                  },
+                  {
+                    label: "Delete",
+                    icon: "trash",
+                    danger: true,
+                    separatorBefore: true,
+                    onClick: () => {
+                      const g = (ctxMenu.target as { kind: "folder"; folder: Folder }).folder;
+                      setConfirm({ kind: "folder", folder: g });
+                    },
+                  },
+                ]
+          }
         />
       )}
       {confirm && (

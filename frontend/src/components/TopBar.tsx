@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import appIcon from "../assets/icon.png";
 import type { Session } from "../types";
 import { isProActive } from "../sync";
+import { openDownloadURL } from "../update";
 import { Icon } from "./Icon";
 import { controlsOnLeft, dragStyle, isMac, noDragStyle, TrafficLights, useWindowControls, WinControls } from "./WindowControls";
 
@@ -62,6 +63,18 @@ export default function TopBar({ session, onSearch, onOpenSettings, onOpenHelp, 
       <div className="topbar-side right" style={dragStyle}>
         {session && (
           <>
+            {!isProActive(session.user) && (
+              <button
+                type="button"
+                className="upgrade-pro-btn"
+                style={noDragStyle}
+                onClick={() => void openDownloadURL("", "https://kodahq.cloud/pricing")}
+                title="Upgrade to Koda Pro"
+              >
+                <Icon name="bolt" size={13} />
+                <span>Upgrade to Pro</span>
+              </button>
+            )}
             <span className="pill online"><span className="dot connected" /> Online</span>
             <div className="user-menu" ref={ref} style={noDragStyle}>
               <button className="avatar" onClick={() => setMenu((m) => !m)} aria-label="Account menu">

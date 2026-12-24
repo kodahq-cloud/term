@@ -645,3 +645,47 @@ func (s *Service) RejectInvitation(invitationID string) error {
 	}
 	return nil
 }
+
+func (s *Service) DeleteWorkspace(workspaceID, password string) error {
+	_, token, err := requireSession()
+	if err != nil {
+		return err
+	}
+	conn, err := auth.DialGRPC()
+	if err != nil {
+		return err
+	}
+	defer conn.Close()
+	ctx, cancel := context.WithTimeout(auth.WithAuth(context.Background(), token), 15*time.Second)
+	defer cancel()
+	_, err = kodaapiv1.NewWorkspaceServiceClient(conn).DeleteWorkspace(ctx, &kodaapiv1.DeleteWorkspaceRequest{
+		WorkspaceId: workspaceID,
+		Password:    password,
+	})
+	if err != nil {
+		return auth.CleanError(err)
+	}
+	return s.store.DeleteWorkspace(workspaceID)
+}
+
+func (s *Service) LeaveWorkspace(workspaceID, password string) error {
+	_, token, err := requireSession()
+	if err != nil {
+		return err
+	}
+	conn, err := auth.DialGRPC()
+	if err != nil {
+		return err
+	}
+	defer conn.Close()
+	ctx, cancel := context.WithTimeout(auth.WithAuth(context.Background(), token), 15*time.Second)
+	defer cancel()
+	_, err = kodaapiv1.NewWorkspaceServiceClient(conn).LeaveWorkspace(ctx, &kodaapiv1.LeaveWorkspaceRequest{
+		WorkspaceId: workspaceID,
+		Password:    password,
+	})
+	if err != nil {
+		return auth.CleanError(err)
+	}
+	return s.store.DeleteWorkspace(workspaceID)
+}

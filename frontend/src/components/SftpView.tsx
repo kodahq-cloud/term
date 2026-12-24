@@ -9,10 +9,13 @@ import {
   sftpListRemote,
   sftpMkdirLocal,
   sftpMkdirRemote,
+  sftpRenameLocal,
+  sftpRenameRemote,
   sftpTransferFile,
   type SftpFileEntry,
 } from "../db";
 import type { Host } from "../types";
+import { ContextMenu, type ContextMenuItem } from "./ContextMenu";
 import { Icon } from "./Icon";
 import { ConfirmModal } from "./Modals";
 
@@ -31,7 +34,8 @@ interface PaneState {
   path: string;
   sep: string;
   entries: SftpFileEntry[];
-  selected: string | null;
+  selected: string[];
+  lastSelected: string | null;
   loading: boolean;
   error: string | null;
   filter: string;
@@ -45,7 +49,8 @@ function emptyPane(target: PaneTarget): PaneState {
     path: "",
     sep: "/",
     entries: [],
-    selected: null,
+    selected: [],
+    lastSelected: null,
     loading: false,
     error: null,
     filter: "",
@@ -187,7 +192,10 @@ export default function SftpView({ workspaceId, isActive }: Props) {
   const [actionsSide, setActionsSide] = useState<"left" | "right" | null>(null);
   const [transferring, setTransferring] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [confirmDelete, setConfirmDelete] = useState<{ side: "left" | "right"; entry: SftpFileEntry } | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState<{ side: "left" | "right"; entries: SftpFileEntry[] } | null>(null);
+  const [ctxMenu, setCtxMenu] = useState<{ x: number; y: number; side: "left" | "right"; entry: SftpFileEntry | null } | null>(null);
+  const [renameTarget, setRenameTarget] = useState<{ side: "left" | "right"; entry: SftpFileEntry; value: string } | null>(null);
+  const [mkdirTarget, setMkdirTarget] = useState<{ side: "left" | "right"; value: string } | null>(null);
   const pickerRef = useRef<HTMLDivElement>(null);
   const actionsRef = useRef<HTMLDivElement>(null);
 
@@ -211,32 +219,62 @@ export default function SftpView({ workspaceId, isActive }: Props) {
     else setRight(updater);
   };
 
-  const loadDir = useCallback(async (side: "left" | "right", target: PaneTarget, dir: string, pushHistory = false) => {
-    if (target.kind === "none") return;
-    setPane(side, (p) => ({ ...p, loading: true, error: null }));
-    try {
-      const res = target.kind === "local"
-        ? await sftpListLocal(dir)
-        : await sftpListRemote(target.sessionId, dir);
-      setPane(side, (p) => ({
-        ...p,
-        target,
-        path: res.path,
-        sep: res.sep || "/",
-        entries: res.entries ?? [],
-        selected: null,
-        loading: false,
-        error: null,
-        history: pushHistory && p.path && p.path !== res.path ? [...p.history, p.path] : p.history,
-      }));
-    } catch (err) {
-      setPane(side, (p) => ({
-        ...p,
-        loading: false,
-        error: err instanceof Error ? err.message : String(err),
-      }));
-    }
-  }, []);
+  const loadDir = useCallback(
+    async (
+      side: "left" | "right",
+      target: PaneTarget,
+      dir: string,
+      pushHistory = false,
+      opts?: { preserveView?: boolean; selectPath?: string | null },
+    ) => {
+      if (target.kind === "none") return;
+      const preserveView = Boolean(opts?.preserveView);
+      if (!preserveView) {
+        setPane(side, (p) => ({ ...p, loading: true, error: null }));
+      } else {
+        setPane(side, (p) => ({ ...p, error: null }));
+      }
+      try {
+        const res = target.kind === "local"
+          ? await sftpListLocal(dir)
+          : await sftpListRemote(target.sessionId, dir);
+        const nextEntries = res.entries ?? [];
+        setPane(side, (p) => {
+          let nextSelected: string[] = [];
+          if (opts?.selectPath !== undefined) {
+            nextSelected = opts.selectPath && nextEntries.some((e) => e.path === opts.selectPath)
+              ? [opts.selectPath]
+              : [];
+          } else if (preserveView && p.selected.length > 0) {
+            const validPaths = new Set(nextEntries.map((e) => e.path));
+            nextSelected = p.selected.filter((sel) => validPaths.has(sel));
+          }
+          const nextLast = nextSelected.length > 0
+            ? (p.lastSelected && nextSelected.includes(p.lastSelected) ? p.lastSelected : nextSelected[nextSelected.length - 1])
+            : null;
+          return {
+            ...p,
+            target,
+            path: res.path,
+            sep: res.sep || "/",
+            entries: nextEntries,
+            selected: nextSelected,
+            lastSelected: nextLast,
+            loading: false,
+            error: null,
+            history: pushHistory && p.path && p.path !== res.path ? [...p.history, p.path] : p.history,
+          };
+        });
+      } catch (err) {
+        setPane(side, (p) => ({
+          ...p,
+          loading: false,
+          error: err instanceof Error ? err.message : String(err),
+        }));
+      }
+    },
+    [],
+  );
 
   // Load local home directory in the left pane once mounted
   useEffect(() => {
@@ -285,7 +323,8 @@ export default function SftpView({ workspaceId, isActive }: Props) {
     setPane(side, () => emptyPane({ kind: "none" }));
   };
 
-  const handleTransfer = async (srcSide: "left" | "right", entry: SftpFileEntry) => {
+  const handleTransferMany = async (srcSide: "left" | "right", items: SftpFileEntry[]) => {
+    if (items.length === 0) return;
     const dstSide = srcSide === "left" ? "right" : "left";
     const src = srcSide === "left" ? left : right;
     const dst = dstSide === "left" ? left : right;
@@ -294,62 +333,146 @@ export default function SftpView({ workspaceId, isActive }: Props) {
       window.setTimeout(() => setNotice(null), 2600);
       return;
     }
-    setTransferring(entry.path);
+    setTransferring(items[0].path);
     setNotice(null);
+    let copiedCount = 0;
+    let lastErr: string | null = null;
     try {
-      await sftpTransferFile(
-        src.target.kind,
-        src.target.kind === "remote" ? src.target.sessionId : "",
-        entry.path,
-        dst.target.kind,
-        dst.target.kind === "remote" ? dst.target.sessionId : "",
-        dst.path,
-      );
-      await loadDir(dstSide, dst.target, dst.path, false);
-      setNotice(`Copied "${entry.name}" to ${dst.target.kind === "local" ? "Local" : dst.target.hostName}`);
+      for (const entry of items) {
+        setTransferring(entry.path);
+        try {
+          await sftpTransferFile(
+            src.target.kind,
+            src.target.kind === "remote" ? src.target.sessionId : "",
+            entry.path,
+            dst.target.kind,
+            dst.target.kind === "remote" ? dst.target.sessionId : "",
+            dst.path,
+          );
+          copiedCount++;
+        } catch (err) {
+          lastErr = err instanceof Error ? err.message : String(err);
+        }
+      }
+      await loadDir(dstSide, dst.target, dst.path, false, { preserveView: true });
+      const dstLabel = dst.target.kind === "local" ? "Local" : dst.target.hostName;
+      if (lastErr) {
+        setNotice(`Copied ${copiedCount}/${items.length} to ${dstLabel}. Last error: ${lastErr}`);
+      } else if (items.length === 1) {
+        setNotice(`Copied "${items[0].name}" to ${dstLabel}`);
+      } else {
+        setNotice(`Copied ${copiedCount} items to ${dstLabel}`);
+      }
       window.setTimeout(() => setNotice(null), 2600);
-    } catch (err) {
-      setNotice(`Transfer failed: ${err instanceof Error ? err.message : String(err)}`);
     } finally {
       setTransferring(null);
     }
   };
 
-  const handleMkdir = async (side: "left" | "right") => {
+  const handleTransfer = async (srcSide: "left" | "right", entry: SftpFileEntry) => {
+    await handleTransferMany(srcSide, [entry]);
+  };
+
+  const handleMkdir = (side: "left" | "right") => {
     setActionsSide(null);
     const pane = side === "left" ? left : right;
     if (pane.target.kind === "none" || !pane.path) return;
-    const name = window.prompt("New folder name:");
-    if (!name || !name.trim()) return;
-    const targetPath = joinPath(pane.path, name.trim(), pane.sep);
+    setMkdirTarget({ side, value: "" });
+  };
+
+  const executeMkdir = async () => {
+    if (!mkdirTarget) return;
+    const { side, value } = mkdirTarget;
+    const trimmed = value.trim();
+    if (!trimmed) return;
+    setMkdirTarget(null);
+    const pane = side === "left" ? left : right;
+    if (pane.target.kind === "none" || !pane.path) return;
+    const targetPath = joinPath(pane.path, trimmed, pane.sep);
     try {
       if (pane.target.kind === "local") await sftpMkdirLocal(targetPath);
       else await sftpMkdirRemote(pane.target.sessionId, targetPath);
-      await loadDir(side, pane.target, pane.path, false);
+      await loadDir(side, pane.target, pane.path, false, { preserveView: true, selectPath: targetPath });
     } catch (err) {
       setPane(side, (p) => ({ ...p, error: err instanceof Error ? err.message : String(err) }));
     }
   };
 
-  const handleDelete = (side: "left" | "right", entry: SftpFileEntry) => {
+  const executeRename = async () => {
+    if (!renameTarget) return;
+    const { side, entry, value } = renameTarget;
+    const nextName = value.trim();
+    if (!nextName || nextName === entry.name) {
+      setRenameTarget(null);
+      return;
+    }
+    setRenameTarget(null);
     const pane = side === "left" ? left : right;
     if (pane.target.kind === "none") return;
-    setConfirmDelete({ side, entry });
+    const dir = parentDir(entry.path, pane.sep);
+    const newPath = joinPath(dir, nextName, pane.sep);
+    try {
+      if (pane.target.kind === "local") await sftpRenameLocal(entry.path, newPath);
+      else await sftpRenameRemote(pane.target.sessionId, entry.path, newPath);
+      await loadDir(side, pane.target, pane.path, false, { preserveView: true, selectPath: newPath });
+    } catch (err) {
+      setPane(side, (p) => ({ ...p, error: err instanceof Error ? err.message : String(err) }));
+    }
+  };
+
+  const handleDeleteMany = (side: "left" | "right", items: SftpFileEntry[]) => {
+    const pane = side === "left" ? left : right;
+    if (pane.target.kind === "none" || items.length === 0) return;
+    setConfirmDelete({ side, entries: items });
+  };
+
+  const handleDelete = (side: "left" | "right", entry: SftpFileEntry) => {
+    handleDeleteMany(side, [entry]);
   };
 
   const executeDelete = async () => {
     if (!confirmDelete) return;
-    const { side, entry } = confirmDelete;
+    const { side, entries } = confirmDelete;
     setConfirmDelete(null);
     const pane = side === "left" ? left : right;
     if (pane.target.kind === "none") return;
     try {
-      if (pane.target.kind === "local") await sftpDeleteLocal(entry.path);
-      else await sftpDeleteRemote(pane.target.sessionId, entry.path);
-      await loadDir(side, pane.target, pane.path, false);
+      for (const entry of entries) {
+        if (pane.target.kind === "local") await sftpDeleteLocal(entry.path);
+        else await sftpDeleteRemote(pane.target.sessionId, entry.path);
+      }
+      await loadDir(side, pane.target, pane.path, false, { preserveView: true });
     } catch (err) {
       setPane(side, (p) => ({ ...p, error: err instanceof Error ? err.message : String(err) }));
     }
+  };
+
+  const handleRowSelect = (
+    e: React.MouseEvent,
+    side: "left" | "right",
+    filtered: SftpFileEntry[],
+    entry: SftpFileEntry,
+  ) => {
+    const isToggle = e.metaKey || e.ctrlKey;
+    const isRange = e.shiftKey;
+    setPane(side, (p) => {
+      if (isRange && p.lastSelected) {
+        const start = filtered.findIndex((item) => item.path === p.lastSelected);
+        const end = filtered.findIndex((item) => item.path === entry.path);
+        if (start !== -1 && end !== -1) {
+          const [from, to] = start < end ? [start, end] : [end, start];
+          const rangePaths = filtered.slice(from, to + 1).map((item) => item.path);
+          const merged = isToggle ? Array.from(new Set([...p.selected, ...rangePaths])) : rangePaths;
+          return { ...p, selected: merged };
+        }
+      }
+      if (isToggle) {
+        const exists = p.selected.includes(entry.path);
+        const next = exists ? p.selected.filter((x) => x !== entry.path) : [...p.selected, entry.path];
+        return { ...p, selected: next, lastSelected: entry.path };
+      }
+      return { ...p, selected: [entry.path], lastSelected: entry.path };
+    });
   };
 
   const renderHostPicker = (side: "left" | "right", pane: PaneState) => (
@@ -397,7 +520,9 @@ export default function SftpView({ workspaceId, isActive }: Props) {
     const q = pane.filter.trim().toLowerCase();
     const filtered = q ? pane.entries.filter((e) => e.name.toLowerCase().includes(q)) : pane.entries;
     const crumbs = splitBreadcrumbs(pane.path, pane.sep);
-    const selectedEntry = pane.entries.find((e) => e.path === pane.selected);
+    const selectedSet = new Set(pane.selected);
+    const selectedEntries = pane.entries.filter((e) => selectedSet.has(e.path));
+    const singleSelected = selectedEntries.length === 1 ? selectedEntries[0] : null;
 
     if (pane.target.kind === "none") {
       return (
@@ -470,39 +595,49 @@ export default function SftpView({ workspaceId, isActive }: Props) {
                 className="sftp-tool-btn"
                 onClick={() => setActionsSide((s) => (s === side ? null : side))}
               >
-                Actions <Icon name="chevronDown" size={13} />
+                Actions{selectedEntries.length > 1 ? ` (${selectedEntries.length})` : ""} <Icon name="chevronDown" size={13} />
               </button>
               {actionsSide === side && (
                 <div className="dropdown sftp-actions-menu" ref={actionsRef}>
                   <button
                     onClick={() => {
                       setActionsSide(null);
-                      void loadDir(side, pane.target, pane.path, false);
+                      void loadDir(side, pane.target, pane.path, false, { preserveView: true });
                     }}
                   >
-                    <Icon name="folder" size={14} /> Refresh
+                    <Icon name="refresh" size={14} /> Refresh
                   </button>
-                  <button onClick={() => void handleMkdir(side)}>
+                  <button onClick={() => handleMkdir(side)}>
                     <Icon name="plus" size={14} /> New folder
                   </button>
-                  {selectedEntry && canTransfer && (
+                  {selectedEntries.length > 0 && canTransfer && (
                     <button
                       onClick={() => {
                         setActionsSide(null);
-                        void handleTransfer(side, selectedEntry);
+                        void handleTransferMany(side, selectedEntries);
                       }}
                     >
-                      <Icon name="copy" size={14} /> Copy to {other.target.kind === "local" ? "Local" : other.target.kind === "remote" ? other.target.hostName : "other pane"}
+                      <Icon name="copy" size={14} /> Copy {selectedEntries.length > 1 ? `${selectedEntries.length} items ` : ""}to {other.target.kind === "local" ? "Local" : other.target.kind === "remote" ? other.target.hostName : "other pane"}
                     </button>
                   )}
-                  {selectedEntry && (
+                  {singleSelected && (
                     <button
                       onClick={() => {
                         setActionsSide(null);
-                        void handleDelete(side, selectedEntry);
+                        setRenameTarget({ side, entry: singleSelected, value: singleSelected.name });
                       }}
                     >
-                      <Icon name="trash" size={14} /> Delete selected
+                      <Icon name="edit" size={14} /> Rename
+                    </button>
+                  )}
+                  {selectedEntries.length > 0 && (
+                    <button
+                      onClick={() => {
+                        setActionsSide(null);
+                        handleDeleteMany(side, selectedEntries);
+                      }}
+                    >
+                      <Icon name="trash" size={14} /> Delete {selectedEntries.length > 1 ? `${selectedEntries.length} selected` : "selected"}
                     </button>
                   )}
                 </div>
@@ -544,7 +679,13 @@ export default function SftpView({ workspaceId, isActive }: Props) {
 
         {pane.error && <div className="error-box sftp-inline-error">{pane.error}</div>}
 
-        <div className="sftp-table-wrap">
+        <div
+          className="sftp-table-wrap"
+          onContextMenu={(e) => {
+            e.preventDefault();
+            setCtxMenu({ x: e.clientX, y: e.clientY, side, entry: null });
+          }}
+        >
           <table className="sftp-table">
             <thead>
               <tr>
@@ -579,8 +720,16 @@ export default function SftpView({ workspaceId, isActive }: Props) {
                 filtered.map((entry) => (
                   <tr
                     key={entry.path}
-                    className={`sftp-row ${pane.selected === entry.path ? "selected" : ""}`}
-                    onClick={() => setPane(side, (p) => ({ ...p, selected: entry.path }))}
+                    className={`sftp-row ${selectedSet.has(entry.path) ? "selected" : ""}`}
+                    onClick={(e) => handleRowSelect(e, side, filtered, entry)}
+                    onContextMenu={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      if (!selectedSet.has(entry.path)) {
+                        setPane(side, (p) => ({ ...p, selected: [entry.path], lastSelected: entry.path }));
+                      }
+                      setCtxMenu({ x: e.clientX, y: e.clientY, side, entry });
+                    }}
                     onDoubleClick={() => {
                       if (entry.isDir) void loadDir(side, pane.target, entry.path, true);
                     }}
@@ -648,16 +797,136 @@ export default function SftpView({ workspaceId, isActive }: Props) {
       {notice && <div className="sftp-toast">{notice}</div>}
       {confirmDelete && (
         <ConfirmModal
-          title={confirmDelete.entry.isDir ? "Delete folder" : "Delete file"}
+          title={
+            confirmDelete.entries.length > 1
+              ? `Delete ${confirmDelete.entries.length} items`
+              : confirmDelete.entries[0]?.isDir
+                ? "Delete folder"
+                : "Delete file"
+          }
           message={
-            confirmDelete.entry.isDir
-              ? `Delete folder "${confirmDelete.entry.name}" and its contents?`
-              : `Delete "${confirmDelete.entry.name}"?`
+            confirmDelete.entries.length > 1
+              ? `Delete ${confirmDelete.entries.length} selected items? This action cannot be undone.`
+              : confirmDelete.entries[0]?.isDir
+                ? `Delete folder "${confirmDelete.entries[0].name}" and its contents?`
+                : `Delete "${confirmDelete.entries[0]?.name ?? ""}"?`
           }
           onClose={() => setConfirmDelete(null)}
           onConfirm={() => void executeDelete()}
         />
       )}
+      {renameTarget && (
+        <div className="overlay" onMouseDown={() => setRenameTarget(null)}>
+          <form
+            className="modal"
+            onMouseDown={(e) => e.stopPropagation()}
+            onSubmit={(e) => {
+              e.preventDefault();
+              void executeRename();
+            }}
+          >
+            <h2>Rename {renameTarget.entry.isDir ? "folder" : "file"}</h2>
+            <div className="field">
+              <label>New name</label>
+              <input
+                autoFocus
+                value={renameTarget.value}
+                onChange={(e) => setRenameTarget((cur) => (cur ? { ...cur, value: e.target.value } : null))}
+              />
+            </div>
+            <div className="footer">
+              <button type="button" className="btn" onClick={() => setRenameTarget(null)}>Cancel</button>
+              <button type="submit" className="btn primary" disabled={!renameTarget.value.trim()}>Rename</button>
+            </div>
+          </form>
+        </div>
+      )}
+      {mkdirTarget && (
+        <div className="overlay" onMouseDown={() => setMkdirTarget(null)}>
+          <form
+            className="modal"
+            onMouseDown={(e) => e.stopPropagation()}
+            onSubmit={(e) => {
+              e.preventDefault();
+              void executeMkdir();
+            }}
+          >
+            <h2>New folder</h2>
+            <div className="field">
+              <label>Folder name</label>
+              <input
+                autoFocus
+                placeholder="new-folder"
+                value={mkdirTarget.value}
+                onChange={(e) => setMkdirTarget((cur) => (cur ? { ...cur, value: e.target.value } : null))}
+              />
+            </div>
+            <div className="footer">
+              <button type="button" className="btn" onClick={() => setMkdirTarget(null)}>Cancel</button>
+              <button type="submit" className="btn primary" disabled={!mkdirTarget.value.trim()}>Create</button>
+            </div>
+          </form>
+        </div>
+      )}
+      {ctxMenu && (() => {
+        const side = ctxMenu.side;
+        const pane = side === "left" ? left : right;
+        const other = side === "left" ? right : left;
+        const canCopy = pane.target.kind !== "none" && other.target.kind !== "none" && Boolean(other.path);
+        const otherName = other.target.kind === "local" ? "Local" : other.target.kind === "remote" ? other.target.hostName : "another pane";
+        const items: ContextMenuItem[] = [];
+        if (ctxMenu.entry) {
+          const entry = ctxMenu.entry;
+          const selectedSet = new Set(pane.selected);
+          const targets = selectedSet.has(entry.path)
+            ? pane.entries.filter((e) => selectedSet.has(e.path))
+            : [entry];
+          const isMulti = targets.length > 1;
+          items.push(
+            {
+              label: isMulti ? `Copy ${targets.length} items to ${otherName}` : `Copy to ${otherName}`,
+              icon: "copy",
+              disabled: !canCopy,
+              onClick: () => void handleTransferMany(side, targets),
+            },
+          );
+          if (!isMulti) {
+            items.push({
+              label: "Rename",
+              icon: "edit",
+              onClick: () => setRenameTarget({ side, entry, value: entry.name }),
+            });
+          }
+          items.push({
+            label: isMulti ? `Delete ${targets.length} items` : "Delete",
+            icon: "trash",
+            danger: true,
+            separatorBefore: true,
+            onClick: () => handleDeleteMany(side, targets),
+          });
+        }
+        items.push(
+          {
+            label: "Refresh",
+            icon: "refresh",
+            separatorBefore: items.length > 0,
+            onClick: () => void loadDir(side, pane.target, pane.path, false, { preserveView: true }),
+          },
+          {
+            label: "New folder",
+            icon: "plus",
+            onClick: () => handleMkdir(side),
+          },
+        );
+        return (
+          <ContextMenu
+            x={ctxMenu.x}
+            y={ctxMenu.y}
+            items={items}
+            onClose={() => setCtxMenu(null)}
+          />
+        );
+      })()}
     </div>
   );
 }
