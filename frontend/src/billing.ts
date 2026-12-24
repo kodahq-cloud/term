@@ -42,6 +42,6 @@ export async function listInvoices(params?: {
     params?.workspaceId ?? "",
     params?.page ?? 1,
     params?.limit ?? 20,
-    params?.product ?? "api",
+    params?.product ?? "term",
   );
 }

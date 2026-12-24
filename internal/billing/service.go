@@ -87,7 +87,7 @@ func (s *Service) ListInvoices(workspaceID string, page, limit int32, product st
 	}
 	product = strings.TrimSpace(product)
 	if product == "" {
-		product = "api"
+		product = "term"
 	}
 
 	conn, err := auth.DialGRPC()

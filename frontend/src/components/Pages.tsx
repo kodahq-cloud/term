@@ -935,7 +935,7 @@ export function InvoicesPage({ session, workspaceName }: { session: Session; wor
     setLoading(true);
     setError("");
     try {
-      const res = await listInvoices({ product: "api", page: 1, limit: 100 });
+      const res = await listInvoices({ product: "term", page: 1, limit: 100 });
       setItems(Array.isArray(res?.invoices) ? res.invoices : []);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
