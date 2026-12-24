@@ -3,11 +3,13 @@ import TerminalPane from "../TerminalPane";
 import {
   deleteFolder,
   deleteHost,
+  getOpenTabs,
   insertFolder,
   insertHost,
   listFolders,
   listHosts,
   listKeychainItems,
+  saveOpenTabs,
   updateHost,
 } from "../db";
 import { Folder, Host, KeychainItem, Snippet, Status, Tab, uid } from "../types";
@@ -17,6 +19,7 @@ import { ConfirmModal, FolderModal, HostModal, Palette } from "./Modals";
 interface Props {
   workspaceId: string;
   snippets: Snippet[];
+  themeId: string;
   isActive: boolean;
   paletteOpen: boolean;
   onPaletteClose: () => void;
@@ -49,7 +52,7 @@ function parseQuickConnect(raw: string): { host: string; user: string; port: num
   return { host, user, port };
 }
 
-export default function HostsView({ workspaceId, snippets, isActive, paletteOpen, onPaletteClose }: Props) {
+export default function HostsView({ workspaceId, snippets, themeId, isActive, paletteOpen, onPaletteClose }: Props) {
   const [folders, setFolders] = useState<Folder[]>([]);
   const [hosts, setHosts] = useState<Host[]>([]);
   const [keychainItems, setKeychainItems] = useState<KeychainItem[]>([]);
@@ -64,6 +67,7 @@ export default function HostsView({ workspaceId, snippets, isActive, paletteOpen
   const [folderModal, setFolderModal] = useState<{ parentId: string | null } | null>(null);
   const [confirm, setConfirm] = useState<Confirm>(null);
   const senders = useRef<Record<string, (d: string) => void>>({});
+  const tabsLoaded = useRef(false);
 
   const reload = useCallback(async () => {
     const [f, h, k] = await Promise.all([
@@ -81,6 +85,55 @@ export default function HostsView({ workspaceId, snippets, isActive, paletteOpen
     setSearch("");
     reload().catch(console.error);
   }, [reload]);
+
+  useEffect(() => {
+    let cancelled = false;
+    tabsLoaded.current = false;
+    getOpenTabs(workspaceId)
+      .then((st) => {
+        if (cancelled) return;
+        const raw = JSON.parse(st.tabsJson || "[]") as Array<{
+          id: string;
+          title: string;
+          host: Host | null;
+        }>;
+        if (Array.isArray(raw) && raw.length > 0) {
+          const restored: Tab[] = raw.map((item) => {
+            const paneId = uid();
+            return {
+              id: item.id || uid(),
+              title: item.title || item.host?.name || "Local",
+              dir: "row",
+              panes: [{ id: paneId, host: item.host ?? null }],
+              focused: paneId,
+            };
+          });
+          setTabs(restored);
+          if (st.activeTabId && restored.some((t) => t.id === st.activeTabId)) {
+            setActiveTab(st.activeTabId);
+          } else {
+            setActiveTab(null);
+          }
+        }
+      })
+      .catch(console.error)
+      .finally(() => {
+        if (!cancelled) tabsLoaded.current = true;
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [workspaceId]);
+
+  useEffect(() => {
+    if (!tabsLoaded.current) return;
+    const payload = tabs.map((t) => ({
+      id: t.id,
+      title: t.title,
+      host: t.panes[0]?.host ?? null,
+    }));
+    saveOpenTabs(workspaceId, JSON.stringify(payload), activeTab ?? "").catch(console.error);
+  }, [workspaceId, tabs, activeTab]);
 
   useEffect(() => {
     if (!isActive && !hostModal) return;
@@ -171,27 +224,6 @@ export default function HostsView({ workspaceId, snippets, isActive, paletteOpen
     const rest = tabs.filter((x) => x.id !== id);
     setTabs(rest);
     if (activeTab === id) setActiveTab(rest.length ? rest[rest.length - 1].id : null);
-  };
-
-  const split = (dir: "row" | "column") =>
-    setTabs((ts) =>
-      ts.map((t) => {
-        if (t.id !== activeTab) return t;
-        const src = t.panes.find((p) => p.id === t.focused) ?? t.panes[0];
-        const pane = { id: uid(), host: src.host };
-        return { ...t, dir, panes: [...t.panes, pane], focused: pane.id };
-      }),
-    );
-
-  const closePane = (tab: Tab) => {
-    if (tab.panes.length === 1) return closeTab(tab.id);
-    setTabs((ts) =>
-      ts.map((t) => {
-        if (t.id !== tab.id) return t;
-        const panes = t.panes.filter((p) => p.id !== t.focused);
-        return { ...t, panes, focused: panes[0].id };
-      }),
-    );
   };
 
   const focusPane = (tabId: string, paneId: string) =>
@@ -318,17 +350,6 @@ export default function HostsView({ workspaceId, snippets, isActive, paletteOpen
           </div>
           {current && (
             <div className="toolbar">
-              <button className="btn sm" onClick={() => split("row")} title="Split vertically">
-                <Icon name="split" size={14} />
-              </button>
-              <button className="btn sm" onClick={() => split("column")} title="Split horizontally">
-                <Icon name="splitH" size={14} />
-              </button>
-              {current.panes.length > 1 && (
-                <button className="btn sm" onClick={() => closePane(current)}>
-                  Close pane
-                </button>
-              )}
               <button
                 className={`btn sm ${sftp ? "active" : ""}`}
                 onClick={() => setSftp((s) => !s)}
@@ -637,6 +658,7 @@ export default function HostsView({ workspaceId, snippets, isActive, paletteOpen
                       <TerminalPane
                         paneId={p.id}
                         host={p.host}
+                        themeId={themeId}
                         visible={t.id === activeTab}
                         focused={t.focused === p.id}
                         onStatus={onStatus}

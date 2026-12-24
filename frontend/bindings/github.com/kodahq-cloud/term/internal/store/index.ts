@@ -12,5 +12,6 @@ export type {
     Host,
     KeychainItem,
     Snippet,
+    TabState,
     Workspace
 } from "./models.js";

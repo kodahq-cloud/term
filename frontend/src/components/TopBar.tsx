@@ -1,16 +1,19 @@
 import { useEffect, useRef, useState } from "react";
 import appIcon from "../assets/icon.png";
 import type { Session } from "../types";
+import { isProActive } from "../sync";
 import { Icon } from "./Icon";
 import { controlsOnLeft, dragStyle, isMac, noDragStyle, TrafficLights, useWindowControls, WinControls } from "./WindowControls";
 
 interface Props {
   session: Session | null;
   onSearch: () => void;
+  onOpenSettings?: () => void;
+  onOpenHelp?: () => void;
   onLogout: () => void;
 }
 
-export default function TopBar({ session, onSearch, onLogout }: Props) {
+export default function TopBar({ session, onSearch, onOpenSettings, onOpenHelp, onLogout }: Props) {
   const ctl = useWindowControls();
   const [menu, setMenu] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -67,9 +70,35 @@ export default function TopBar({ session, onSearch, onLogout }: Props) {
               {menu && (
                 <div className="dropdown">
                   <div className="dropdown-head">
-                    <div className="strong">{session.user.name}</div>
+                    <div className="dropdown-head-row">
+                      <span className="dropdown-user-name strong">{session.user.name}</span>
+                      <span className={`plan-badge ${isProActive(session.user) ? "pro" : "free"}`}>
+                        {isProActive(session.user) ? "PRO" : "FREE"}
+                      </span>
+                    </div>
                     <div className="muted mono">{session.user.email}</div>
                   </div>
+                  {onOpenSettings && (
+                    <button
+                      onClick={() => {
+                        setMenu(false);
+                        onOpenSettings();
+                      }}
+                    >
+                      <Icon name="settings" /> Settings
+                    </button>
+                  )}
+                  {onOpenHelp && (
+                    <button
+                      onClick={() => {
+                        setMenu(false);
+                        onOpenHelp();
+                      }}
+                    >
+                      <Icon name="help" /> Help
+                    </button>
+                  )}
+                  <div className="sep" />
                   <button onClick={onLogout}>
                     <Icon name="logout" /> Log out
                   </button>

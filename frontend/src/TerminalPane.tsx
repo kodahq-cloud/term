@@ -3,6 +3,7 @@ import { Terminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import { WebLinksAddon } from "@xterm/addon-web-links";
 import { callService, eventsOn } from "./lib/wails";
+import { getTerminalTheme } from "./themes";
 import type { Host, Status } from "./types";
 
 const PTY = "github.com/kodahq-cloud/term/internal/pty.Service";
@@ -19,6 +20,7 @@ function decodeBase64(b64: string): Uint8Array {
 interface Props {
   paneId: string;
   host: Host | null;
+  themeId: string;
   visible: boolean;
   focused: boolean;
   onStatus: (paneId: string, s: Status) => void;
@@ -26,25 +28,22 @@ interface Props {
   register: (paneId: string, send: ((data: string) => void) | null) => void;
 }
 
-export default function TerminalPane({ paneId, host, visible, focused, onStatus, onFocus, register }: Props) {
+export default function TerminalPane({ paneId, host, themeId, visible, focused, onStatus, onFocus, register }: Props) {
   const el = useRef<HTMLDivElement>(null);
   const fitRef = useRef<FitAddon | null>(null);
   const termRef = useRef<Terminal | null>(null);
 
   useEffect(() => {
     const term = new Terminal({
-      fontFamily: '"JetBrains Mono", "Fira Code", monospace',
+      fontFamily: '"Source Code Pro", "JetBrains Mono", "Fira Code", monospace',
       fontSize: 13.5,
-      lineHeight: 1.5,
+      lineHeight: 1.25,
+      letterSpacing: 0,
+      fontWeight: "400",
+      fontWeightBold: "600",
       cursorBlink: true,
       cursorStyle: "block",
-      theme: {
-        background: "#141926",
-        foreground: "#EDF2F7",
-        cursor: "#1B91FF",
-        cursorAccent: "#141926",
-        selectionBackground: "rgba(27,145,255,0.3)",
-      },
+      theme: getTerminalTheme(themeId).xterm,
     });
     const fit = new FitAddon();
     term.loadAddon(fit);
@@ -97,6 +96,16 @@ export default function TerminalPane({ paneId, host, visible, focused, onStatus,
     })();
 
     const d = term.onData(write);
+    document.fonts?.ready.then(() => {
+      if (disposed) return;
+      try {
+        term.clearTextureAtlas();
+        fit.fit();
+        callService<void>(`${PTY}.ResizeSession`, paneId, term.cols, term.rows).catch(() => {});
+      } catch {
+        /* hidden */
+      }
+    });
     const ro = new ResizeObserver(() => {
       try {
         fit.fit();
@@ -120,6 +129,12 @@ export default function TerminalPane({ paneId, host, visible, focused, onStatus,
   }, [paneId]);
 
   useEffect(() => {
+    if (termRef.current) {
+      termRef.current.options.theme = getTerminalTheme(themeId).xterm;
+    }
+  }, [themeId]);
+
+  useEffect(() => {
     if (visible) {
       requestAnimationFrame(() => {
         try {
@@ -132,5 +147,12 @@ export default function TerminalPane({ paneId, host, visible, focused, onStatus,
     }
   }, [visible, focused]);
 
-  return <div className="term" ref={el} onMouseDown={onFocus} />;
+  return (
+    <div
+      className="term"
+      ref={el}
+      onMouseDown={onFocus}
+      style={{ backgroundColor: getTerminalTheme(themeId).xterm.background }}
+    />
+  );
 }

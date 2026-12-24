@@ -3,12 +3,17 @@ package store
 import (
 	"database/sql"
 	"embed"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 
+	"github.com/golang-migrate/migrate/v4"
+	"github.com/golang-migrate/migrate/v4/database/sqlite3"
+	"github.com/golang-migrate/migrate/v4/source/iofs"
+	"github.com/kodahq-cloud/term/internal/crypto"
 	_ "modernc.org/sqlite"
 )
 
@@ -16,8 +21,13 @@ import (
 var migrationsFS embed.FS
 
 type Workspace struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
+	ID           string `json:"id"`
+	Name         string `json:"name"`
+	DEKEncrypted string `json:"dekEncrypted,omitempty"`
+	IsSynced     bool   `json:"isSynced,omitempty"`
+	Role         string `json:"role,omitempty"`
+	Revision     int64  `json:"revision,omitempty"`
+	UpdatedAt    string `json:"updatedAt,omitempty"`
 }
 
 type Folder struct {
@@ -66,6 +76,12 @@ type GeneratedKeyPair struct {
 	PublicKey  string `json:"publicKey"`
 }
 
+type TabState struct {
+	WorkspaceID string `json:"workspaceId"`
+	TabsJSON    string `json:"tabsJson"`
+	ActiveTabID string `json:"activeTabId"`
+}
+
 type Service struct {
 	db *sql.DB
 }
@@ -93,7 +109,7 @@ func NewService() (*Service, error) {
 	}
 	db.SetMaxOpenConns(1)
 
-	if err := runMigrations(db); err != nil {
+	if err := runMigrations(path); err != nil {
 		_ = db.Close()
 		return nil, fmt.Errorf("run migrations: %w", err)
 	}
@@ -107,90 +123,50 @@ func (s *Service) Close() error {
 	return s.db.Close()
 }
 
-func runMigrations(db *sql.DB) error {
-	if _, err := db.Exec(`
-		CREATE TABLE IF NOT EXISTS _koda_migrations (
-			version INTEGER PRIMARY KEY,
-			applied_at TEXT NOT NULL DEFAULT (datetime('now'))
-		)
-	`); err != nil {
-		return err
+func runMigrations(dbPath string) error {
+	db, err := sql.Open("sqlite", dbPath+"?_pragma=foreign_keys(1)&_pragma=journal_mode(WAL)")
+	if err != nil {
+		return fmt.Errorf("open sqlite for migrations: %w", err)
+	}
+	db.SetMaxOpenConns(1)
+
+	srcDriver, err := iofs.New(migrationsFS, "migrations")
+	if err != nil {
+		_ = db.Close()
+		return fmt.Errorf("create migration iofs driver: %w", err)
 	}
 
-	type migration struct {
-		version int
-		file    string
-		check   func() bool
+	dbDriver, err := sqlite3.WithInstance(db, &sqlite3.Config{})
+	if err != nil {
+		_ = db.Close()
+		return fmt.Errorf("create sqlite migration driver: %w", err)
 	}
 
-	hasTable := func(name string) bool {
-		var found string
-		err := db.QueryRow(`SELECT name FROM sqlite_master WHERE type='table' AND name=?`, name).Scan(&found)
-		return err == nil && found == name
+	m, err := migrate.NewWithInstance("iofs", srcDriver, "sqlite3", dbDriver)
+	if err != nil {
+		_ = db.Close()
+		return fmt.Errorf("initialize migrate instance: %w", err)
 	}
+	defer func() {
+		_, _ = m.Close()
+		_ = db.Close()
+	}()
 
-	migrations := []migration{
-		{
-			version: 1,
-			file:    "migrations/0001_create_workspaces.up.sql",
-			check:   func() bool { return hasTable("workspaces") },
-		},
-		{
-			version: 2,
-			file:    "migrations/0002_create_folders.up.sql",
-			check:   func() bool { return hasTable("folders") },
-		},
-		{
-			version: 3,
-			file:    "migrations/0003_create_hosts.up.sql",
-			check:   func() bool { return hasTable("hosts") },
-		},
-		{
-			version: 4,
-			file:    "migrations/0004_create_snippets.up.sql",
-			check:   func() bool { return hasTable("snippets") },
-		},
-		{
-			version: 5,
-			file:    "migrations/0005_create_keychain_items.up.sql",
-			check:   func() bool { return hasTable("keychain_items") },
-		},
-	}
-
-	for _, m := range migrations {
-		var count int
-		if err := db.QueryRow(`SELECT COUNT(1) FROM _koda_migrations WHERE version=?`, m.version).Scan(&count); err != nil {
-			return err
-		}
-		if count > 0 {
-			continue
-		}
-		// If the DB was previously created by tauri-plugin-sql, mark as applied instead of re-running ALTER/INSERT.
-		if m.check() {
-			if _, err := db.Exec(`INSERT OR IGNORE INTO _koda_migrations (version) VALUES (?)`, m.version); err != nil {
-				return err
+	// Seamlessly adopt databases previously migrated via the legacy _koda_migrations table.
+	var hasLegacy, hasSchemaMigrations int
+	_ = db.QueryRow(`SELECT COUNT(1) FROM sqlite_master WHERE type='table' AND name='_koda_migrations'`).Scan(&hasLegacy)
+	_ = db.QueryRow(`SELECT COUNT(1) FROM sqlite_master WHERE type='table' AND name='schema_migrations'`).Scan(&hasSchemaMigrations)
+	if hasLegacy > 0 && hasSchemaMigrations == 0 {
+		var maxVer int
+		if err := db.QueryRow(`SELECT COALESCE(MAX(version), 0) FROM _koda_migrations`).Scan(&maxVer); err == nil && maxVer > 0 {
+			if err := m.Force(maxVer); err != nil {
+				return fmt.Errorf("seed schema_migrations from legacy version %d: %w", maxVer, err)
 			}
-			continue
 		}
-		sqlBytes, err := migrationsFS.ReadFile(m.file)
-		if err != nil {
-			return err
-		}
-		tx, err := db.Begin()
-		if err != nil {
-			return err
-		}
-		if _, err := tx.Exec(string(sqlBytes)); err != nil {
-			_ = tx.Rollback()
-			return fmt.Errorf("migration %d: %w", m.version, err)
-		}
-		if _, err := tx.Exec(`INSERT INTO _koda_migrations (version) VALUES (?)`, m.version); err != nil {
-			_ = tx.Rollback()
-			return err
-		}
-		if err := tx.Commit(); err != nil {
-			return err
-		}
+	}
+
+	if err := m.Up(); err != nil && !errors.Is(err, migrate.ErrNoChange) {
+		return fmt.Errorf("run sqlite migrations: %w", err)
 	}
 	return nil
 }
@@ -198,7 +174,7 @@ func runMigrations(db *sql.DB) error {
 // ---- workspaces ----
 
 func (s *Service) ListWorkspaces() ([]Workspace, error) {
-	rows, err := s.db.Query(`SELECT id, name FROM workspaces ORDER BY created_at, name`)
+	rows, err := s.db.Query(`SELECT id, name, dek_encrypted, is_synced, role, revision, updated_at FROM workspaces ORDER BY created_at, name`)
 	if err != nil {
 		return nil, err
 	}
@@ -207,16 +183,82 @@ func (s *Service) ListWorkspaces() ([]Workspace, error) {
 	out := make([]Workspace, 0)
 	for rows.Next() {
 		var w Workspace
-		if err := rows.Scan(&w.ID, &w.Name); err != nil {
+		var isSynced int
+		if err := rows.Scan(&w.ID, &w.Name, &w.DEKEncrypted, &isSynced, &w.Role, &w.Revision, &w.UpdatedAt); err != nil {
 			return nil, err
 		}
+		w.IsSynced = isSynced != 0
 		out = append(out, w)
 	}
 	return out, rows.Err()
 }
 
+func (s *Service) GetWorkspaceByID(id string) (*Workspace, error) {
+	var w Workspace
+	var isSynced int
+	err := s.db.QueryRow(
+		`SELECT id, name, dek_encrypted, is_synced, role, revision, updated_at FROM workspaces WHERE id = ?`,
+		id,
+	).Scan(&w.ID, &w.Name, &w.DEKEncrypted, &isSynced, &w.Role, &w.Revision, &w.UpdatedAt)
+	if err != nil {
+		return nil, err
+	}
+	w.IsSynced = isSynced != 0
+	return &w, nil
+}
+
 func (s *Service) InsertWorkspace(w Workspace) error {
-	_, err := s.db.Exec(`INSERT INTO workspaces (id, name) VALUES (?, ?)`, w.ID, w.Name)
+	isSynced := 0
+	if w.IsSynced {
+		isSynced = 1
+	}
+	role := w.Role
+	if role == "" {
+		role = "owner"
+	}
+	_, err := s.db.Exec(
+		`INSERT INTO workspaces (id, name, dek_encrypted, is_synced, role, revision, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+		w.ID, w.Name, w.DEKEncrypted, isSynced, role, w.Revision, w.UpdatedAt,
+	)
+	return err
+}
+
+func (s *Service) UpsertWorkspace(w Workspace) error {
+	isSynced := 0
+	if w.IsSynced {
+		isSynced = 1
+	}
+	role := w.Role
+	if role == "" {
+		role = "owner"
+	}
+	_, err := s.db.Exec(
+		`INSERT INTO workspaces (id, name, dek_encrypted, is_synced, role, revision, updated_at)
+		 VALUES (?, ?, ?, ?, ?, ?, ?)
+		 ON CONFLICT(id) DO UPDATE SET
+		   name = excluded.name,
+		   dek_encrypted = CASE WHEN excluded.dek_encrypted != '' THEN excluded.dek_encrypted ELSE workspaces.dek_encrypted END,
+		   is_synced = excluded.is_synced,
+		   role = excluded.role,
+		   revision = CASE WHEN excluded.revision > 0 THEN excluded.revision ELSE workspaces.revision END,
+		   updated_at = excluded.updated_at`,
+		w.ID, w.Name, w.DEKEncrypted, isSynced, role, w.Revision, w.UpdatedAt,
+	)
+	return err
+}
+
+func (s *Service) UpdateWorkspaceSyncState(id string, isSynced bool, revision int64, updatedAt, dekEncrypted string) error {
+	syncFlag := 0
+	if isSynced {
+		syncFlag = 1
+	}
+	_, err := s.db.Exec(
+		`UPDATE workspaces
+		 SET is_synced = ?, revision = ?, updated_at = ?,
+		     dek_encrypted = CASE WHEN ? != '' THEN ? ELSE dek_encrypted END
+		 WHERE id = ?`,
+		syncFlag, revision, updatedAt, dekEncrypted, dekEncrypted, id,
+	)
 	return err
 }
 
@@ -374,6 +416,39 @@ func (s *Service) ListSnippets() ([]Snippet, error) {
 
 // ---- keychain ----
 
+func encryptKeychainItem(item *KeychainItem) error {
+	dek, err := crypto.GetOrCreateLocalDEK(item.WorkspaceID)
+	if err != nil {
+		return fmt.Errorf("load workspace dek: %w", err)
+	}
+	if item.Password, err = crypto.EncryptWithDEK(dek, item.Password); err != nil {
+		return err
+	}
+	if item.PrivateKey, err = crypto.EncryptWithDEK(dek, item.PrivateKey); err != nil {
+		return err
+	}
+	if item.Passphrase, err = crypto.EncryptWithDEK(dek, item.Passphrase); err != nil {
+		return err
+	}
+	return nil
+}
+
+func decryptKeychainItem(item *KeychainItem) {
+	dek, err := crypto.GetLocalDEK(item.WorkspaceID)
+	if err != nil {
+		return
+	}
+	if p, err := crypto.DecryptWithDEK(dek, item.Password); err == nil {
+		item.Password = p
+	}
+	if pk, err := crypto.DecryptWithDEK(dek, item.PrivateKey); err == nil {
+		item.PrivateKey = pk
+	}
+	if pp, err := crypto.DecryptWithDEK(dek, item.Passphrase); err == nil {
+		item.Passphrase = pp
+	}
+}
+
 func (s *Service) ListKeychainItems(workspaceID string) ([]KeychainItem, error) {
 	rows, err := s.db.Query(
 		`SELECT id, workspace_id, kind, name, username, password, private_key, public_key, key_type, passphrase, linked_key_id, created_at, updated_at
@@ -403,12 +478,16 @@ func (s *Service) ListKeychainItems(workspaceID string) ([]KeychainItem, error) 
 			l := linked.String
 			item.LinkedKeyID = &l
 		}
+		decryptKeychainItem(&item)
 		out = append(out, item)
 	}
 	return out, rows.Err()
 }
 
 func (s *Service) InsertKeychainItem(item KeychainItem) error {
+	if err := encryptKeychainItem(&item); err != nil {
+		return err
+	}
 	var linked any
 	if item.LinkedKeyID != nil && *item.LinkedKeyID != "" {
 		linked = *item.LinkedKeyID
@@ -424,6 +503,14 @@ func (s *Service) InsertKeychainItem(item KeychainItem) error {
 }
 
 func (s *Service) UpdateKeychainItem(item KeychainItem) error {
+	if item.WorkspaceID == "" {
+		if existing, err := s.GetKeychainItemByID(item.ID); err == nil && existing != nil {
+			item.WorkspaceID = existing.WorkspaceID
+		}
+	}
+	if err := encryptKeychainItem(&item); err != nil {
+		return err
+	}
 	var linked any
 	if item.LinkedKeyID != nil && *item.LinkedKeyID != "" {
 		linked = *item.LinkedKeyID
@@ -547,5 +634,120 @@ func (s *Service) GetKeychainItemByID(id string) (*KeychainItem, error) {
 	}
 	item.CreatedAt = createdAt.String
 	item.UpdatedAt = updatedAt.String
+	decryptKeychainItem(&item)
 	return &item, nil
+}
+
+// ReplaceWorkspaceSnapshot atomically replaces folders, hosts, and keychain items for a synced workspace.
+// Keychain secrets are re-encrypted at rest with the local workspace DEK.
+func (s *Service) ReplaceWorkspaceSnapshot(workspaceID string, folders []Folder, hosts []Host, keychain []KeychainItem) error {
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
+	if _, err := tx.Exec(`DELETE FROM hosts WHERE workspace_id = ?`, workspaceID); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(`DELETE FROM folders WHERE workspace_id = ?`, workspaceID); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(`DELETE FROM keychain_items WHERE workspace_id = ?`, workspaceID); err != nil {
+		return err
+	}
+
+	for _, f := range folders {
+		var parent any
+		if f.ParentID != nil && *f.ParentID != "" {
+			parent = *f.ParentID
+		}
+		if _, err := tx.Exec(
+			`INSERT INTO folders (id, workspace_id, parent_id, name) VALUES (?, ?, ?, ?)`,
+			f.ID, workspaceID, parent, f.Name,
+		); err != nil {
+			return err
+		}
+	}
+
+	for _, item := range keychain {
+		item.WorkspaceID = workspaceID
+		if err := encryptKeychainItem(&item); err != nil {
+			return err
+		}
+		var linked any
+		if item.LinkedKeyID != nil && *item.LinkedKeyID != "" {
+			linked = *item.LinkedKeyID
+		}
+		if _, err := tx.Exec(
+			`INSERT INTO keychain_items (id, workspace_id, kind, name, username, password, private_key, public_key, key_type, passphrase, linked_key_id)
+			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			item.ID, workspaceID, item.Kind, item.Name,
+			item.Username, item.Password, item.PrivateKey,
+			item.PublicKey, item.KeyType, item.Passphrase, linked,
+		); err != nil {
+			return err
+		}
+	}
+
+	for _, h := range hosts {
+		var folder, identity, keychainID any
+		if h.FolderID != nil && *h.FolderID != "" {
+			folder = *h.FolderID
+		}
+		if h.Identity != "" {
+			identity = h.Identity
+		}
+		if h.KeychainID != nil && *h.KeychainID != "" {
+			keychainID = *h.KeychainID
+		}
+		if _, err := tx.Exec(
+			`INSERT INTO hosts (id, workspace_id, folder_id, name, host, user, port, identity, keychain_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			h.ID, workspaceID, folder, h.Name, h.Host, h.User, h.Port, identity, keychainID,
+		); err != nil {
+			return err
+		}
+	}
+
+	return tx.Commit()
+}
+
+// GetOpenTabs returns the persisted open terminal tabs for a workspace.
+func (s *Service) GetOpenTabs(workspaceID string) (*TabState, error) {
+	st := &TabState{
+		WorkspaceID: workspaceID,
+		TabsJSON:    "[]",
+		ActiveTabID: "",
+	}
+	err := s.db.QueryRow(
+		`SELECT tabs_json, active_tab_id FROM open_tabs WHERE workspace_id = ?`,
+		workspaceID,
+	).Scan(&st.TabsJSON, &st.ActiveTabID)
+	if err == sql.ErrNoRows {
+		return st, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	if strings.TrimSpace(st.TabsJSON) == "" {
+		st.TabsJSON = "[]"
+	}
+	return st, nil
+}
+
+// SaveOpenTabs persists the open terminal tabs and active tab ID for a workspace.
+func (s *Service) SaveOpenTabs(workspaceID, tabsJSON, activeTabID string) error {
+	if strings.TrimSpace(tabsJSON) == "" {
+		tabsJSON = "[]"
+	}
+	_, err := s.db.Exec(
+		`INSERT INTO open_tabs (workspace_id, tabs_json, active_tab_id, updated_at)
+		 VALUES (?, ?, ?, datetime('now'))
+		 ON CONFLICT(workspace_id) DO UPDATE SET
+		   tabs_json = excluded.tabs_json,
+		   active_tab_id = excluded.active_tab_id,
+		   updated_at = datetime('now')`,
+		workspaceID, tabsJSON, activeTabID,
+	)
+	return err
 }

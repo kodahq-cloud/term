@@ -46,6 +46,17 @@ export function GetKeychainItemByID(id: string): $CancellablePromise<$models.Key
     return $Call.ByID(2779721671, id);
 }
 
+/**
+ * GetOpenTabs returns the persisted open terminal tabs for a workspace.
+ */
+export function GetOpenTabs(workspaceID: string): $CancellablePromise<$models.TabState | null> {
+    return $Call.ByID(3069780296, workspaceID);
+}
+
+export function GetWorkspaceByID(id: string): $CancellablePromise<$models.Workspace | null> {
+    return $Call.ByID(3841053765, id);
+}
+
 export function InsertFolder(f: $models.Folder): $CancellablePromise<void> {
     return $Call.ByID(26168749, f);
 }
@@ -86,10 +97,33 @@ export function RenameWorkspace(id: string, name: string): $CancellablePromise<v
     return $Call.ByID(3775763987, id, name);
 }
 
+/**
+ * ReplaceWorkspaceSnapshot atomically replaces folders, hosts, and keychain items for a synced workspace.
+ * Keychain secrets are re-encrypted at rest with the local workspace DEK.
+ */
+export function ReplaceWorkspaceSnapshot(workspaceID: string, folders: $models.Folder[] | null, hosts: $models.Host[] | null, keychain: $models.KeychainItem[] | null): $CancellablePromise<void> {
+    return $Call.ByID(3666724029, workspaceID, folders, hosts, keychain);
+}
+
+/**
+ * SaveOpenTabs persists the open terminal tabs and active tab ID for a workspace.
+ */
+export function SaveOpenTabs(workspaceID: string, tabsJSON: string, activeTabID: string): $CancellablePromise<void> {
+    return $Call.ByID(3092663681, workspaceID, tabsJSON, activeTabID);
+}
+
 export function UpdateHost(h: $models.Host): $CancellablePromise<void> {
     return $Call.ByID(3634627595, h);
 }
 
 export function UpdateKeychainItem(item: $models.KeychainItem): $CancellablePromise<void> {
     return $Call.ByID(1785113850, item);
+}
+
+export function UpdateWorkspaceSyncState(id: string, isSynced: boolean, revision: number, updatedAt: string, dekEncrypted: string): $CancellablePromise<void> {
+    return $Call.ByID(2695151722, id, isSynced, revision, updatedAt, dekEncrypted);
+}
+
+export function UpsertWorkspace(w: $models.Workspace): $CancellablePromise<void> {
+    return $Call.ByID(4014153248, w);
 }

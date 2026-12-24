@@ -5,10 +5,12 @@ import HostsView from "./components/HostsView";
 import KeychainView from "./components/KeychainView";
 import SftpView from "./components/SftpView";
 import Login from "./components/Login";
-import { InvoicesPage, WorkspacePage } from "./components/Pages";
+import { HelpPage, InvoicesPage, WorkspacePage } from "./components/Pages";
+import SettingsView from "./components/SettingsView";
 import Sidebar from "./components/Sidebar";
 import TopBar from "./components/TopBar";
 import { isMac } from "./components/WindowControls";
+import { DEFAULT_THEME_ID, THEME_STORAGE_KEY } from "./themes";
 import { DEFAULT_SNIPPETS, Nav, Session, Snippet, Workspace, uid } from "./types";
 
 const ACTIVE_WS_KEY = "koda-term.active-workspace";
@@ -20,6 +22,8 @@ export default function App() {
   const [activeWs, setActiveWs] = useState<string>(() => localStorage.getItem(ACTIVE_WS_KEY) ?? "default");
   const [snippets, setSnippets] = useState<Snippet[]>(DEFAULT_SNIPPETS);
   const [palette, setPalette] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [themeId, setThemeId] = useState<string>(() => localStorage.getItem(THEME_STORAGE_KEY) ?? DEFAULT_THEME_ID);
 
   const refreshWorkspaces = useCallback(async () => {
     const ws = await listWorkspaces();
@@ -34,6 +38,7 @@ export default function App() {
   }, [refreshWorkspaces]);
 
   useEffect(() => localStorage.setItem(ACTIVE_WS_KEY, activeWs), [activeWs]);
+  useEffect(() => localStorage.setItem(THEME_STORAGE_KEY, themeId), [themeId]);
 
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
@@ -91,6 +96,8 @@ export default function App() {
       <TopBar
         session={session}
         onSearch={() => { setNav("hosts"); setPalette(true); }}
+        onOpenSettings={() => setSettingsOpen(true)}
+        onOpenHelp={() => setNav("help")}
         onLogout={logout}
       />
       <div className="body">
@@ -109,6 +116,7 @@ export default function App() {
               key={activeWs}
               workspaceId={activeWs}
               snippets={snippets}
+              themeId={themeId}
               isActive={nav === "hosts"}
               paletteOpen={palette}
               onPaletteClose={() => setPalette(false)}
@@ -124,11 +132,21 @@ export default function App() {
               workspace={active}
               session={session}
               onRename={async (n) => { await renameWorkspace(activeWs, n).catch(console.error); await refreshWorkspaces(); }}
+              onRefreshWorkspaces={refreshWorkspaces}
+              onSelectWorkspace={(id) => setActiveWs(id)}
             />
           )}
           {nav === "invoices" && <InvoicesPage />}
+          {nav === "help" && <HelpPage />}
         </main>
       </div>
+      {settingsOpen && (
+        <SettingsView
+          themeId={themeId}
+          onSelectTheme={setThemeId}
+          onClose={() => setSettingsOpen(false)}
+        />
+      )}
     </div>
   );
 }

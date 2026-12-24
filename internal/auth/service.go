@@ -38,9 +38,11 @@ const (
 )
 
 type User struct {
-	ID    string `json:"id"`
-	Name  string `json:"name"`
-	Email string `json:"email"`
+	ID                string `json:"id"`
+	Name              string `json:"name"`
+	Email             string `json:"email"`
+	Plan              string `json:"plan,omitempty"`
+	SubscriptionEndAt string `json:"subscription_end_at,omitempty"`
 }
 
 type Service struct{}
@@ -75,7 +77,8 @@ func resolveGRPCEndpoint() (string, bool) {
 	return hostPort, useTLS
 }
 
-func dialAuth() (platformv1.AuthServiceClient, *grpc.ClientConn, error) {
+// DialGRPC opens a shared gRPC connection using the configured Koda server endpoint.
+func DialGRPC() (*grpc.ClientConn, error) {
 	addr, useTLS := resolveGRPCEndpoint()
 	var creds credentials.TransportCredentials
 	if useTLS {
@@ -85,7 +88,31 @@ func dialAuth() (platformv1.AuthServiceClient, *grpc.ClientConn, error) {
 	}
 	conn, err := grpc.NewClient(addr, grpc.WithTransportCredentials(creds))
 	if err != nil {
-		return nil, nil, errors.New("Unable to connect to server, please check your network connection.")
+		return nil, errors.New("Unable to connect to server, please check your network connection.")
+	}
+	return conn, nil
+}
+
+// WithAuth attaches the Bearer access token to outgoing gRPC metadata.
+func WithAuth(ctx context.Context, accessToken string) context.Context {
+	return withAuth(ctx, accessToken)
+}
+
+// CleanError converts gRPC status errors into user-facing messages.
+func CleanError(err error) error {
+	return cleanError(err)
+}
+
+// CurrentSession returns the cached email, access token, and profile map from the shared OS keychain.
+func CurrentSession() (email, accessToken string, profile map[string]any, ok bool) {
+	e, a, _, p, found := loadSession()
+	return e, a, p, found
+}
+
+func dialAuth() (platformv1.AuthServiceClient, *grpc.ClientConn, error) {
+	conn, err := DialGRPC()
+	if err != nil {
+		return nil, nil, err
 	}
 	return platformv1.NewAuthServiceClient(conn), conn, nil
 }
@@ -150,9 +177,11 @@ func userFromProfile(profile map[string]any) *User {
 		name = email
 	}
 	return &User{
-		ID:    str("id"),
-		Name:  name,
-		Email: email,
+		ID:                str("id"),
+		Name:              name,
+		Email:             email,
+		Plan:              str("plan"),
+		SubscriptionEndAt: str("subscription_end_at"),
 	}
 }
 

@@ -53,6 +53,31 @@ export async function listSnippets(): Promise<Snippet[]> {
   return (await callService<Snippet[]>(`${STORE}.ListSnippets`)) ?? [];
 }
 
+// ---- open tabs ----
+export interface TabState {
+  workspaceId: string;
+  tabsJson: string;
+  activeTabId: string;
+}
+
+export async function getOpenTabs(workspaceId: string): Promise<TabState> {
+  return (
+    (await callService<TabState>(`${STORE}.GetOpenTabs`, workspaceId)) ?? {
+      workspaceId,
+      tabsJson: "[]",
+      activeTabId: "",
+    }
+  );
+}
+
+export async function saveOpenTabs(
+  workspaceId: string,
+  tabsJson: string,
+  activeTabId: string,
+): Promise<void> {
+  await callService<void>(`${STORE}.SaveOpenTabs`, workspaceId, tabsJson, activeTabId);
+}
+
 // ---- keychain ----
 export async function listKeychainItems(workspaceId: string): Promise<KeychainItem[]> {
   return (await callService<KeychainItem[]>(`${STORE}.ListKeychainItems`, workspaceId)) ?? [];

@@ -1,6 +1,51 @@
 export interface Workspace {
   id: string;
   name: string;
+  dekEncrypted?: string;
+  isSynced?: boolean;
+  role?: string;
+  revision?: number;
+  updatedAt?: string;
+}
+
+export interface SyncResult {
+  workspaceId: string;
+  revision: number;
+  updatedAt: string;
+  pulled?: boolean;
+}
+
+export interface TeamMember {
+  id: string;
+  userId: string;
+  name: string;
+  email: string;
+  role: string;
+  status: string;
+  expiresAtUnix?: number;
+  isExpired?: boolean;
+}
+
+export interface WorkspaceTeams {
+  workspaceId: string;
+  workspaceName: string;
+  seatsLimit: number;
+  seatsUsed: number;
+  isExpired: boolean;
+  members: TeamMember[];
+}
+
+export interface WorkspaceInvitation {
+  id: string;
+  workspaceId: string;
+  workspaceName: string;
+  inviterName: string;
+  role: string;
+  dekEncrypted?: string;
+  inviteKey?: string;
+  createdAt: string;
+  expiresAtUnix?: number;
+  isExpired?: boolean;
 }
 
 export interface Folder {
@@ -26,6 +71,8 @@ export interface User {
   id?: string;
   name: string;
   email: string;
+  plan?: string;
+  subscription_end_at?: string;
 }
 
 export interface Session {
@@ -58,7 +105,7 @@ export interface GeneratedKeyPair {
 }
 
 export type Status = "connecting" | "connected" | "error" | "idle";
-export type Nav = "hosts" | "keychain" | "sftp" | "workspace" | "invoices";
+export type Nav = "hosts" | "keychain" | "sftp" | "workspace" | "invoices" | "help";
 
 export interface Pane {
   id: string;

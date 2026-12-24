@@ -10,6 +10,7 @@ import (
 	"github.com/kodahq-cloud/term/internal/pty"
 	"github.com/kodahq-cloud/term/internal/sftp"
 	"github.com/kodahq-cloud/term/internal/store"
+	"github.com/kodahq-cloud/term/internal/sync"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
@@ -53,6 +54,7 @@ func main() {
 	ptySvc := pty.NewService()
 	sftpSvc := sftp.NewService(storeSvc)
 	defer sftpSvc.Close()
+	syncSvc := sync.NewService(storeSvc)
 
 	wailsApp := application.New(application.Options{
 		Name:        "Koda Term",
@@ -67,6 +69,7 @@ func main() {
 			application.NewService(storeSvc),
 			application.NewService(ptySvc),
 			application.NewService(sftpSvc),
+			application.NewService(syncSvc),
 		},
 		Assets: application.AssetOptions{
 			Handler: application.AssetFileServerFS(assets),

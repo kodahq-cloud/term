@@ -51,7 +51,18 @@ export interface Snippet {
     "cmd": string;
 }
 
+export interface TabState {
+    "workspaceId": string;
+    "tabsJson": string;
+    "activeTabId": string;
+}
+
 export interface Workspace {
     "id": string;
     "name": string;
+    "dekEncrypted"?: string;
+    "isSynced"?: boolean;
+    "role"?: string;
+    "revision"?: number;
+    "updatedAt"?: string;
 }

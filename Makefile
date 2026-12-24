@@ -2,6 +2,7 @@
 	build build-app \
 	build\:all build-all build\:windows build-windows build\:macos build-macos build\:mac build-mac build\:mac\:dmg build-mac-dmg \
 	build\:deb build-deb build\:rpm build-rpm build\:appimage build-appimage \
+	build\:android build-android build\:ios build-ios \
 	tidy bindings update-assets update-asset reset\:sqlite reset-sqlite db\:reset reset-db clean
 
 WAILS ?= wails3
@@ -33,6 +34,8 @@ help:
 	@echo "  make build:deb           - Build desktop app for Linux (.deb package)"
 	@echo "  make build:rpm           - Build desktop app for Linux (.rpm package)"
 	@echo "  make build:appimage      - Build desktop app for Linux (AppImage)"
+	@echo "  make build:android       - Build mobile app for Android (APK)"
+	@echo "  make build:ios           - Build mobile app for iOS (.app bundle)"
 	@echo "  make tidy                - Run go mod tidy"
 	@echo "  make bindings            - Generate Go-TypeScript bindings (wails3 task common:generate:bindings)"
 	@echo "  make update-assets       - Update build assets from build/config.yml"
@@ -133,6 +136,34 @@ build\:appimage:
 		echo "Linux AppImage created in builds/linux/"; \
 	else \
 		echo "Note: Wails requires a Linux host to build Linux packages."; \
+	fi
+
+build-android: build\:android
+build\:android:
+	@echo "Building mobile app for Android (APK)..."
+	@mkdir -p builds/android
+	@if [ -f build/android/Taskfile.yml ]; then \
+		$(WAILS) task android:package && \
+		cp -f $(BIN_DIR)/*.apk $(BIN_DIR)/*.aab builds/android/ 2>/dev/null || true; \
+		echo "Android build saved to builds/android/"; \
+	else \
+		echo "Note: Android build scaffolding (build/android/Taskfile.yml) is not initialized yet."; \
+		exit 1; \
+	fi
+
+build-ios: build\:ios
+build\:ios:
+	@echo "Building mobile app for iOS (.app bundle)..."
+	@mkdir -p builds/ios
+	@if [ "$$(uname -s)" != "Darwin" ]; then \
+		echo "Note: Wails requires a macOS host with Xcode to build iOS packages."; \
+	elif [ -f build/ios/Taskfile.yml ]; then \
+		$(WAILS) task ios:package && \
+		cp -r $(BIN_DIR)/*.app $(BIN_DIR)/*.ipa builds/ios/ 2>/dev/null || true; \
+		echo "iOS build saved to builds/ios/"; \
+	else \
+		echo "Note: iOS build scaffolding (build/ios/Taskfile.yml) is not initialized yet."; \
+		exit 1; \
 	fi
 
 ## Code Generation & Tooling

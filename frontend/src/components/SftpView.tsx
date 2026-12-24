@@ -125,9 +125,63 @@ function FileIcon({ isDir }: { isDir: boolean }) {
   );
 }
 
+const SFTP_SPLIT_KEY = "koda-term:sftp-split-pct";
+const SFTP_SPLIT_DEFAULT = 50;
+const SFTP_SPLIT_MIN = 20;
+const SFTP_SPLIT_MAX = 80;
+
+function readSplitPct(): number {
+  try {
+    const raw = window.localStorage.getItem(SFTP_SPLIT_KEY);
+    const n = raw ? Number(raw) : NaN;
+    if (Number.isFinite(n)) return Math.min(SFTP_SPLIT_MAX, Math.max(SFTP_SPLIT_MIN, n));
+  } catch {
+    // ignore storage errors
+  }
+  return SFTP_SPLIT_DEFAULT;
+}
+
 export default function SftpView({ workspaceId, isActive }: Props) {
   const [hosts, setHosts] = useState<Host[]>([]);
   const [left, setLeft] = useState<PaneState>(() => emptyPane({ kind: "local" }));
+  const [splitPct, setSplitPct] = useState<number>(readSplitPct);
+  const [resizing, setResizing] = useState(false);
+  const dualRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(SFTP_SPLIT_KEY, String(splitPct));
+    } catch {
+      // ignore storage errors
+    }
+  }, [splitPct]);
+
+  const startResize = (e: React.MouseEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    const container = dualRef.current;
+    if (!container) return;
+    setResizing(true);
+    const prevCursor = document.body.style.cursor;
+    const prevSelect = document.body.style.userSelect;
+    document.body.style.cursor = "col-resize";
+    document.body.style.userSelect = "none";
+
+    const onMove = (ev: MouseEvent) => {
+      const rect = container.getBoundingClientRect();
+      if (rect.width <= 0) return;
+      const pct = ((ev.clientX - rect.left) / rect.width) * 100;
+      setSplitPct(Math.min(SFTP_SPLIT_MAX, Math.max(SFTP_SPLIT_MIN, Math.round(pct * 10) / 10)));
+    };
+    const onUp = () => {
+      setResizing(false);
+      document.body.style.cursor = prevCursor;
+      document.body.style.userSelect = prevSelect;
+      window.removeEventListener("mousemove", onMove);
+      window.removeEventListener("mouseup", onUp);
+    };
+    window.addEventListener("mousemove", onMove);
+    window.addEventListener("mouseup", onUp);
+  };
   const [right, setRight] = useState<PaneState>(() => emptyPane({ kind: "none" }));
   const [pickerSide, setPickerSide] = useState<"left" | "right" | null>(null);
   const [actionsSide, setActionsSide] = useState<"left" | "right" | null>(null);
@@ -576,8 +630,20 @@ export default function SftpView({ workspaceId, isActive }: Props) {
   };
 
   return (
-    <div className="sftp-dual">
+    <div
+      className="sftp-dual"
+      ref={dualRef}
+      style={{ gridTemplateColumns: `minmax(0, ${splitPct}%) 5px minmax(0, 1fr)` }}
+    >
       {renderPane("left", left, right, leftTitle)}
+      <div
+        className={`sftp-resizer ${resizing ? "active" : ""}`}
+        onMouseDown={startResize}
+        onDoubleClick={() => setSplitPct(SFTP_SPLIT_DEFAULT)}
+        role="separator"
+        aria-orientation="vertical"
+        aria-label="Resize SFTP panes"
+      />
       {renderPane("right", right, left, rightTitle)}
       {notice && <div className="sftp-toast">{notice}</div>}
       {confirmDelete && (
