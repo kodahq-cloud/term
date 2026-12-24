@@ -33,7 +33,7 @@ jobs:
           fetch-depth: 0
           token: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Extract Tag, Version, and Check main
+      - name: Extract Tag, Version, and Check master
         id: version_step
         run: |
           TAG_NAME="${GITHUB_REF_NAME}"
@@ -42,15 +42,15 @@ jobs:
           echo "tag_name=$TAG_NAME" >> "$GITHUB_OUTPUT"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
-          git fetch origin main:refs/remotes/origin/main 2>/dev/null || true
-          echo "target_branch=main" >> "$GITHUB_OUTPUT"
+          git fetch origin master:refs/remotes/origin/master 2>/dev/null || true
+          echo "target_branch=master" >> "$GITHUB_OUTPUT"
 
-          if git merge-base --is-ancestor "${{ github.sha }}" origin/main; then
+          if git merge-base --is-ancestor "${{ github.sha }}" origin/master; then
             echo "is_main=true" >> "$GITHUB_OUTPUT"
-            echo "Verified: Tag $TAG_NAME is on main."
+            echo "Verified: Tag $TAG_NAME is on master."
           else
             echo "is_main=false" >> "$GITHUB_OUTPUT"
-            echo "Tag $TAG_NAME (${{ github.sha }}) is not on main. Skipping build."
+            echo "Tag $TAG_NAME (${{ github.sha }}) is not on master. Skipping build."
           fi
 
           TAG_MSG=$(git for-each-ref --format='%(contents)' "refs/tags/${TAG_NAME}" 2>/dev/null | sed '/^-----BEGIN PGP SIGNATURE-----/,$d' | sed -e 's/[[:space:]]*$//' || true)
