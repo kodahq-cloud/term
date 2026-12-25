@@ -1553,3 +1553,39 @@ kbd { font-family: var(--font-mono); background: var(--koda-surface); border: 1p
 }
 .ws-modal-form { display: flex; flex-direction: column; gap: 12px; }
 .ws-modal-desc { margin: 0; font-size: 13px; color: #cbd5e1; line-height: 1.5; }
+
+/* Upgrade Modal */
+.upg-modal { width: min(600px, 94vw); max-height: 88vh; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; }
+.upg-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.upg-head p { margin: 4px 0 0; font-size: 12.5px; }
+.upg-loading { padding: 36px 12px; text-align: center; }
+.upg-body { display: flex; flex-direction: column; gap: 14px; }
+.upg-plans-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; }
+.upg-plan-card { text-align: left; background: var(--koda-surface); border: 1px solid var(--koda-border); border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; transition: border-color 0.15s, background 0.15s; }
+.upg-plan-card:hover { border-color: var(--term-primary); }
+.upg-plan-card.active { border-color: var(--term-primary); background: var(--term-badge-bg); }
+.upg-plan-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.upg-disc-badge { font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 999px; background: rgba(16, 185, 129, 0.16); color: #34d399; }
+.upg-plan-price { display: flex; align-items: baseline; gap: 8px; font-size: 18px; }
+.upg-orig-price { font-size: 12px; color: var(--koda-muted); text-decoration: line-through; }
+.upg-features { list-style: none; margin: 0; padding: 10px 12px; border: 1px solid var(--koda-border); border-radius: 8px; background: var(--koda-surface); display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 6px 12px; font-size: 12px; color: var(--koda-muted); }
+.upg-features li { display: flex; align-items: center; gap: 8px; }
+.upg-feat-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--term-primary); flex-shrink: 0; }
+.upg-voucher-row { display: flex; gap: 8px; }
+.upg-voucher-row input { flex: 1; }
+.upg-methods { display: flex; flex-direction: column; gap: 10px; max-height: 180px; overflow-y: auto; padding-right: 4px; }
+.upg-group-label { font-size: 11px; font-weight: 600; color: var(--koda-muted); text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 6px; }
+.upg-method-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 6px; }
+.upg-method-btn { display: flex; justify-content: space-between; align-items: center; gap: 8px; background: var(--koda-surface); border: 1px solid var(--koda-border); border-radius: 8px; padding: 8px 10px; font-size: 12px; }
+.upg-method-btn:hover { border-color: var(--term-primary); }
+.upg-method-btn.active { border-color: var(--term-primary); background: var(--term-badge-bg); color: var(--koda-text); }
+.upg-summary { border-top: 1px solid var(--koda-border); padding-top: 10px; display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; }
+.upg-sum-row { display: flex; justify-content: space-between; align-items: center; }
+.upg-sum-row.total { font-weight: 700; font-size: 14px; padding-top: 6px; border-top: 1px dashed var(--koda-border); }
+.upg-payment-box { display: flex; flex-direction: column; gap: 12px; }
+.upg-pay-summary { display: flex; justify-content: space-between; align-items: center; padding: 12px; border: 1px solid var(--koda-border); border-radius: 8px; background: var(--koda-surface); }
+.upg-va-card { padding: 12px; border: 1px solid var(--koda-border); border-radius: 8px; background: var(--koda-surface); display: flex; flex-direction: column; gap: 6px; }
+.upg-va-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.upg-va-num { font-size: 18px; font-weight: 700; letter-spacing: 0.04em; }
+.upg-pay-actions { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 4px; }
+.upg-done { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 24px 12px; color: #34d399; text-align: center; }

@@ -2,23 +2,16 @@ package store
 
 import (
 	"database/sql"
-	"embed"
-	"errors"
 	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 
-	"github.com/golang-migrate/migrate/v4"
-	"github.com/golang-migrate/migrate/v4/database/sqlite3"
-	"github.com/golang-migrate/migrate/v4/source/iofs"
 	"github.com/kodahq-cloud/term/internal/crypto"
+	"github.com/kodahq-cloud/term/migration"
 	_ "modernc.org/sqlite"
 )
-
-//go:embed migrations/*.up.sql
-var migrationsFS embed.FS
 
 type Workspace struct {
 	ID           string `json:"id"`
@@ -45,8 +38,12 @@ type Host struct {
 	Host        string  `json:"host"`
 	User        string  `json:"user"`
 	Port        int     `json:"port"`
+	AuthType    string  `json:"authType,omitempty"`
 	Identity    string  `json:"identity,omitempty"`
 	KeychainID  *string `json:"keychainId,omitempty"`
+	Password    string  `json:"password,omitempty"`
+	PrivateKey  string  `json:"privateKey,omitempty"`
+	Passphrase  string  `json:"passphrase,omitempty"`
 }
 
 type Snippet struct {
@@ -86,7 +83,8 @@ type Service struct {
 	db *sql.DB
 }
 
-func dbPath() (string, error) {
+// DBPath returns the path to the local koda-term SQLite database file.
+func DBPath() (string, error) {
 	cfgDir, err := os.UserConfigDir()
 	if err != nil {
 		return "", err
@@ -99,7 +97,7 @@ func dbPath() (string, error) {
 }
 
 func NewService() (*Service, error) {
-	path, err := dbPath()
+	path, err := DBPath()
 	if err != nil {
 		return nil, fmt.Errorf("resolve db path: %w", err)
 	}
@@ -109,7 +107,7 @@ func NewService() (*Service, error) {
 	}
 	db.SetMaxOpenConns(1)
 
-	if err := runMigrations(path); err != nil {
+	if err := migration.MigrateUp(path); err != nil {
 		_ = db.Close()
 		return nil, fmt.Errorf("run migrations: %w", err)
 	}
@@ -121,54 +119,6 @@ func (s *Service) Close() error {
 		return nil
 	}
 	return s.db.Close()
-}
-
-func runMigrations(dbPath string) error {
-	db, err := sql.Open("sqlite", dbPath+"?_pragma=foreign_keys(1)&_pragma=journal_mode(WAL)")
-	if err != nil {
-		return fmt.Errorf("open sqlite for migrations: %w", err)
-	}
-	db.SetMaxOpenConns(1)
-
-	srcDriver, err := iofs.New(migrationsFS, "migrations")
-	if err != nil {
-		_ = db.Close()
-		return fmt.Errorf("create migration iofs driver: %w", err)
-	}
-
-	dbDriver, err := sqlite3.WithInstance(db, &sqlite3.Config{})
-	if err != nil {
-		_ = db.Close()
-		return fmt.Errorf("create sqlite migration driver: %w", err)
-	}
-
-	m, err := migrate.NewWithInstance("iofs", srcDriver, "sqlite3", dbDriver)
-	if err != nil {
-		_ = db.Close()
-		return fmt.Errorf("initialize migrate instance: %w", err)
-	}
-	defer func() {
-		_, _ = m.Close()
-		_ = db.Close()
-	}()
-
-	// Seamlessly adopt databases previously migrated via the legacy _koda_migrations table.
-	var hasLegacy, hasSchemaMigrations int
-	_ = db.QueryRow(`SELECT COUNT(1) FROM sqlite_master WHERE type='table' AND name='_koda_migrations'`).Scan(&hasLegacy)
-	_ = db.QueryRow(`SELECT COUNT(1) FROM sqlite_master WHERE type='table' AND name='schema_migrations'`).Scan(&hasSchemaMigrations)
-	if hasLegacy > 0 && hasSchemaMigrations == 0 {
-		var maxVer int
-		if err := db.QueryRow(`SELECT COALESCE(MAX(version), 0) FROM _koda_migrations`).Scan(&maxVer); err == nil && maxVer > 0 {
-			if err := m.Force(maxVer); err != nil {
-				return fmt.Errorf("seed schema_migrations from legacy version %d: %w", maxVer, err)
-			}
-		}
-	}
-
-	if err := m.Up(); err != nil && !errors.Is(err, migrate.ErrNoChange) {
-		return fmt.Errorf("run sqlite migrations: %w", err)
-	}
-	return nil
 }
 
 // ---- workspaces ----
@@ -347,9 +297,67 @@ func (s *Service) DeleteFolder(id string) error {
 
 // ---- hosts ----
 
+func encryptHost(h *Host) error {
+	if h.Password == "" && h.PrivateKey == "" && h.Passphrase == "" {
+		return nil
+	}
+	dek, err := crypto.GetOrCreateLocalDEK(h.WorkspaceID)
+	if err != nil {
+		return fmt.Errorf("load workspace dek: %w", err)
+	}
+	if h.Password, err = crypto.EncryptWithDEK(dek, h.Password); err != nil {
+		return err
+	}
+	if h.PrivateKey, err = crypto.EncryptWithDEK(dek, h.PrivateKey); err != nil {
+		return err
+	}
+	if h.Passphrase, err = crypto.EncryptWithDEK(dek, h.Passphrase); err != nil {
+		return err
+	}
+	return nil
+}
+
+func decryptHost(h *Host) {
+	if h.Password == "" && h.PrivateKey == "" && h.Passphrase == "" {
+		return
+	}
+	dek, err := crypto.GetLocalDEK(h.WorkspaceID)
+	if err != nil {
+		return
+	}
+	if p, err := crypto.DecryptWithDEK(dek, h.Password); err == nil {
+		h.Password = p
+	}
+	if pk, err := crypto.DecryptWithDEK(dek, h.PrivateKey); err == nil {
+		h.PrivateKey = pk
+	}
+	if pp, err := crypto.DecryptWithDEK(dek, h.Passphrase); err == nil {
+		h.Passphrase = pp
+	}
+}
+
+func normalizeHostAuthType(h *Host) {
+	switch strings.ToLower(strings.TrimSpace(h.AuthType)) {
+	case "keychain", "password", "private_key", "identity_file":
+		h.AuthType = strings.ToLower(strings.TrimSpace(h.AuthType))
+	default:
+		if h.KeychainID != nil && *h.KeychainID != "" {
+			h.AuthType = "keychain"
+		} else if h.Password != "" {
+			h.AuthType = "password"
+		} else if h.PrivateKey != "" {
+			h.AuthType = "private_key"
+		} else if h.Identity != "" {
+			h.AuthType = "identity_file"
+		} else {
+			h.AuthType = "keychain"
+		}
+	}
+}
+
 func (s *Service) ListHosts(workspaceID string) ([]Host, error) {
 	rows, err := s.db.Query(
-		`SELECT id, workspace_id, folder_id, name, host, user, port, identity, keychain_id FROM hosts WHERE workspace_id = ? ORDER BY name COLLATE NOCASE`,
+		`SELECT id, workspace_id, folder_id, name, host, user, port, auth_type, identity, keychain_id, password, private_key, passphrase FROM hosts WHERE workspace_id = ? ORDER BY name COLLATE NOCASE`,
 		workspaceID,
 	)
 	if err != nil {
@@ -361,14 +369,21 @@ func (s *Service) ListHosts(workspaceID string) ([]Host, error) {
 	for rows.Next() {
 		var h Host
 		var folder sql.NullString
+		var authType sql.NullString
 		var identity sql.NullString
 		var keychainID sql.NullString
-		if err := rows.Scan(&h.ID, &h.WorkspaceID, &folder, &h.Name, &h.Host, &h.User, &h.Port, &identity, &keychainID); err != nil {
+		var password sql.NullString
+		var privateKey sql.NullString
+		var passphrase sql.NullString
+		if err := rows.Scan(&h.ID, &h.WorkspaceID, &folder, &h.Name, &h.Host, &h.User, &h.Port, &authType, &identity, &keychainID, &password, &privateKey, &passphrase); err != nil {
 			return nil, err
 		}
 		if folder.Valid {
 			f := folder.String
 			h.FolderID = &f
+		}
+		if authType.Valid {
+			h.AuthType = authType.String
 		}
 		if identity.Valid {
 			h.Identity = identity.String
@@ -377,12 +392,21 @@ func (s *Service) ListHosts(workspaceID string) ([]Host, error) {
 			k := keychainID.String
 			h.KeychainID = &k
 		}
+		h.Password = password.String
+		h.PrivateKey = privateKey.String
+		h.Passphrase = passphrase.String
+		decryptHost(&h)
+		normalizeHostAuthType(&h)
 		out = append(out, h)
 	}
 	return out, rows.Err()
 }
 
 func (s *Service) InsertHost(h Host) error {
+	normalizeHostAuthType(&h)
+	if err := encryptHost(&h); err != nil {
+		return err
+	}
 	var folder any
 	if h.FolderID != nil && *h.FolderID != "" {
 		folder = *h.FolderID
@@ -396,13 +420,22 @@ func (s *Service) InsertHost(h Host) error {
 		keychainID = *h.KeychainID
 	}
 	_, err := s.db.Exec(
-		`INSERT INTO hosts (id, workspace_id, folder_id, name, host, user, port, identity, keychain_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		h.ID, h.WorkspaceID, folder, h.Name, h.Host, h.User, h.Port, identity, keychainID,
+		`INSERT INTO hosts (id, workspace_id, folder_id, name, host, user, port, auth_type, identity, keychain_id, password, private_key, passphrase) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		h.ID, h.WorkspaceID, folder, h.Name, h.Host, h.User, h.Port, h.AuthType, identity, keychainID, h.Password, h.PrivateKey, h.Passphrase,
 	)
 	return err
 }
 
 func (s *Service) UpdateHost(h Host) error {
+	if h.WorkspaceID == "" {
+		if existing, err := s.GetHostByID(h.ID); err == nil && existing != nil {
+			h.WorkspaceID = existing.WorkspaceID
+		}
+	}
+	normalizeHostAuthType(&h)
+	if err := encryptHost(&h); err != nil {
+		return err
+	}
 	var folder any
 	if h.FolderID != nil && *h.FolderID != "" {
 		folder = *h.FolderID
@@ -416,8 +449,8 @@ func (s *Service) UpdateHost(h Host) error {
 		keychainID = *h.KeychainID
 	}
 	_, err := s.db.Exec(
-		`UPDATE hosts SET folder_id = ?, name = ?, host = ?, user = ?, port = ?, identity = ?, keychain_id = ? WHERE id = ?`,
-		folder, h.Name, h.Host, h.User, h.Port, identity, keychainID, h.ID,
+		`UPDATE hosts SET folder_id = ?, name = ?, host = ?, user = ?, port = ?, auth_type = ?, identity = ?, keychain_id = ?, password = ?, private_key = ?, passphrase = ? WHERE id = ?`,
+		folder, h.Name, h.Host, h.User, h.Port, h.AuthType, identity, keychainID, h.Password, h.PrivateKey, h.Passphrase, h.ID,
 	)
 	return err
 }
@@ -621,17 +654,20 @@ func (s *Service) GenerateSSHKey(keyType, label, passphrase string) (*GeneratedK
 // GetHostByID returns a single host by ID.
 func (s *Service) GetHostByID(id string) (*Host, error) {
 	var h Host
-	var folder, identity, keychainID sql.NullString
+	var folder, authType, identity, keychainID, password, privateKey, passphrase sql.NullString
 	err := s.db.QueryRow(
-		`SELECT id, workspace_id, folder_id, name, host, user, port, identity, keychain_id FROM hosts WHERE id = ?`,
+		`SELECT id, workspace_id, folder_id, name, host, user, port, auth_type, identity, keychain_id, password, private_key, passphrase FROM hosts WHERE id = ?`,
 		id,
-	).Scan(&h.ID, &h.WorkspaceID, &folder, &h.Name, &h.Host, &h.User, &h.Port, &identity, &keychainID)
+	).Scan(&h.ID, &h.WorkspaceID, &folder, &h.Name, &h.Host, &h.User, &h.Port, &authType, &identity, &keychainID, &password, &privateKey, &passphrase)
 	if err != nil {
 		return nil, err
 	}
 	if folder.Valid {
 		v := folder.String
 		h.FolderID = &v
+	}
+	if authType.Valid {
+		h.AuthType = authType.String
 	}
 	if identity.Valid {
 		h.Identity = identity.String
@@ -640,6 +676,11 @@ func (s *Service) GetHostByID(id string) (*Host, error) {
 		v := keychainID.String
 		h.KeychainID = &v
 	}
+	h.Password = password.String
+	h.PrivateKey = privateKey.String
+	h.Passphrase = passphrase.String
+	decryptHost(&h)
+	normalizeHostAuthType(&h)
 	return &h, nil
 }
 
@@ -724,6 +765,11 @@ func (s *Service) ReplaceWorkspaceSnapshot(workspaceID string, folders []Folder,
 	}
 
 	for _, h := range hosts {
+		h.WorkspaceID = workspaceID
+		normalizeHostAuthType(&h)
+		if err := encryptHost(&h); err != nil {
+			return err
+		}
 		var folder, identity, keychainID any
 		if h.FolderID != nil && *h.FolderID != "" {
 			folder = *h.FolderID
@@ -735,8 +781,8 @@ func (s *Service) ReplaceWorkspaceSnapshot(workspaceID string, folders []Folder,
 			keychainID = *h.KeychainID
 		}
 		if _, err := tx.Exec(
-			`INSERT INTO hosts (id, workspace_id, folder_id, name, host, user, port, identity, keychain_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-			h.ID, workspaceID, folder, h.Name, h.Host, h.User, h.Port, identity, keychainID,
+			`INSERT INTO hosts (id, workspace_id, folder_id, name, host, user, port, auth_type, identity, keychain_id, password, private_key, passphrase) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			h.ID, workspaceID, folder, h.Name, h.Host, h.User, h.Port, h.AuthType, identity, keychainID, h.Password, h.PrivateKey, h.Passphrase,
 		); err != nil {
 			return err
 		}

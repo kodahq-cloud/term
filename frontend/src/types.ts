@@ -55,6 +55,8 @@ export interface Folder {
   name: string;
 }
 
+export type HostAuthType = "keychain" | "password" | "private_key" | "identity_file";
+
 export interface Host {
   id: string;
   workspaceId: string;
@@ -63,8 +65,12 @@ export interface Host {
   host: string;
   user: string;
   port: number;
+  authType?: HostAuthType;
   identity?: string;
   keychainId?: string | null;
+  password?: string;
+  privateKey?: string;
+  passphrase?: string;
 }
 
 export interface User {

@@ -41,7 +41,15 @@ export async function deleteFolder(id: string): Promise<void> {
 // ---- hosts ----
 export async function listHosts(workspaceId: string): Promise<Host[]> {
   const rows = (await callService<Host[]>(`${STORE}.ListHosts`, workspaceId)) ?? [];
-  return rows.map((r) => ({ ...r, identity: r.identity || undefined, keychainId: r.keychainId || null }));
+  return rows.map((r) => ({
+    ...r,
+    authType: r.authType || "keychain",
+    identity: r.identity || undefined,
+    keychainId: r.keychainId || null,
+    password: r.password || undefined,
+    privateKey: r.privateKey || undefined,
+    passphrase: r.passphrase || undefined,
+  }));
 }
 
 export async function insertHost(h: Host): Promise<void> {

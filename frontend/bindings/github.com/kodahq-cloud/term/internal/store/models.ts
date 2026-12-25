@@ -22,8 +22,12 @@ export interface Host {
     "host": string;
     "user": string;
     "port": number;
+    "authType"?: string;
     "identity"?: string;
     "keychainId"?: string | null;
+    "password"?: string;
+    "privateKey"?: string;
+    "passphrase"?: string;
 }
 
 export interface KeychainItem {

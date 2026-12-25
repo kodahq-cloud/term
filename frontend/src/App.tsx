@@ -9,6 +9,7 @@ import { HelpPage, InvoicesPage, WorkspacePage } from "./components/Pages";
 import SettingsView from "./components/SettingsView";
 import Sidebar from "./components/Sidebar";
 import TopBar from "./components/TopBar";
+import UpgradeModal from "./components/UpgradeModal";
 import { isMac } from "./components/WindowControls";
 import { isProActive } from "./sync";
 import { DEFAULT_THEME_ID, THEME_STORAGE_KEY } from "./themes";
@@ -24,6 +25,8 @@ export default function App() {
   const [snippets, setSnippets] = useState<Snippet[]>(DEFAULT_SNIPPETS);
   const [palette, setPalette] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [upgradeOpen, setUpgradeOpen] = useState(false);
+  const [invoiceRefreshKey, setInvoiceRefreshKey] = useState(0);
   const [themeId, setThemeId] = useState<string>(() => localStorage.getItem(THEME_STORAGE_KEY) ?? DEFAULT_THEME_ID);
 
   const refreshWorkspaces = useCallback(async () => {
@@ -110,6 +113,7 @@ export default function App() {
         onSearch={() => { setNav("hosts"); setPalette(true); }}
         onOpenSettings={() => setSettingsOpen(true)}
         onOpenHelp={() => setNav("help")}
+        onOpenUpgrade={() => setUpgradeOpen(true)}
         onLogout={logout}
       />
       <div className="body">
@@ -153,9 +157,17 @@ export default function App() {
                 if (ws[0]?.id) setActiveWs(ws[0].id);
                 setNav("hosts");
               }}
+              onOpenUpgrade={() => setUpgradeOpen(true)}
             />
           )}
-          {nav === "invoices" && <InvoicesPage session={session} workspaceName={active?.name} />}
+          {nav === "invoices" && (
+            <InvoicesPage
+              session={session}
+              workspaceName={active?.name}
+              refreshKey={invoiceRefreshKey}
+              onOpenUpgrade={() => setUpgradeOpen(true)}
+            />
+          )}
           {nav === "help" && <HelpPage />}
         </main>
       </div>
@@ -164,6 +176,19 @@ export default function App() {
           themeId={themeId}
           onSelectTheme={setThemeId}
           onClose={() => setSettingsOpen(false)}
+        />
+      )}
+      {upgradeOpen && (
+        <UpgradeModal
+          isPro={isProActive(session.user)}
+          workspaceId={active?.isSynced ? active.id : ""}
+          onClose={() => setUpgradeOpen(false)}
+          onInvoiceChanged={() => setInvoiceRefreshKey((k) => k + 1)}
+          onUpgraded={async () => {
+            const refreshed = await restoreSession();
+            if (refreshed) setSession(refreshed);
+            setInvoiceRefreshKey((k) => k + 1);
+          }}
         />
       )}
     </div>

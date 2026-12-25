@@ -9,6 +9,34 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 // @ts-ignore: Unused imports
 import * as $models from "./models.js";
 
+export function CancelInvoice(invoiceID: string): $CancellablePromise<$models.InvoiceItem | null> {
+    return $Call.ByID(3061346703, invoiceID);
+}
+
+export function CheckPaymentStatus(invoiceID: string): $CancellablePromise<$models.PaymentStatus | null> {
+    return $Call.ByID(1227840758, invoiceID);
+}
+
+export function CreateInvoice(workspaceID: string, planID: string, planPricingID: string, seats: number, voucherCode: string, product: string): $CancellablePromise<$models.InvoiceItem | null> {
+    return $Call.ByID(1242174249, workspaceID, planID, planPricingID, seats, voucherCode, product);
+}
+
+export function CreatePaymentTransaction(invoiceID: string, paymentMethod: string): $CancellablePromise<$models.PaymentTransaction | null> {
+    return $Call.ByID(4016563208, invoiceID, paymentMethod);
+}
+
+export function GetPaymentMethods(amount: number): $CancellablePromise<$models.PaymentMethodItem[] | null> {
+    return $Call.ByID(3463442294, amount);
+}
+
+export function GetPlans(product: string): $CancellablePromise<$models.Plan[] | null> {
+    return $Call.ByID(960174102, product);
+}
+
 export function ListInvoices(workspaceID: string, page: number, limit: number, product: string): $CancellablePromise<$models.InvoiceListResult | null> {
     return $Call.ByID(2680260766, workspaceID, page, limit, product);
+}
+
+export function ValidateVoucher(code: string, planID: string, planPricingID: string): $CancellablePromise<$models.VoucherValidation | null> {
+    return $Call.ByID(554412326, code, planID, planPricingID);
 }

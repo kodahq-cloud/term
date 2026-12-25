@@ -29,3 +29,76 @@ export interface InvoiceListResult {
     "limit": number;
     "totalPages": number;
 }
+
+export interface PaymentMethodItem {
+    "paymentMethod": string;
+    "paymentName": string;
+    "paymentImage": string;
+    "totalFee": string;
+    "groupId": string;
+    "groupName": string;
+    "groupSortOrder": number;
+    "sortOrder": number;
+    "minAmount": number;
+    "provider": string;
+}
+
+export interface PaymentStatus {
+    "invoiceId": string;
+    "status": string;
+    "amount": string;
+    "statusCode": string;
+    "statusMessage": string;
+    "isPaid": boolean;
+    "provider": string;
+}
+
+export interface PaymentTransaction {
+    "reference": string;
+    "paymentUrl": string;
+    "vaNumber": string;
+    "qrString": string;
+    "amount": string;
+    "statusCode": string;
+    "statusMessage": string;
+    "provider": string;
+    "status": string;
+}
+
+export interface Plan {
+    "id": string;
+    "name": string;
+    "type": string;
+    "minSeats": number;
+    "maxSeats": number;
+    "includedSeats": number;
+    "features": string[] | null;
+    "pricings": PlanPricing[] | null;
+    "product": string;
+    "products": string[] | null;
+}
+
+export interface PlanPricing {
+    "id": string;
+    "planId": string;
+    "billingPeriod": string;
+    "durationDays": number;
+    "originalPricePerSeat": number;
+    "discountedPricePerSeat": number;
+    "discountPercentage": number;
+    "currency": string;
+}
+
+export interface VoucherValidation {
+    "valid": boolean;
+    "message": string;
+    "voucherId": string;
+    "code": string;
+    "description": string;
+    "discountType": string;
+    "discountValue": number;
+    "originalAmount": number;
+    "discountAmount": number;
+    "finalAmount": number;
+    "trialDays": number;
+}

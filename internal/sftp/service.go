@@ -165,23 +165,33 @@ func (s *Service) ConnectHost(hostID string) (*ConnectResult, error) {
 	port := host.Port
 
 	var privateKeyPEM, passphrase, password string
-	if host.KeychainID != nil && *host.KeychainID != "" {
-		kc, kcErr := s.store.GetKeychainItemByID(*host.KeychainID)
-		if kcErr == nil {
-			if kc.Username != "" {
-				user = kc.Username
-			}
-			if kc.Kind == "private_key" && kc.PrivateKey != "" {
-				privateKeyPEM = kc.PrivateKey
-				passphrase = kc.Passphrase
-			} else if kc.Kind == "credentials" {
-				if kc.LinkedKeyID != nil && *kc.LinkedKeyID != "" {
-					if keyItem, kErr := s.store.GetKeychainItemByID(*kc.LinkedKeyID); kErr == nil && keyItem.PrivateKey != "" {
-						privateKeyPEM = keyItem.PrivateKey
-						passphrase = keyItem.Passphrase
-					}
+	switch host.AuthType {
+	case "password":
+		password = host.Password
+	case "private_key":
+		privateKeyPEM = host.PrivateKey
+		passphrase = host.Passphrase
+	case "identity_file":
+		// handled below via host.Identity
+	default: // "keychain"
+		if host.KeychainID != nil && *host.KeychainID != "" {
+			kc, kcErr := s.store.GetKeychainItemByID(*host.KeychainID)
+			if kcErr == nil {
+				if kc.Username != "" {
+					user = kc.Username
 				}
-				password = kc.Password
+				if kc.Kind == "private_key" && kc.PrivateKey != "" {
+					privateKeyPEM = kc.PrivateKey
+					passphrase = kc.Passphrase
+				} else if kc.Kind == "credentials" {
+					if kc.LinkedKeyID != nil && *kc.LinkedKeyID != "" {
+						if keyItem, kErr := s.store.GetKeychainItemByID(*kc.LinkedKeyID); kErr == nil && keyItem.PrivateKey != "" {
+							privateKeyPEM = keyItem.PrivateKey
+							passphrase = keyItem.Passphrase
+						}
+					}
+					password = kc.Password
+				}
 			}
 		}
 	}

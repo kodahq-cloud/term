@@ -8,5 +8,11 @@ export {
 
 export type {
     InvoiceItem,
-    InvoiceListResult
+    InvoiceListResult,
+    PaymentMethodItem,
+    PaymentStatus,
+    PaymentTransaction,
+    Plan,
+    PlanPricing,
+    VoucherValidation
 } from "./models.js";

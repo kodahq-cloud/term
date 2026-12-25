@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from "react";
 import appIcon from "../assets/icon.png";
 import type { Session } from "../types";
 import { isProActive } from "../sync";
-import { openDownloadURL } from "../update";
 import { Icon } from "./Icon";
 import { controlsOnLeft, dragStyle, isMac, noDragStyle, TrafficLights, useWindowControls, WinControls } from "./WindowControls";
 
@@ -11,10 +10,11 @@ interface Props {
   onSearch: () => void;
   onOpenSettings?: () => void;
   onOpenHelp?: () => void;
+  onOpenUpgrade?: () => void;
   onLogout: () => void;
 }
 
-export default function TopBar({ session, onSearch, onOpenSettings, onOpenHelp, onLogout }: Props) {
+export default function TopBar({ session, onSearch, onOpenSettings, onOpenHelp, onOpenUpgrade, onLogout }: Props) {
   const ctl = useWindowControls();
   const [menu, setMenu] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -68,7 +68,7 @@ export default function TopBar({ session, onSearch, onOpenSettings, onOpenHelp, 
                 type="button"
                 className="upgrade-pro-btn"
                 style={noDragStyle}
-                onClick={() => void openDownloadURL("", "https://kodahq.cloud/pricing")}
+                onClick={() => onOpenUpgrade?.()}
                 title="Upgrade to Koda Pro"
               >
                 <Icon name="bolt" size={13} />

@@ -49,6 +49,7 @@ export function WorkspacePage({
   onRefreshWorkspaces,
   onSelectWorkspace,
   onWorkspaceRemoved,
+  onOpenUpgrade,
 }: {
   workspace?: Workspace;
   workspaceCount?: number;
@@ -57,6 +58,7 @@ export function WorkspacePage({
   onRefreshWorkspaces: () => Promise<Workspace[]>;
   onSelectWorkspace: (id: string) => void;
   onWorkspaceRemoved?: () => Promise<void>;
+  onOpenUpgrade?: () => void;
 }) {
   const pro = isProActive(session.user);
   const isSynced = !!workspace?.isSynced;
@@ -387,7 +389,7 @@ export function WorkspacePage({
           <button
             type="button"
             className="ws-renew-btn"
-            onClick={() => void openDownloadURL("", "https://kodahq.cloud/pricing")}
+            onClick={() => onOpenUpgrade?.()}
             title={pro ? "Perpanjang masa aktif langganan" : "Upgrade to Koda Pro"}
           >
             <Icon name="refresh" size={13} />
@@ -920,7 +922,17 @@ function formatStatusLabel(st: string): string {
   return st.charAt(0).toUpperCase() + st.slice(1).toLowerCase();
 }
 
-export function InvoicesPage({ session, workspaceName }: { session: Session; workspaceName?: string }) {
+export function InvoicesPage({
+  session,
+  workspaceName,
+  refreshKey = 0,
+  onOpenUpgrade,
+}: {
+  session: Session;
+  workspaceName?: string;
+  refreshKey?: number;
+  onOpenUpgrade?: () => void;
+}) {
   const pro = isProActive(session.user);
   const [items, setItems] = useState<InvoiceItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -946,7 +958,7 @@ export function InvoicesPage({ session, workspaceName }: { session: Session; wor
 
   useEffect(() => {
     void load();
-  }, [load]);
+  }, [load, refreshKey]);
 
   const filtered = items.filter((inv) => {
     if (statusFilter !== "all" && inv.status.toLowerCase() !== statusFilter) return false;
@@ -1003,7 +1015,7 @@ export function InvoicesPage({ session, workspaceName }: { session: Session; wor
         <button
           type="button"
           className="btn inv-extend-btn"
-          onClick={() => void openDownloadURL("", "https://kodahq.cloud/pricing")}
+          onClick={() => onOpenUpgrade?.()}
         >
           {pro ? "Extend Pro" : "Upgrade to Pro"}
         </button>
