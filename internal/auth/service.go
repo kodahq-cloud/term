@@ -353,6 +353,75 @@ func (s *Service) Login(email, password string) (*User, error) {
 	return userFromProfile(profile), nil
 }
 
+func (s *Service) Register(name, email, password string) (*User, error) {
+	client, conn, err := dialAuth()
+	if err != nil {
+		return nil, err
+	}
+	defer conn.Close()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+
+	resp, err := client.Register(ctx, &platformv1.RegisterRequest{
+		Name:     name,
+		Email:    email,
+		Password: password,
+	})
+	if err != nil {
+		return nil, cleanError(err)
+	}
+	if resp.GetUser() == nil {
+		return nil, errors.New("Unexpected response from server.")
+	}
+	profile := pbUserToProfile(resp.GetUser())
+	if tokens := resp.GetTokens(); tokens != nil && tokens.GetAccessToken() != "" {
+		if err := saveSession(profile, tokens.GetAccessToken(), tokens.GetRefreshToken()); err != nil {
+			return nil, err
+		}
+	}
+	return userFromProfile(profile), nil
+}
+
+func (s *Service) VerifyOTP(email, otp string) (string, error) {
+	client, conn, err := dialAuth()
+	if err != nil {
+		return "", err
+	}
+	defer conn.Close()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+
+	resp, err := client.VerifyOTP(ctx, &platformv1.VerifyOTPRequest{
+		Email: email,
+		Otp:   otp,
+	})
+	if err != nil {
+		return "", cleanError(err)
+	}
+	return resp.GetMessage(), nil
+}
+
+func (s *Service) ResendOTP(email string) (string, error) {
+	client, conn, err := dialAuth()
+	if err != nil {
+		return "", err
+	}
+	defer conn.Close()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+
+	resp, err := client.ResendOTP(ctx, &platformv1.ResendOTPRequest{
+		Email: email,
+	})
+	if err != nil {
+		return "", cleanError(err)
+	}
+	return resp.GetMessage(), nil
+}
+
 // RestoreSession validates the shared Koda session from the OS keychain via gRPC,
 // refreshing expired access tokens when possible. Falls back to the cached profile
 // when the server is unreachable.

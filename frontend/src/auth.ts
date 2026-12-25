@@ -29,6 +29,20 @@ export async function login(email: string, password: string): Promise<Session> {
   return { user };
 }
 
+export async function register(name: string, email: string, password: string): Promise<User> {
+  const user = await callService<User>(`${AUTH}.Register`, name, email, password);
+  localStorage.setItem(EMAIL_KEY, user.email);
+  return user;
+}
+
+export async function verifyOTP(email: string, otp: string): Promise<string> {
+  return callService<string>(`${AUTH}.VerifyOTP`, email, otp);
+}
+
+export async function resendOTP(email: string): Promise<string> {
+  return callService<string>(`${AUTH}.ResendOTP`, email);
+}
+
 export async function oauthLogin(provider: "google" | "github"): Promise<Session> {
   const user = await callService<User>(`${AUTH}.OAuthLogin`, provider);
   localStorage.setItem(EMAIL_KEY, user.email);

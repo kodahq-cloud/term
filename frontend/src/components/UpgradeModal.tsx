@@ -58,6 +58,7 @@ export default function UpgradeModal({ isPro, workspaceId, onClose, onUpgraded, 
   const [checking, setChecking] = useState(false);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [error, setError] = useState("");
+  const [planTab, setPlanTab] = useState<"free" | "pro" | "all">("pro");
   const [successMsg, setSuccessMsg] = useState("");
 
   const paidPlans = useMemo(
@@ -370,40 +371,126 @@ export default function UpgradeModal({ isPro, workspaceId, onClose, onUpgraded, 
         ) : (
           <div className="upg-body">
             {/* Plan & billing period selector */}
-            <div className="upg-plans-grid">
-              {paidPlans.flatMap((plan) =>
-                plan.pricings.map((pr) => {
-                  const selected = selectedPricing?.id === pr.id;
-                  const orig = Number(pr.originalPricePerSeat || 0);
-                  const disc = Number(pr.discountedPricePerSeat || 0);
-                  const pct = orig > disc && orig > 0
-                    ? Math.round(pr.discountPercentage || ((orig - disc) / orig) * 100)
-                    : 0;
-                  return (
+            {(() => {
+              const freePlan = plans.find((p) => p.type?.toLowerCase() === "free") || null;
+              const allOptions = paidPlans.flatMap((plan) => {
+                const isBundle =
+                  (plan.products && plan.products.length > 1) ||
+                  plan.name?.toLowerCase().includes("all product") ||
+                  plan.type?.toLowerCase() === "bundle";
+                return plan.pricings.map((pr) => ({ plan, pr, isBundle }));
+              });
+              const proOpts = allOptions.filter((o) => !o.isBundle);
+              const bundleOpts = allOptions.filter((o) => o.isBundle);
+              const effectiveTab: "free" | "pro" | "all" = planTab;
+              const visibleOpts = effectiveTab === "all" ? bundleOpts : proOpts;
+              const handleSelectTab = (tab: "free" | "pro" | "all") => {
+                setPlanTab(tab);
+                if (tab === "free") return;
+                const nextList = tab === "all" ? bundleOpts : proOpts;
+                if (nextList.length > 0 && !nextList.some((o) => o.pr.id === selectedPricing?.id)) {
+                  setSelectedPricing(nextList[0].pr);
+                }
+              };
+              return (
+                <>
+                  <div className="upg-plan-tabs">
                     <button
-                      key={pr.id}
                       type="button"
-                      className={`upg-plan-card ${selected ? "active" : ""}`}
-                      onClick={() => setSelectedPricing(pr)}
+                      className={`upg-plan-tab ${effectiveTab === "free" ? "active" : ""}`}
+                      onClick={() => handleSelectTab("free")}
                     >
+                      Free
+                    </button>
+                    {proOpts.length > 0 && (
+                      <button
+                        type="button"
+                        className={`upg-plan-tab ${effectiveTab === "pro" ? "active" : ""}`}
+                        onClick={() => handleSelectTab("pro")}
+                      >
+                        Pro
+                      </button>
+                    )}
+                    {bundleOpts.length > 0 && (
+                      <button
+                        type="button"
+                        className={`upg-plan-tab ${effectiveTab === "all" ? "active" : ""}`}
+                        onClick={() => handleSelectTab("all")}
+                      >
+                        All Products
+                      </button>
+                    )}
+                  </div>
+                  {effectiveTab === "free" ? (
+                    <div className="upg-plan-card" style={{ gap: 10 }}>
                       <div className="upg-plan-top">
-                        <span className="strong">{plan.name} · {formatPeriod(pr.billingPeriod, pr.durationDays)}</span>
-                        {pct > 0 && <span className="upg-disc-badge">-{pct}%</span>}
+                        <span className="strong">{freePlan?.name || "Free"}</span>
+                        <span className="upg-disc-badge">FREE</span>
                       </div>
                       <div className="upg-plan-price">
-                        <span className="mono strong">{formatIDR(disc)}</span>
-                        {orig > disc && <span className="mono upg-orig-price">{formatIDR(orig)}</span>}
+                        <span className="mono strong">Rp 0</span>
                       </div>
-                      {pr.durationDays > 0 && (
-                        <div className="muted" style={{ fontSize: 11 }}>{pr.durationDays} days access</div>
-                      )}
-                    </button>
-                  );
-                }),
-              )}
-            </div>
+                      <ul className="upg-features">
+                        {(freePlan?.features && freePlan.features.length > 0
+                          ? freePlan.features
+                          : [
+                              "Unlimited local SSH hosts & workspaces",
+                              "Built-in SFTP & keychain manager",
+                              "Basic terminal themes & snippets",
+                            ]
+                        ).map((feat) => (
+                          <li key={feat}>
+                            <span className="upg-feat-dot" />
+                            <span>{feat}</span>
+                          </li>
+                        ))}
+                      </ul>
+                      <button
+                        type="button"
+                        className="btn primary"
+                        onClick={onClose}
+                        style={{ marginTop: 4, width: "100%", justifyContent: "center" }}
+                      >
+                        {isPro ? "Close" : "Continue with Free"}
+                      </button>
+                    </div>
+                  ) : (
+                  <div className="upg-plans-grid">
+                    {visibleOpts.map(({ plan, pr }) => {
+                      const selected = selectedPricing?.id === pr.id;
+                      const orig = Number(pr.originalPricePerSeat || 0);
+                      const disc = Number(pr.discountedPricePerSeat || 0);
+                      const pct = orig > disc && orig > 0
+                        ? Math.round(pr.discountPercentage || ((orig - disc) / orig) * 100)
+                        : 0;
+                      return (
+                        <button
+                          key={pr.id}
+                          type="button"
+                          className={`upg-plan-card ${selected ? "active" : ""}`}
+                          onClick={() => setSelectedPricing(pr)}
+                        >
+                          <div className="upg-plan-top">
+                            <span className="strong">{plan.name} · {formatPeriod(pr.billingPeriod, pr.durationDays)}</span>
+                            {pct > 0 && <span className="upg-disc-badge">-{pct}%</span>}
+                          </div>
+                          <div className="upg-plan-price">
+                            <span className="mono strong">{formatIDR(disc)}</span>
+                            {orig > disc && <span className="mono upg-orig-price">{formatIDR(orig)}</span>}
+                          </div>
+                          {pr.durationDays > 0 && (
+                            <div className="muted" style={{ fontSize: 11 }}>{pr.durationDays} days access</div>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  )}
+                </>
+              );
+            })()}
 
-            {activePlan && activePlan.features?.length > 0 && (
+            {planTab !== "free" && activePlan && activePlan.features?.length > 0 && (
               <ul className="upg-features">
                 {activePlan.features.map((feat) => (
                   <li key={feat}>
@@ -415,6 +502,8 @@ export default function UpgradeModal({ isPro, workspaceId, onClose, onUpgraded, 
             )}
 
             {/* Voucher code */}
+            {planTab !== "free" && (
+            <>
             <div className="upg-voucher-row">
               <input
                 type="text"
@@ -461,8 +550,21 @@ export default function UpgradeModal({ isPro, workspaceId, onClose, onUpgraded, 
                                 className={`upg-method-btn ${active ? "active" : ""}`}
                                 onClick={() => setSelectedMethod(pm.paymentMethod)}
                               >
-                                <span>{pm.paymentName || pm.paymentMethod}</span>
-                                <span className="muted mono" style={{ fontSize: 11 }}>
+                                <span className="upg-method-main">
+                                  {pm.paymentImage ? (
+                                    <img
+                                      src={pm.paymentImage}
+                                      alt={pm.paymentName || pm.paymentMethod}
+                                      className="upg-method-logo"
+                                    />
+                                  ) : (
+                                    <span className="upg-method-logo-fallback">
+                                      <Icon name="receipt" size={14} />
+                                    </span>
+                                  )}
+                                  <span className="upg-method-name">{pm.paymentName || pm.paymentMethod}</span>
+                                </span>
+                                <span className="muted mono" style={{ fontSize: 11, flexShrink: 0 }}>
                                   {fee > 0 ? `+${formatIDR(fee)}` : "Free"}
                                 </span>
                               </button>
@@ -474,6 +576,8 @@ export default function UpgradeModal({ isPro, workspaceId, onClose, onUpgraded, 
                   </div>
                 )}
               </div>
+            )}
+            </>
             )}
 
             {/* Summary & submit */}

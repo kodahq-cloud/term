@@ -16,6 +16,7 @@ import { DEFAULT_THEME_ID, THEME_STORAGE_KEY } from "./themes";
 import { DEFAULT_SNIPPETS, Nav, Session, Snippet, Workspace, uid } from "./types";
 
 const ACTIVE_WS_KEY = "koda-term.active-workspace";
+const PLAN_PROMPT_SEEN_KEY = "koda-term.plan-prompt-seen";
 
 export default function App() {
   const [session, setSession] = useState<Session | null | undefined>(undefined); // undefined = restoring
@@ -81,6 +82,9 @@ export default function App() {
     if (def && def.name === "Personal" && first) {
       await renameWorkspace("default", `${first}'s Workspace`).catch(console.error);
       await refreshWorkspaces();
+    }
+    if (!isProActive(s.user) && !localStorage.getItem(PLAN_PROMPT_SEEN_KEY)) {
+      setUpgradeOpen(true);
     }
   };
 
@@ -182,7 +186,10 @@ export default function App() {
         <UpgradeModal
           isPro={isProActive(session.user)}
           workspaceId={active?.isSynced ? active.id : ""}
-          onClose={() => setUpgradeOpen(false)}
+          onClose={() => {
+            localStorage.setItem(PLAN_PROMPT_SEEN_KEY, "1");
+            setUpgradeOpen(false);
+          }}
           onInvoiceChanged={() => setInvoiceRefreshKey((k) => k + 1)}
           onUpgraded={async () => {
             const refreshed = await restoreSession();

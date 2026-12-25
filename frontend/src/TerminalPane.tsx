@@ -130,7 +130,7 @@ export default function TerminalPane({ paneId, host, themeId, isPro, snippets, v
 
   useEffect(() => {
     const term = new Terminal({
-      fontFamily: '"Source Code Pro", "JetBrains Mono", "Fira Code", monospace',
+      fontFamily: '"JetBrains Mono", "Source Code Pro", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
       fontSize: 13.5,
       lineHeight: 1.25,
       letterSpacing: 0,

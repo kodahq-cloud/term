@@ -21,6 +21,14 @@ export function OAuthLogin(provider: string): $CancellablePromise<$models.User |
     return $Call.ByID(1096981557, provider);
 }
 
+export function Register(name: string, email: string, password: string): $CancellablePromise<$models.User | null> {
+    return $Call.ByID(546374820, name, email, password);
+}
+
+export function ResendOTP(email: string): $CancellablePromise<string> {
+    return $Call.ByID(1439984059, email);
+}
+
 /**
  * RestoreSession validates the shared Koda session from the OS keychain via gRPC,
  * refreshing expired access tokens when possible. Falls back to the cached profile
@@ -28,4 +36,8 @@ export function OAuthLogin(provider: string): $CancellablePromise<$models.User |
  */
 export function RestoreSession(): $CancellablePromise<$models.User | null> {
     return $Call.ByID(1262982255);
+}
+
+export function VerifyOTP(email: string, otp: string): $CancellablePromise<string> {
+    return $Call.ByID(3540946673, email, otp);
 }
