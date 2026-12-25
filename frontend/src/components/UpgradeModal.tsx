@@ -60,6 +60,7 @@ export default function UpgradeModal({ isPro, workspaceId, onClose, onUpgraded, 
   const [error, setError] = useState("");
   const [planTab, setPlanTab] = useState<"free" | "pro" | "all">("pro");
   const [successMsg, setSuccessMsg] = useState("");
+  const [pendingPricing, setPendingPricing] = useState<PlanPricing | null>(null);
 
   const paidPlans = useMemo(
     () => plans.filter((p) => p.type?.toLowerCase() !== "free" && (p.pricings?.length ?? 0) > 0),
@@ -102,14 +103,20 @@ export default function UpgradeModal({ isPro, workspaceId, onClose, onUpgraded, 
   const originalPrice = selectedPricing ? Number(selectedPricing.originalPricePerSeat || 0) : 0;
   const baseAmount = selectedPricing ? Number(selectedPricing.discountedPricePerSeat || 0) : 0;
   const hasDirectDiscount = originalPrice > 0 && originalPrice > baseAmount;
-  const voucherDiscountAmount = voucherResult?.valid ? Number(voucherResult.discountAmount || 0) : 0;
+  const isTrialVoucher = Boolean(
+    voucherResult?.valid && voucherResult.discountType?.toLowerCase() === "free_trial",
+  );
+  const trialDays = Number(voucherResult?.trialDays || 0);
+  const voucherDiscountAmount =
+    voucherResult?.valid && !isTrialVoucher ? Number(voucherResult.discountAmount || 0) : 0;
 
   const selectedAmount = useMemo(() => {
     if (!selectedPricing) return 0;
+    if (isTrialVoucher) return 0;
     return Math.round(
       voucherResult?.valid ? voucherResult.finalAmount : selectedPricing.discountedPricePerSeat,
     );
-  }, [selectedPricing, voucherResult]);
+  }, [selectedPricing, voucherResult, isTrialVoucher]);
 
   useEffect(() => {
     setVoucherResult(null);
@@ -278,6 +285,23 @@ export default function UpgradeModal({ isPro, workspaceId, onClose, onUpgraded, 
     } finally {
       setBusy(false);
     }
+  };
+
+  const handleSelectPlanCard = (pr: PlanPricing) => {
+    if (isTrialVoucher) {
+      setPendingPricing(pr);
+      return;
+    }
+    setSelectedPricing(pr);
+  };
+
+  const confirmSwitchPlan = () => {
+    if (!pendingPricing) return;
+    setVoucherResult(null);
+    setVoucherCode("");
+    setError("");
+    setSelectedPricing(pendingPricing);
+    setPendingPricing(null);
   };
 
   return (
@@ -457,7 +481,7 @@ export default function UpgradeModal({ isPro, workspaceId, onClose, onUpgraded, 
                   ) : (
                   <div className="upg-plans-grid">
                     {visibleOpts.map(({ plan, pr }) => {
-                      const selected = selectedPricing?.id === pr.id;
+                      const selected = !isTrialVoucher && selectedPricing?.id === pr.id;
                       const orig = Number(pr.originalPricePerSeat || 0);
                       const disc = Number(pr.discountedPricePerSeat || 0);
                       const pct = orig > disc && orig > 0
@@ -468,7 +492,7 @@ export default function UpgradeModal({ isPro, workspaceId, onClose, onUpgraded, 
                           key={pr.id}
                           type="button"
                           className={`upg-plan-card ${selected ? "active" : ""}`}
-                          onClick={() => setSelectedPricing(pr)}
+                          onClick={() => handleSelectPlanCard(pr)}
                         >
                           <div className="upg-plan-top">
                             <span className="strong">{plan.name} · {formatPeriod(pr.billingPeriod, pr.durationDays)}</span>
@@ -509,20 +533,45 @@ export default function UpgradeModal({ isPro, workspaceId, onClose, onUpgraded, 
                 type="text"
                 placeholder="Voucher code (optional)"
                 value={voucherCode}
-                onChange={(e) => setVoucherCode(e.target.value)}
+                disabled={busy || Boolean(voucherResult?.valid)}
+                onChange={(e) => setVoucherCode(e.target.value.toUpperCase())}
               />
-              <button
-                type="button"
-                className="btn"
-                disabled={busy || !voucherCode.trim() || !selectedPricing}
-                onClick={() => void handleApplyVoucher()}
-              >
-                Apply
-              </button>
+              {voucherResult?.valid ? (
+                <button
+                  type="button"
+                  className="btn"
+                  style={{ color: "#f87171", borderColor: "rgba(248,113,113,0.4)" }}
+                  onClick={() => {
+                    setVoucherCode("");
+                    setVoucherResult(null);
+                    setError("");
+                  }}
+                >
+                  Delete
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="btn"
+                  disabled={busy || !voucherCode.trim() || !selectedPricing}
+                  onClick={() => void handleApplyVoucher()}
+                >
+                  Apply
+                </button>
+              )}
             </div>
             {voucherResult?.valid && (
               <div className="ws-notice ws-notice-ok" style={{ marginTop: -4 }}>
-                Voucher <b>{voucherResult.code}</b> applied (-{formatIDR(voucherDiscountAmount)})
+                {isTrialVoucher ? (
+                  <>
+                    Voucher <b>{voucherResult.code}</b> applied — Free{" "}
+                    <b>{trialDays > 0 ? `${trialDays} days` : "trial"}</b>
+                  </>
+                ) : (
+                  <>
+                    Voucher <b>{voucherResult.code}</b> applied (-{formatIDR(voucherDiscountAmount)})
+                  </>
+                )}
               </div>
             )}
 
@@ -580,29 +629,68 @@ export default function UpgradeModal({ isPro, workspaceId, onClose, onUpgraded, 
             </>
             )}
 
+            {pendingPricing && (
+              <div
+                role="alertdialog"
+                aria-modal="true"
+                className="upg-payment-box"
+                style={{
+                  border: "1px solid rgba(245, 158, 11, 0.45)",
+                  background: "rgba(245, 158, 11, 0.1)",
+                  borderRadius: 10,
+                  padding: "10px 12px",
+                  gap: 8,
+                }}
+              >
+                <div style={{ fontSize: 12.5, color: "#fcd34d" }}>
+                  Selecting a plan will remove your applied voucher{" "}
+                  <b>{voucherResult?.code || voucherCode.trim().toUpperCase()}</b>. Continue?
+                </div>
+                <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
+                  <button type="button" className="btn sm" onClick={() => setPendingPricing(null)}>
+                    Keep Voucher
+                  </button>
+                  <button type="button" className="btn sm primary" onClick={confirmSwitchPlan}>
+                    Remove &amp; Select Plan
+                  </button>
+                </div>
+              </div>
+            )}
+
             {/* Summary & submit */}
-            <div className="upg-summary">
-              <div className="upg-sum-row">
-                <span className="muted">Subtotal</span>
-                <span className="mono">{formatIDR(hasDirectDiscount ? baseAmount : originalPrice || baseAmount)}</span>
-              </div>
-              {voucherDiscountAmount > 0 && (
-                <div className="upg-sum-row">
-                  <span className="muted">Voucher discount</span>
-                  <span className="mono" style={{ color: "#34d399" }}>-{formatIDR(voucherDiscountAmount)}</span>
+            {isTrialVoucher ? (
+              <div className="upg-summary">
+                <div className="upg-sum-row total">
+                  <span>Free Trial</span>
+                  <span style={{ color: "#34d399" }}>
+                    Free {trialDays > 0 ? `${trialDays} days` : "trial"}
+                  </span>
                 </div>
-              )}
-              {paymentFee > 0 && (
-                <div className="upg-sum-row">
-                  <span className="muted">Payment fee</span>
-                  <span className="mono">{formatIDR(paymentFee)}</span>
-                </div>
-              )}
-              <div className="upg-sum-row total">
-                <span>Total</span>
-                <span className="mono">{formatIDR(grandTotal)}</span>
               </div>
-            </div>
+            ) : (
+              <div className="upg-summary">
+                <div className="upg-sum-row">
+                  <span className="muted">Subtotal</span>
+                  <span className="mono">{formatIDR(hasDirectDiscount ? baseAmount : originalPrice || baseAmount)}</span>
+                </div>
+                {voucherDiscountAmount > 0 && (
+                  <div className="upg-sum-row">
+                    <span className="muted">Voucher discount</span>
+                    <span className="mono" style={{ color: "#34d399" }}>-{formatIDR(voucherDiscountAmount)}</span>
+                  </div>
+                )}
+                {paymentFee > 0 && (
+                  <div className="upg-sum-row">
+                    <span className="muted">Payment fee</span>
+                    <span className="mono">{formatIDR(paymentFee)}</span>
+                  </div>
+                )}
+                <div className="upg-sum-row total">
+                  <span>Total</span>
+                  <span className="mono">{formatIDR(grandTotal)}</span>
+                </div>
+              </div>
+            )}
 
             <div className="footer">
               <button type="button" className="btn" onClick={onClose}>Cancel</button>
@@ -612,7 +700,13 @@ export default function UpgradeModal({ isPro, workspaceId, onClose, onUpgraded, 
                 disabled={busy || !selectedPricing || (selectedAmount > 0 && !selectedMethod)}
                 onClick={() => void handleCheckout()}
               >
-                {busy ? "Processing..." : selectedAmount <= 0 ? "Activate Plan" : "Continue to Payment"}
+                {busy
+                  ? "Processing..."
+                  : isTrialVoucher
+                    ? "Activate Free Trial"
+                    : selectedAmount <= 0
+                      ? "Activate Plan"
+                      : "Continue to Payment"}
               </button>
             </div>
           </div>

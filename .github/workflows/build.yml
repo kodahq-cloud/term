@@ -647,6 +647,7 @@ jobs:
               })
 
           payload = {
+              "product_id": "01a2af0c-116f-7b5d-8b6f-70a110670a7e",
               "version": version,
               "title": f"Koda Term Desktop v{version}",
               "changelog": os.environ.get("RELEASE_CHANGELOG", "").strip() or f"Release v{version}",
