@@ -19,8 +19,10 @@ release: "1"
 contents:
   - src: "./bin/koda-term"
     dst: "/usr/local/bin/koda-term"
+
   - src: "./build/appicon.png"
     dst: "/usr/share/icons/hicolor/128x128/apps/koda-term.png"
+
   - src: "./build/linux/koda-term.desktop"
     dst: "/usr/share/applications/koda-term.desktop"
 
