@@ -2,12 +2,16 @@ package update
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"fmt"
 	"net/url"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"runtime"
 	"strings"
+	"sync"
 	"time"
 
 	platformv1 "github.com/kodahq-cloud/proto/gen/go/platform/v1"
@@ -42,7 +46,10 @@ type UpdateInfo struct {
 	PlatformArch   string `json:"platformArch"`
 }
 
-type Service struct{}
+type Service struct {
+	clientIDOnce sync.Once
+	clientID     string
+}
 
 func NewService() *Service {
 	return &Service{}
@@ -163,6 +170,49 @@ func (s *Service) OpenDownloadURL(downloadID, rawURL string) error {
 	}
 
 	return openBrowser(rawURL)
+}
+
+func (s *Service) RecordDesktopHeartbeat(ctx context.Context) error {
+	conn, err := auth.DialGRPC()
+	if err != nil {
+		return err
+	}
+	defer func() { _ = conn.Close() }()
+
+	_, err = platformv1.NewReleaseServiceClient(conn).RecordDesktopHeartbeat(ctx, &platformv1.RecordDesktopHeartbeatRequest{
+		ClientId:   s.getOrCreateClientID(),
+		AppVersion: version.CurrentVersion,
+		Platform:   runtime.GOOS,
+	})
+	return err
+}
+
+func (s *Service) getOrCreateClientID() string {
+	s.clientIDOnce.Do(func() {
+		if configDir, err := os.UserConfigDir(); err == nil && configDir != "" {
+			idPath := filepath.Join(configDir, "koda-term", "client_id")
+			if data, err := os.ReadFile(idPath); err == nil {
+				if existing := strings.TrimSpace(string(data)); existing != "" {
+					s.clientID = existing
+					return
+				}
+			}
+			newID := generateRandomHexID()
+			if err := os.MkdirAll(filepath.Dir(idPath), 0o755); err == nil {
+				_ = os.WriteFile(idPath, []byte(newID), 0o600)
+			}
+			s.clientID = newID
+			return
+		}
+		s.clientID = generateRandomHexID()
+	})
+	return s.clientID
+}
+
+func generateRandomHexID() string {
+	b := make([]byte, 16)
+	_, _ = rand.Read(b)
+	return hex.EncodeToString(b)
 }
 
 func openBrowser(rawURL string) error {

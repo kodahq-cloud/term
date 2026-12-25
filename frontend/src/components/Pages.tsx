@@ -19,7 +19,7 @@ import {
 } from "../sync";
 import type { Session, TeamMember, Workspace, WorkspaceInvitation, WorkspaceTeams } from "../types";
 import { openDownloadURL } from "../update";
-import { Icon } from "./Icon";
+import { Icon, type IconName } from "./Icon";
 
 function formatRoleLabel(role?: string): string {
   const r = (role || "member").toLowerCase();
@@ -1242,34 +1242,278 @@ export function InvoicesPage({
   );
 }
 
+type HelpTabId = "quickstart" | "hosts" | "sftp" | "keychain" | "sessions" | "shortcuts";
+
+interface HelpTopic {
+  id: string;
+  tab: HelpTabId;
+  title: string;
+  summary: string;
+  keywords: string[];
+  bullets?: string[];
+  code?: string;
+}
+
+const HELP_TABS: { id: HelpTabId; label: string; icon: IconName }[] = [
+  { id: "quickstart", label: "Quick Start", icon: "bolt" },
+  { id: "hosts", label: "Hosts & SSH", icon: "server" },
+  { id: "sftp", label: "SFTP File Manager", icon: "sftp" },
+  { id: "keychain", label: "Keychain & Sync", icon: "key" },
+  { id: "sessions", label: "Account & Sessions", icon: "shield" },
+  { id: "shortcuts", label: "Shortcuts & FAQ", icon: "help" },
+];
+
 export function HelpPage() {
   const isMac = navigator.userAgent.includes("Mac");
-  const mod = isMac ? "Cmd" : "Ctrl";
+  const mod = isMac ? "⌘" : "Ctrl";
+  const [activeTab, setActiveTab] = useState<HelpTabId>("quickstart");
+  const [searchQuery, setSearchQuery] = useState("");
+
+  const topics: HelpTopic[] = [
+    {
+      id: "qs-overview",
+      tab: "quickstart",
+      title: "Welcome to Koda Term",
+      summary:
+        "Koda Term is a fast, minimal SSH terminal client with integrated SFTP, encrypted keychain storage, snippets, and E2EE cloud sync.",
+      keywords: ["start", "overview", "ssh", "terminal", "koda term"],
+      bullets: [
+        "Open the Hosts view to add SSH servers or launch a quick connection.",
+        "Use tabs and split panes to monitor multiple servers side-by-side.",
+        "Switch themes and manage active devices anytime from Settings.",
+      ],
+    },
+    {
+      id: "qs-connect",
+      tab: "quickstart",
+      title: "Quick Connect",
+      summary:
+        "Connect to any server instantly without saving it first from the Hosts search bar.",
+      keywords: ["quick", "connect", "ssh", "port", "host"],
+      code: "ssh user@hostname -p 22",
+      bullets: [
+        "Type the SSH command in the Hosts search bar and press Enter.",
+        "Koda Term will open a new terminal tab and connect directly.",
+      ],
+    },
+    {
+      id: "hosts-manage",
+      tab: "hosts",
+      title: "Managing Hosts & Groups",
+      summary:
+        "Organize your servers into groups, store connection details, and reuse credentials across hosts.",
+      keywords: ["hosts", "group", "tag", "ssh", "server", "credential"],
+      bullets: [
+        "Create a host with hostname, port, username, and optional jump/key configuration.",
+        "Use the search bar to quickly filter hosts by name, address, or group.",
+        "Right-click a host to edit, duplicate, open SFTP, or delete it.",
+      ],
+    },
+    {
+      id: "hosts-snippets",
+      tab: "hosts",
+      title: "Snippets Palette",
+      summary:
+        "Save frequently used shell commands as snippets and run them in any active terminal.",
+      keywords: ["snippet", "command", "palette", "shortcut"],
+      bullets: [
+        `Press ${mod}+P inside the app to open the Snippets palette.`,
+        "Select a snippet to insert or execute it in the active SSH session.",
+      ],
+    },
+    {
+      id: "sftp-dual",
+      tab: "sftp",
+      title: "Dual-Pane SFTP Browser",
+      summary:
+        "Browse local and remote files side-by-side to upload, download, rename, or remove files.",
+      keywords: ["sftp", "upload", "download", "pane", "divider", "resize"],
+      bullets: [
+        "Drag the divider between the left and right panes to resize.",
+        "Double-click the divider to reset the split back to 50/50.",
+        "Right-click files or folders for rename, create directory, and delete actions.",
+      ],
+    },
+    {
+      id: "keychain-vault",
+      tab: "keychain",
+      title: "Keychain & SSH Keys",
+      summary:
+        "Store SSH private keys, passwords, and passphrases securely in your local encrypted vault.",
+      keywords: ["keychain", "ssh key", "password", "vault", "security"],
+      bullets: [
+        "Add reusable identities in the Keychain view and attach them to any host.",
+        "Sensitive secrets are encrypted before syncing across your devices.",
+      ],
+    },
+    {
+      id: "keychain-sync",
+      tab: "keychain",
+      title: "End-to-End Encrypted Sync",
+      summary:
+        "Sync your workspaces, hosts, and snippets across devices signed into the same Koda account.",
+      keywords: ["sync", "cloud", "e2ee", "workspace", "backup"],
+      bullets: [
+        "Sign in with the same Koda account used in Koda API or Koda DB.",
+        "Your session is shared securely through the OS keychain.",
+      ],
+    },
+    {
+      id: "sessions-manage",
+      tab: "sessions",
+      title: "Active Sessions & Devices",
+      summary:
+        "Koda enforces a maximum of 3 concurrent logged-in devices per account for security.",
+      keywords: ["session", "device", "sign out", "logout", "limit", "3"],
+      bullets: [
+        "Open Settings → Sessions to view all active devices, IP addresses, and last active times.",
+        "Sign out individual remote devices or use Sign Out All Other Devices.",
+        "Signing in on a 4th device automatically evicts the oldest active session.",
+      ],
+    },
+    {
+      id: "sessions-updates",
+      tab: "sessions",
+      title: "Updates & Support",
+      summary:
+        "Check for the latest Koda Term release and reach out for support.",
+      keywords: ["update", "version", "release", "support", "contact"],
+      bullets: [
+        "Open Settings → About → Check for Updates to see new versions and changelogs.",
+        "Visit kodahq.cloud for documentation, billing, and support.",
+      ],
+    },
+    {
+      id: "faq-shortcuts",
+      tab: "shortcuts",
+      title: "Keyboard Shortcuts",
+      summary: "Speed up your workflow with built-in keyboard shortcuts.",
+      keywords: ["keyboard", "shortcut", "hotkey", "cmd", "ctrl", "esc"],
+    },
+  ];
+
+  const shortcuts = [
+    { label: "Open snippets palette", keys: `${mod}+P` },
+    { label: "Quick connect from Hosts search", keys: "Enter" },
+    { label: "Close modal / dialog", keys: "Esc" },
+    { label: "Reset SFTP pane split to 50/50", keys: "Double-click divider" },
+  ];
+
+  const q = searchQuery.trim().toLowerCase();
+  const filteredTopics = q
+    ? topics.filter(
+        (t) =>
+          t.title.toLowerCase().includes(q) ||
+          t.summary.toLowerCase().includes(q) ||
+          t.keywords.some((k) => k.toLowerCase().includes(q)) ||
+          t.bullets?.some((b) => b.toLowerCase().includes(q))
+      )
+    : topics.filter((t) => t.tab === activeTab);
+
   return (
-    <div className="page">
-      <h1>Help</h1>
-      <div className="card" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-        <div className="strong">Keyboard shortcuts</div>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-          <span className="muted">Open snippets palette</span>
-          <kbd>{mod}+P</kbd>
+    <div className="help-shell">
+      <header className="help-header">
+        <div className="help-header-left">
+          <div className="help-header-icon">
+            <Icon name="help" size={18} />
+          </div>
+          <div>
+            <h1 className="help-title">Help &amp; Documentation</h1>
+            <p className="help-subtitle">Guides, shortcuts, and troubleshooting for Koda Term.</p>
+          </div>
         </div>
-      </div>
-      <div className="card" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-        <div className="strong">Quick connect</div>
-        <div className="muted">
-          Type <kbd>ssh user@hostname -p port</kbd> in the Hosts search bar and press <kbd>Enter</kbd> to connect directly.
+        <div className="help-search">
+          <Icon name="search" size={14} />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search help topics..."
+          />
+          {searchQuery && (
+            <button
+              type="button"
+              className="help-search-clear"
+              onClick={() => setSearchQuery("")}
+              aria-label="Clear search"
+            >
+              <Icon name="x" size={13} />
+            </button>
+          )}
         </div>
-      </div>
-      <div className="card" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-        <div className="strong">SFTP panes</div>
-        <div className="muted">
-          Drag the divider between left and right panes to resize. Double-click the divider to reset to 50/50.
-        </div>
-      </div>
-      <div className="card" style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-        <div className="strong">Support</div>
-        <div className="muted mono">kodahq.cloud</div>
+      </header>
+
+      <div className="help-body">
+        <aside className="help-sidebar">
+          {HELP_TABS.map((tab) => {
+            const active = !q && activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                className={`help-nav-item ${active ? "active" : ""}`}
+                onClick={() => {
+                  setSearchQuery("");
+                  setActiveTab(tab.id);
+                }}
+              >
+                <Icon name={tab.icon} size={15} />
+                <span>{tab.label}</span>
+              </button>
+            );
+          })}
+        </aside>
+
+        <main className="help-content">
+          <div className="help-content-inner">
+            {q && (
+              <div className="help-results-count">
+                {filteredTopics.length} result{filteredTopics.length === 1 ? "" : "s"} for{" "}
+                <strong>"{searchQuery}"</strong>
+              </div>
+            )}
+
+            {filteredTopics.length === 0 ? (
+              <div className="help-empty">
+                <div className="strong">No matching topics found</div>
+                <div className="muted">Try another keyword such as SSH, SFTP, session, or shortcut.</div>
+              </div>
+            ) : (
+              filteredTopics.map((topic) => (
+                <section key={topic.id} className="help-topic-card">
+                  <h2 className="help-topic-title">{topic.title}</h2>
+                  <p className="help-topic-summary">{topic.summary}</p>
+
+                  {topic.bullets && topic.bullets.length > 0 && (
+                    <ul className="help-bullets">
+                      {topic.bullets.map((item, idx) => (
+                        <li key={idx}>
+                          <Icon name="chevronRight" size={13} />
+                          <span>{item}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+
+                  {topic.code && (
+                    <pre className="help-code">{topic.code}</pre>
+                  )}
+
+                  {topic.id === "faq-shortcuts" && (
+                    <div className="help-shortcuts">
+                      {shortcuts.map((s) => (
+                        <div key={s.label} className="help-shortcut-row">
+                          <span className="muted">{s.label}</span>
+                          <kbd>{s.keys}</kbd>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </section>
+              ))
+            )}
+          </div>
+        </main>
       </div>
     </div>
   );

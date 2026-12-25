@@ -1,4 +1,10 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import {
+  listSessions,
+  revokeAllOtherSessions,
+  revokeSession,
+  type UserSession,
+} from "../auth";
 import { TERMINAL_THEMES, type TerminalTheme } from "../themes";
 import {
   checkForUpdate,
@@ -15,7 +21,7 @@ interface Props {
   onClose: () => void;
 }
 
-type SettingsTab = "themes" | "about";
+type SettingsTab = "themes" | "sessions" | "about";
 
 function formatBytes(bytes: number): string {
   if (!bytes || bytes <= 0) return "";
@@ -71,6 +77,57 @@ export default function SettingsView({ themeId, onSelectTheme, onClose }: Props)
   const [updateInfo, setUpdateInfo] = useState<UpdateInfo | null>(null);
   const [updateError, setUpdateError] = useState("");
   const [downloading, setDownloading] = useState(false);
+
+  const [sessions, setSessions] = useState<UserSession[]>([]);
+  const [loadingSessions, setLoadingSessions] = useState(false);
+  const [sessionsError, setSessionsError] = useState("");
+  const [revokingId, setRevokingId] = useState<string | null>(null);
+  const [revokingAll, setRevokingAll] = useState(false);
+
+  const fetchSessions = useCallback(async () => {
+    setLoadingSessions(true);
+    setSessionsError("");
+    try {
+      const list = await listSessions();
+      setSessions(Array.isArray(list) ? list : []);
+    } catch (err) {
+      setSessionsError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setLoadingSessions(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (tab === "sessions") {
+      void fetchSessions();
+    }
+  }, [tab, fetchSessions]);
+
+  const handleRevokeSession = async (sessionID: string) => {
+    setRevokingId(sessionID);
+    setSessionsError("");
+    try {
+      await revokeSession(sessionID);
+      await fetchSessions();
+    } catch (err) {
+      setSessionsError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setRevokingId(null);
+    }
+  };
+
+  const handleRevokeAllOther = async () => {
+    setRevokingAll(true);
+    setSessionsError("");
+    try {
+      await revokeAllOtherSessions();
+      await fetchSessions();
+    } catch (err) {
+      setSessionsError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setRevokingAll(false);
+    }
+  };
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -149,6 +206,14 @@ export default function SettingsView({ themeId, onSelectTheme, onClose }: Props)
             </button>
             <button
               type="button"
+              className={`settings-nav-item ${tab === "sessions" ? "active" : ""}`}
+              onClick={() => setTab("sessions")}
+            >
+              <Icon name="shield" size={15} />
+              <span>Sessions</span>
+            </button>
+            <button
+              type="button"
               className={`settings-nav-item ${tab === "about" ? "active" : ""}`}
               onClick={() => setTab("about")}
             >
@@ -196,6 +261,136 @@ export default function SettingsView({ themeId, onSelectTheme, onClose }: Props)
                   })}
                 </div>
               </>
+            ) : tab === "sessions" ? (
+              <div className="sessions-panel">
+                <div className="sessions-head">
+                  <div>
+                    <div className="settings-section-title" style={{ marginBottom: 4 }}>
+                      Active Sessions
+                    </div>
+                    <div className="sessions-sub">
+                      Manage logged in devices. Koda enforces a maximum of 3 concurrent sessions per user.
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    className="btn sessions-refresh-btn"
+                    onClick={() => void fetchSessions()}
+                    disabled={loadingSessions}
+                  >
+                    <Icon name="refresh" size={14} />
+                    <span>{loadingSessions ? "Refreshing..." : "Refresh"}</span>
+                  </button>
+                </div>
+
+                <div className="sessions-overview-card">
+                  <div className="sessions-overview-top">
+                    <div>
+                      <div className="sessions-count-row">
+                        <span className="sessions-label">Active Sessions</span>
+                        <span className="about-pill">{sessions.length} / 3</span>
+                      </div>
+                      <div className="sessions-hint">
+                        When you sign in on a 4th device, the oldest active session is automatically evicted.
+                      </div>
+                    </div>
+                    {sessions.some((s) => !s.is_current) && (
+                      <button
+                        type="button"
+                        className="btn sessions-danger-btn"
+                        onClick={() => void handleRevokeAllOther()}
+                        disabled={revokingAll}
+                      >
+                        <Icon name="logout" size={14} />
+                        <span>{revokingAll ? "Signing out..." : "Sign Out All Other Devices"}</span>
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="sessions-slots">
+                    {[0, 1, 2].map((slotIdx) => {
+                      const slot = sessions[slotIdx];
+                      const occupied = Boolean(slot);
+                      const current = Boolean(slot?.is_current);
+                      return (
+                        <div
+                          key={slotIdx}
+                          className={`sessions-slot ${occupied ? (current ? "current" : "occupied") : ""}`}
+                        >
+                          <span className={`sessions-dot ${occupied ? (current ? "current" : "occupied") : ""}`} />
+                          <div className="sessions-slot-meta">
+                            <div className="sessions-slot-name">
+                              {occupied ? slot.device_name || `Session ${slotIdx + 1}` : `Slot ${slotIdx + 1} Available`}
+                            </div>
+                            <div className="sessions-slot-sub">
+                              {occupied ? (current ? "Current Session" : "Active Session") : "Unused"}
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {sessionsError && (
+                  <div className="about-status error">{sessionsError}</div>
+                )}
+
+                <div className="sessions-list-title">
+                  Connected Devices ({sessions.length})
+                </div>
+
+                {loadingSessions && sessions.length === 0 ? (
+                  <div className="sessions-empty">Loading active sessions...</div>
+                ) : sessions.length === 0 ? (
+                  <div className="sessions-empty">No active sessions found.</div>
+                ) : (
+                  <div className="sessions-list">
+                    {sessions.map((sess) => {
+                      const busy = revokingId === sess.id;
+                      return (
+                        <div
+                          key={sess.id}
+                          className={`sessions-item ${sess.is_current ? "current" : ""}`}
+                        >
+                          <div className="sessions-item-left">
+                            <div className={`sessions-device-icon ${sess.is_current ? "current" : ""}`}>
+                              <Icon name="terminal" size={16} />
+                            </div>
+                            <div className="sessions-item-meta">
+                              <div className="sessions-item-title">
+                                <span>{sess.device_name || "Desktop Client"}</span>
+                                {sess.is_current && (
+                                  <span className="sessions-current-badge">Current Device</span>
+                                )}
+                              </div>
+                              <div className="sessions-item-details">
+                                {sess.ip_address && <span>{sess.ip_address}</span>}
+                                {sess.last_active_at && (
+                                  <span>
+                                    Last active: {new Date(sess.last_active_at).toLocaleString()}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+                          {!sess.is_current && (
+                            <button
+                              type="button"
+                              className="btn sessions-danger-btn"
+                              onClick={() => void handleRevokeSession(sess.id)}
+                              disabled={busy}
+                            >
+                              <Icon name="logout" size={14} />
+                              <span>{busy ? "Signing out..." : "Sign Out"}</span>
+                            </button>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
             ) : (
               <div className="about-panel">
                 <div className="settings-section-title">About Koda Term</div>

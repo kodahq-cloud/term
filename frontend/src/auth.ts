@@ -52,3 +52,25 @@ export async function oauthLogin(provider: "google" | "github"): Promise<Session
 export async function logout(): Promise<void> {
   await callService<void>(`${AUTH}.Logout`).catch(console.error);
 }
+
+export interface UserSession {
+  id: string;
+  device_name: string;
+  ip_address: string;
+  user_agent: string;
+  is_current: boolean;
+  created_at: string;
+  last_active_at: string;
+}
+
+export async function listSessions(): Promise<UserSession[]> {
+  return callService<UserSession[]>(`${AUTH}.ListSessions`);
+}
+
+export async function revokeSession(sessionID: string): Promise<void> {
+  await callService<void>(`${AUTH}.RevokeSession`, sessionID);
+}
+
+export async function revokeAllOtherSessions(): Promise<void> {
+  await callService<void>(`${AUTH}.RevokeAllOtherSessions`);
+}

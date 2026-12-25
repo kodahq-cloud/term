@@ -588,9 +588,239 @@ kbd { font-family: var(--font-mono); background: var(--koda-surface); border: 1p
   color: #10b981;
 }
 .about-status.error {
-  background: rgba(244, 63, 94, 0.12);
-  border-color: rgba(244, 63, 94, 0.3);
-  color: #f43f5e;
+  background: rgba(239, 68, 68, 0.12);
+  border-color: rgba(239, 68, 68, 0.3);
+  color: #f87171;
+}
+
+/* Sessions panel inside Settings */
+.sessions-panel { display: flex; flex-direction: column; gap: 14px; max-width: 640px; }
+.sessions-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.sessions-sub { font-size: 12.5px; color: var(--koda-muted); }
+.sessions-refresh-btn { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.sessions-overview-card {
+  border: 1px solid var(--koda-border);
+  border-radius: 12px;
+  background: var(--koda-surface);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.sessions-overview-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.sessions-count-row { display: flex; align-items: center; gap: 8px; }
+.sessions-label { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--koda-text); }
+.sessions-hint { font-size: 11.5px; color: var(--koda-muted); margin-top: 4px; }
+.sessions-slots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.sessions-slot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 10px;
+  border: 1px dashed var(--koda-border);
+  background: var(--koda-elevated);
+  opacity: 0.7;
+  min-width: 0;
+}
+.sessions-slot.occupied { border-style: solid; opacity: 1; }
+.sessions-slot.current { border-style: solid; opacity: 1; border-color: var(--term-primary); background: var(--term-badge-bg); }
+.sessions-dot { width: 8px; height: 8px; border-radius: 999px; background: var(--koda-muted); flex-shrink: 0; }
+.sessions-dot.occupied { background: #10b981; }
+.sessions-dot.current { background: var(--term-primary); }
+.sessions-slot-meta { min-width: 0; flex: 1; }
+.sessions-slot-name { font-size: 11.5px; font-weight: 600; color: var(--koda-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sessions-slot-sub { font-size: 10px; color: var(--koda-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sessions-list-title { font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--koda-muted); }
+.sessions-list { display: flex; flex-direction: column; gap: 8px; }
+.sessions-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--koda-border);
+  background: var(--koda-surface);
+}
+.sessions-item.current { border-color: var(--term-primary); }
+.sessions-item-left { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.sessions-device-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: var(--koda-elevated);
+  color: var(--koda-muted);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.sessions-device-icon.current { background: var(--term-badge-bg); color: var(--term-primary); }
+.sessions-item-meta { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.sessions-item-title { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: var(--koda-text); flex-wrap: wrap; }
+.sessions-current-badge {
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(16, 185, 129, 0.14);
+  color: #10b981;
+  border: 1px solid rgba(16, 185, 129, 0.3);
+}
+.sessions-item-details { display: flex; align-items: center; gap: 12px; font-size: 11.5px; color: var(--koda-muted); flex-wrap: wrap; }
+.sessions-danger-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(239, 68, 68, 0.1);
+  border-color: rgba(239, 68, 68, 0.3);
+  color: #f87171;
+  flex-shrink: 0;
+}
+.sessions-danger-btn:hover { background: rgba(239, 68, 68, 0.18); }
+.sessions-empty {
+  border: 1px solid var(--koda-border);
+  border-radius: 12px;
+  padding: 24px;
+  text-align: center;
+  font-size: 12.5px;
+  color: var(--koda-muted);
+  background: var(--koda-surface);
+}
+
+/* Help documentation shell matching Koda API */
+.help-shell { display: flex; flex-direction: column; height: 100%; overflow: hidden; }
+.help-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 24px;
+  border-bottom: 1px solid var(--koda-border);
+  background: var(--koda-surface);
+  flex-shrink: 0;
+}
+.help-header-left { display: flex; align-items: center; gap: 12px; }
+.help-header-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  background: var(--term-badge-bg);
+  color: var(--term-primary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.help-title { margin: 0; font-size: 15px; font-weight: 700; color: var(--koda-text); }
+.help-subtitle { margin: 2px 0 0; font-size: 12px; color: var(--koda-muted); }
+.help-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--koda-border);
+  background: var(--koda-elevated);
+  width: 240px;
+  color: var(--koda-muted);
+}
+.help-search input {
+  border: 0;
+  background: transparent;
+  outline: none;
+  color: var(--koda-text);
+  font-size: 12.5px;
+  width: 100%;
+}
+.help-search-clear { border: 0; background: transparent; color: var(--koda-muted); cursor: pointer; padding: 0; display: flex; }
+.help-body { flex: 1; display: flex; overflow: hidden; }
+.help-sidebar {
+  width: 220px;
+  border-right: 1px solid var(--koda-border);
+  background: var(--koda-surface);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  overflow-y: auto;
+  flex-shrink: 0;
+}
+.help-nav-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--koda-muted);
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  text-align: left;
+}
+.help-nav-item:hover { background: var(--koda-elevated); color: var(--koda-text); }
+.help-nav-item.active {
+  background: var(--term-badge-bg);
+  color: var(--term-primary);
+  border-color: var(--term-primary);
+  font-weight: 600;
+}
+.help-content { flex: 1; overflow-y: auto; padding: 24px; }
+.help-content-inner { max-width: 740px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+.help-results-count { font-size: 12.5px; color: var(--koda-muted); }
+.help-topic-card {
+  border: 1px solid var(--koda-border);
+  border-radius: 14px;
+  background: var(--koda-surface);
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.help-topic-title { margin: 0; font-size: 14.5px; font-weight: 700; color: var(--koda-text); }
+.help-topic-summary { margin: 0; font-size: 12.5px; line-height: 1.55; color: var(--koda-muted); }
+.help-bullets { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 7px; }
+.help-bullets li { display: flex; align-items: flex-start; gap: 8px; font-size: 12.5px; line-height: 1.5; color: var(--koda-text); }
+.help-bullets li svg { margin-top: 3px; color: var(--term-primary); }
+.help-code {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--koda-border);
+  background: var(--koda-elevated);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  color: var(--koda-text);
+  overflow-x: auto;
+}
+.help-shortcuts {
+  border: 1px solid var(--koda-border);
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--koda-elevated);
+}
+.help-shortcut-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 9px 12px;
+  font-size: 12.5px;
+  border-bottom: 1px solid var(--koda-border);
+}
+.help-shortcut-row:last-child { border-bottom: 0; }
+.help-empty {
+  border: 1px solid var(--koda-border);
+  border-radius: 14px;
+  background: var(--koda-surface);
+  padding: 36px 20px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
 }
 .about-update-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
 .about-update-title { font-size: 14px; font-weight: 600; color: var(--koda-text); }

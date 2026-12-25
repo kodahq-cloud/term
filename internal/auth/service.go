@@ -657,3 +657,88 @@ func (s *Service) OAuthLogin(provider string) (*User, error) {
 	}
 	return userFromProfile(profile), nil
 }
+
+type UserSession struct {
+	ID           string `json:"id"`
+	DeviceName   string `json:"device_name"`
+	IPAddress    string `json:"ip_address"`
+	UserAgent    string `json:"user_agent"`
+	IsCurrent    bool   `json:"is_current"`
+	CreatedAt    string `json:"created_at"`
+	LastActiveAt string `json:"last_active_at"`
+}
+
+func (s *Service) ListSessions() ([]UserSession, error) {
+	_, accessToken, _, ok := CurrentSession()
+	if !ok || accessToken == "" {
+		return nil, errors.New("Not signed in.")
+	}
+	conn, err := DialGRPC()
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = conn.Close() }()
+
+	ctx, cancel := context.WithTimeout(withAuth(context.Background(), accessToken), 15*time.Second)
+	defer cancel()
+	res, err := platformv1.NewAuthServiceClient(conn).ListSessions(ctx, &platformv1.ListSessionsRequest{})
+	if err != nil {
+		return nil, cleanError(err)
+	}
+
+	sessions := make([]UserSession, 0, len(res.GetSessions()))
+	for _, sess := range res.GetSessions() {
+		sessions = append(sessions, UserSession{
+			ID:           sess.GetId(),
+			DeviceName:   sess.GetDeviceName(),
+			IPAddress:    sess.GetIpAddress(),
+			UserAgent:    sess.GetUserAgent(),
+			IsCurrent:    sess.GetIsCurrent(),
+			CreatedAt:    sess.GetCreatedAt(),
+			LastActiveAt: sess.GetLastActiveAt(),
+		})
+	}
+	return sessions, nil
+}
+
+func (s *Service) RevokeSession(sessionID string) error {
+	_, accessToken, _, ok := CurrentSession()
+	if !ok || accessToken == "" {
+		return errors.New("Not signed in.")
+	}
+	conn, err := DialGRPC()
+	if err != nil {
+		return err
+	}
+	defer func() { _ = conn.Close() }()
+
+	ctx, cancel := context.WithTimeout(withAuth(context.Background(), accessToken), 15*time.Second)
+	defer cancel()
+	_, err = platformv1.NewAuthServiceClient(conn).RevokeSession(ctx, &platformv1.RevokeSessionRequest{
+		SessionId: strings.TrimSpace(sessionID),
+	})
+	if err != nil {
+		return cleanError(err)
+	}
+	return nil
+}
+
+func (s *Service) RevokeAllOtherSessions() error {
+	_, accessToken, _, ok := CurrentSession()
+	if !ok || accessToken == "" {
+		return errors.New("Not signed in.")
+	}
+	conn, err := DialGRPC()
+	if err != nil {
+		return err
+	}
+	defer func() { _ = conn.Close() }()
+
+	ctx, cancel := context.WithTimeout(withAuth(context.Background(), accessToken), 15*time.Second)
+	defer cancel()
+	_, err = platformv1.NewAuthServiceClient(conn).RevokeAllOtherSessions(ctx, &platformv1.RevokeAllOtherSessionsRequest{})
+	if err != nil {
+		return cleanError(err)
+	}
+	return nil
+}

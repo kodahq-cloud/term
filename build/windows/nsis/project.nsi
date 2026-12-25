@@ -52,7 +52,7 @@ SetCompressor /SOLID lzma
 
 # Welcome Page Customization
 !define MUI_WELCOMEPAGE_TITLE "Welcome to ${INFO_PRODUCTNAME} Setup"
-!define MUI_WELCOMEPAGE_TEXT "Setup will guide you through the installation of ${INFO_PRODUCTNAME} v${INFO_PRODUCTVERSION}.$\r$\n$\r$\n${INFO_PRODUCTNAME} is a Unified API Development, Mocking & Testing Suite for testing, organizing, and automating API workflows.$\r$\n$\r$\nClick Next to continue."
+!define MUI_WELCOMEPAGE_TEXT "Setup will guide you through the installation of ${INFO_PRODUCTNAME} v${INFO_PRODUCTVERSION}.$\r$\n$\r$\n${INFO_PRODUCTNAME} is a fast, minimal SSH terminal client for managing servers, sessions, and secure connections.$\r$\n$\r$\nClick Next to continue."
 
 # Directory Selection Page
 !define MUI_DIRECTORYPAGE_VERIFYONLEAVE
@@ -138,8 +138,8 @@ Section "Install"
     !insertmacro wails.files
 
     # Create Program Menu & Desktop Shortcuts with App Description
-    CreateShortcut "$SMPROGRAMS\${INFO_PRODUCTNAME}.lnk" "$INSTDIR\${PRODUCT_EXECUTABLE}" "" "$INSTDIR\${PRODUCT_EXECUTABLE}" 0 "" "" "${INFO_PRODUCTNAME} - API Client Environment"
-    CreateShortcut "$DESKTOP\${INFO_PRODUCTNAME}.lnk" "$INSTDIR\${PRODUCT_EXECUTABLE}" "" "$INSTDIR\${PRODUCT_EXECUTABLE}" 0 "" "" "${INFO_PRODUCTNAME} - API Client Environment"
+    CreateShortcut "$SMPROGRAMS\${INFO_PRODUCTNAME}.lnk" "$INSTDIR\${PRODUCT_EXECUTABLE}" "" "$INSTDIR\${PRODUCT_EXECUTABLE}" 0 "" "" "${INFO_PRODUCTNAME} - Fast, Minimal SSH Terminal Client"
+    CreateShortcut "$DESKTOP\${INFO_PRODUCTNAME}.lnk" "$INSTDIR\${PRODUCT_EXECUTABLE}" "" "$INSTDIR\${PRODUCT_EXECUTABLE}" 0 "" "" "${INFO_PRODUCTNAME} - Fast, Minimal SSH Terminal Client"
 
     # File & Protocol associations
     !insertmacro wails.associateFiles

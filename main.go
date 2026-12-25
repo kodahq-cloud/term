@@ -1,10 +1,12 @@
 package main
 
 import (
+	"context"
 	"embed"
 	"log"
 	"os"
 	"runtime"
+	"time"
 
 	"github.com/kodahq-cloud/term/internal/auth"
 	"github.com/kodahq-cloud/term/internal/billing"
@@ -88,6 +90,28 @@ func main() {
 	ptySvc.SetEmitter(func(name string, data any) {
 		wailsApp.Event.Emit(name, data)
 	})
+
+	// Periodically report desktop presence for admin active/online analytics
+	heartbeatCtx, stopHeartbeat := context.WithCancel(context.Background())
+	defer stopHeartbeat()
+	go func() {
+		send := func() {
+			ctx, cancel := context.WithTimeout(heartbeatCtx, 10*time.Second)
+			defer cancel()
+			_ = updateSvc.RecordDesktopHeartbeat(ctx)
+		}
+		send()
+		ticker := time.NewTicker(2 * time.Minute)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-heartbeatCtx.Done():
+				return
+			case <-ticker.C:
+				send()
+			}
+		}
+	}()
 
 	wailsApp.Window.NewWithOptions(application.WebviewWindowOptions{
 		Title:            "Koda Term",
