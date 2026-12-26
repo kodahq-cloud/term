@@ -7,5 +7,8 @@ export {
 };
 
 export type {
-    User
+    LinkedIdentities,
+    OAuthIdentity,
+    User,
+    UserSession
 } from "./models.js";

@@ -31,16 +31,27 @@ import (
 )
 
 const (
-	keyringService  = "koda-api"
+	keyringService  = "koda-term"
 	currentUserKey  = "session:current_user"
 	defaultGRPCAddr = "217.216.146.113:443"
-	deviceName      = "Koda Term"
 )
+
+func defaultDeviceName() string {
+	hostname, _ := os.Hostname()
+	if hostname != "" {
+		return hostname + " (" + runtime.GOOS + ")"
+	}
+	return "Desktop (" + runtime.GOOS + ")"
+}
 
 type User struct {
 	ID                string `json:"id"`
 	Name              string `json:"name"`
 	Email             string `json:"email"`
+	EmailVerified     bool   `json:"email_verified,omitempty"`
+	Timezone          string `json:"timezone,omitempty"`
+	Language          string `json:"language,omitempty"`
+	Theme             string `json:"theme,omitempty"`
 	Plan              string `json:"plan,omitempty"`
 	SubscriptionEndAt string `json:"subscription_end_at,omitempty"`
 }
@@ -175,6 +186,7 @@ func pbUserToProfile(u *platformv1.User) map[string]any {
 	put("db_plan", u.GetDbPlan())
 	put("db_subscription_end_at", u.GetDbSubscriptionEndAt())
 	put("created_at", u.GetCreatedAt())
+	m["email_verified"] = u.GetEmailVerified()
 	return m
 }
 
@@ -185,6 +197,12 @@ func userFromProfile(profile map[string]any) *User {
 		}
 		return ""
 	}
+	boolVal := func(k string) bool {
+		if v, ok := profile[k].(bool); ok {
+			return v
+		}
+		return false
+	}
 	email := str("email")
 	name := str("name")
 	if name == "" {
@@ -194,6 +212,10 @@ func userFromProfile(profile map[string]any) *User {
 		ID:                str("id"),
 		Name:              name,
 		Email:             email,
+		EmailVerified:     boolVal("email_verified"),
+		Timezone:          str("timezone"),
+		Language:          str("language"),
+		Theme:             str("theme"),
 		Plan:              str("plan"),
 		SubscriptionEndAt: str("subscription_end_at"),
 	}
@@ -337,7 +359,7 @@ func (s *Service) Login(email, password string) (*User, error) {
 	resp, err := client.Login(ctx, &platformv1.LoginRequest{
 		Email:      email,
 		Password:   password,
-		DeviceName: deviceName,
+		DeviceName: defaultDeviceName(),
 	})
 	if err != nil {
 		return nil, cleanError(err)
@@ -524,46 +546,40 @@ func openBrowser(rawURL string) error {
 	return cmd.Start()
 }
 
-func (s *Service) OAuthLogin(provider string) (*User, error) {
+func runOAuthPKCE(client platformv1.AuthServiceClient, provider string) (code, verifier, redirectURI string, err error) {
 	provider = strings.ToLower(strings.TrimSpace(provider))
 	if provider != "google" && provider != "github" {
-		return nil, errors.New("Unsupported OAuth provider.")
+		return "", "", "", errors.New("Unsupported OAuth provider.")
 	}
-
-	client, conn, err := dialAuth()
-	if err != nil {
-		return nil, err
-	}
-	defer conn.Close()
 
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	cfg, err := client.GetOAuthConfig(ctx, &platformv1.GetOAuthConfigRequest{Provider: provider})
 	cancel()
 	if err != nil {
-		return nil, cleanError(err)
+		return "", "", "", cleanError(err)
 	}
 	if cfg.GetClientId() == "" || !strings.HasPrefix(cfg.GetAuthUrl(), "https://") {
-		return nil, errors.New("Invalid OAuth configuration from server.")
+		return "", "", "", errors.New("Invalid OAuth configuration from server.")
 	}
 
-	verifier, err := randomB64URL(32)
+	verifier, err = randomB64URL(32)
 	if err != nil {
-		return nil, err
+		return "", "", "", err
 	}
 	challenge := pkceChallenge(verifier)
 	state, err := randomB64URL(16)
 	if err != nil {
-		return nil, err
+		return "", "", "", err
 	}
 
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
-		return nil, fmt.Errorf("Failed to start OAuth callback listener: %w", err)
+		return "", "", "", fmt.Errorf("Failed to start OAuth callback listener: %w", err)
 	}
 	defer listener.Close()
 
 	port := listener.Addr().(*net.TCPAddr).Port
-	redirectURI := fmt.Sprintf("http://127.0.0.1:%d/callback", port)
+	redirectURI = fmt.Sprintf("http://127.0.0.1:%d/callback", port)
 
 	q := url.Values{}
 	q.Set("client_id", cfg.GetClientId())
@@ -601,15 +617,15 @@ func (s *Service) OAuthLogin(provider string) (*User, error) {
 			resCh <- cbResult{err: errors.New("Invalid OAuth state.")}
 			return
 		}
-		code := rq.Get("code")
-		if code == "" {
+		c := rq.Get("code")
+		if c == "" {
 			http.Error(w, "Missing authorization code", http.StatusBadRequest)
 			resCh <- cbResult{err: errors.New("Missing authorization code.")}
 			return
 		}
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		_, _ = fmt.Fprint(w, `<html><body style="font-family:sans-serif;background:#0A0F1D;color:#F9FAFB;display:flex;align-items:center;justify-content:center;height:100vh;margin:0"><div style="text-align:center"><h2 style="color:#F59E0B">Koda Term Sign-In Successful</h2><p>You can close this browser tab and return to Koda Term.</p></div></body></html>`)
-		resCh <- cbResult{code: code}
+		resCh <- cbResult{code: c}
 	})
 
 	srv := &http.Server{Handler: mux}
@@ -621,28 +637,41 @@ func (s *Service) OAuthLogin(provider string) (*User, error) {
 	}()
 
 	if err := openBrowser(fullURL); err != nil {
-		return nil, fmt.Errorf("Failed to open browser: %w", err)
+		return "", "", "", fmt.Errorf("Failed to open browser: %w", err)
 	}
 
-	var code string
 	select {
 	case r := <-resCh:
 		if r.err != nil {
-			return nil, r.err
+			return "", "", "", r.err
 		}
-		code = r.code
+		return r.code, verifier, redirectURI, nil
 	case <-time.After(180 * time.Second):
-		return nil, errors.New("OAuth sign-in timed out.")
+		return "", "", "", errors.New("OAuth sign-in timed out.")
+	}
+}
+
+func (s *Service) OAuthLogin(provider string) (*User, error) {
+	provider = strings.ToLower(strings.TrimSpace(provider))
+	client, conn, err := dialAuth()
+	if err != nil {
+		return nil, err
+	}
+	defer conn.Close()
+
+	code, verifier, redirectURI, err := runOAuthPKCE(client, provider)
+	if err != nil {
+		return nil, err
 	}
 
-	ctx, cancel = context.WithTimeout(context.Background(), 15*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 	resp, err := client.OAuthLogin(ctx, &platformv1.OAuthLoginRequest{
 		Provider:     provider,
 		Code:         code,
 		CodeVerifier: verifier,
 		RedirectUri:  redirectURI,
-		DeviceName:   deviceName,
+		DeviceName:   defaultDeviceName(),
 	})
 	if err != nil {
 		return nil, cleanError(err)
@@ -737,6 +766,233 @@ func (s *Service) RevokeAllOtherSessions() error {
 	ctx, cancel := context.WithTimeout(withAuth(context.Background(), accessToken), 15*time.Second)
 	defer cancel()
 	_, err = platformv1.NewAuthServiceClient(conn).RevokeAllOtherSessions(ctx, &platformv1.RevokeAllOtherSessionsRequest{})
+	if err != nil {
+		return cleanError(err)
+	}
+	return nil
+}
+
+func (s *Service) UpdateProfile(name, timezone, language, theme string) (*User, error) {
+	_, accessToken, refreshToken, _, ok := loadSession()
+	if !ok || accessToken == "" {
+		return nil, errors.New("Not signed in.")
+	}
+	conn, err := DialGRPC()
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = conn.Close() }()
+
+	ctx, cancel := context.WithTimeout(withAuth(context.Background(), accessToken), 15*time.Second)
+	defer cancel()
+	res, err := platformv1.NewAuthServiceClient(conn).UpdateProfile(ctx, &platformv1.UpdateProfileRequest{
+		Name:     strings.TrimSpace(name),
+		Timezone: strings.TrimSpace(timezone),
+		Language: strings.TrimSpace(language),
+		Theme:    strings.TrimSpace(theme),
+	})
+	if err != nil {
+		return nil, cleanError(err)
+	}
+	if res.GetUser() == nil {
+		return nil, errors.New("Unexpected response from server.")
+	}
+	profile := pbUserToProfile(res.GetUser())
+	if err := saveSession(profile, accessToken, refreshToken); err != nil {
+		return nil, err
+	}
+	return userFromProfile(profile), nil
+}
+
+func (s *Service) RequestChangeEmail(newEmail string) error {
+	_, accessToken, _, ok := CurrentSession()
+	if !ok || accessToken == "" {
+		return errors.New("Not signed in.")
+	}
+	conn, err := DialGRPC()
+	if err != nil {
+		return err
+	}
+	defer func() { _ = conn.Close() }()
+
+	ctx, cancel := context.WithTimeout(withAuth(context.Background(), accessToken), 15*time.Second)
+	defer cancel()
+	_, err = platformv1.NewAuthServiceClient(conn).RequestChangeEmail(ctx, &platformv1.RequestChangeEmailRequest{
+		NewEmail: strings.TrimSpace(newEmail),
+	})
+	if err != nil {
+		return cleanError(err)
+	}
+	return nil
+}
+
+func (s *Service) VerifyChangeEmail(newEmail, otp string) (*User, error) {
+	_, accessToken, refreshToken, _, ok := loadSession()
+	if !ok || accessToken == "" {
+		return nil, errors.New("Not signed in.")
+	}
+	conn, err := DialGRPC()
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = conn.Close() }()
+
+	ctx, cancel := context.WithTimeout(withAuth(context.Background(), accessToken), 15*time.Second)
+	defer cancel()
+	res, err := platformv1.NewAuthServiceClient(conn).VerifyChangeEmail(ctx, &platformv1.VerifyChangeEmailRequest{
+		NewEmail: strings.TrimSpace(newEmail),
+		Otp:      strings.TrimSpace(otp),
+	})
+	if err != nil {
+		return nil, cleanError(err)
+	}
+	if res.GetUser() == nil {
+		return nil, errors.New("Unexpected response from server.")
+	}
+	profile := pbUserToProfile(res.GetUser())
+	if err := saveSession(profile, accessToken, refreshToken); err != nil {
+		return nil, err
+	}
+	return userFromProfile(profile), nil
+}
+
+func (s *Service) ChangePassword(oldPassword, newPassword string) error {
+	_, accessToken, _, ok := CurrentSession()
+	if !ok || accessToken == "" {
+		return errors.New("Not signed in.")
+	}
+	conn, err := DialGRPC()
+	if err != nil {
+		return err
+	}
+	defer func() { _ = conn.Close() }()
+
+	ctx, cancel := context.WithTimeout(withAuth(context.Background(), accessToken), 15*time.Second)
+	defer cancel()
+	_, err = platformv1.NewAuthServiceClient(conn).ChangePassword(ctx, &platformv1.ChangePasswordRequest{
+		OldPassword: oldPassword,
+		NewPassword: newPassword,
+	})
+	if err != nil {
+		return cleanError(err)
+	}
+	return nil
+}
+
+type OAuthIdentity struct {
+	Provider         string `json:"provider"`
+	ProviderEmail    string `json:"provider_email"`
+	ProviderUsername string `json:"provider_username"`
+	CreatedAt        string `json:"created_at"`
+}
+
+type LinkedIdentities struct {
+	Identities  []OAuthIdentity `json:"identities"`
+	HasPassword bool            `json:"has_password"`
+}
+
+func (s *Service) ListLinkedIdentities() (*LinkedIdentities, error) {
+	_, accessToken, _, ok := CurrentSession()
+	if !ok || accessToken == "" {
+		return nil, errors.New("Not signed in.")
+	}
+	conn, err := DialGRPC()
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = conn.Close() }()
+
+	ctx, cancel := context.WithTimeout(withAuth(context.Background(), accessToken), 15*time.Second)
+	defer cancel()
+	res, err := platformv1.NewAuthServiceClient(conn).ListLinkedIdentities(ctx, &platformv1.ListLinkedIdentitiesRequest{})
+	if err != nil {
+		return nil, cleanError(err)
+	}
+
+	identities := make([]OAuthIdentity, 0, len(res.GetIdentities()))
+	for _, id := range res.GetIdentities() {
+		identities = append(identities, OAuthIdentity{
+			Provider:         id.GetProvider(),
+			ProviderEmail:    id.GetProviderEmail(),
+			ProviderUsername: id.GetProviderUsername(),
+			CreatedAt:        id.GetCreatedAt(),
+		})
+	}
+	return &LinkedIdentities{
+		Identities:  identities,
+		HasPassword: res.GetHasPassword(),
+	}, nil
+}
+
+func (s *Service) LinkOAuthIdentity(provider string) error {
+	_, accessToken, _, ok := CurrentSession()
+	if !ok || accessToken == "" {
+		return errors.New("Not signed in.")
+	}
+	provider = strings.ToLower(strings.TrimSpace(provider))
+	client, conn, err := dialAuth()
+	if err != nil {
+		return err
+	}
+	defer func() { _ = conn.Close() }()
+
+	code, verifier, redirectURI, err := runOAuthPKCE(client, provider)
+	if err != nil {
+		return err
+	}
+
+	ctx, cancel := context.WithTimeout(withAuth(context.Background(), accessToken), 15*time.Second)
+	defer cancel()
+	_, err = client.LinkOAuthIdentity(ctx, &platformv1.LinkOAuthIdentityRequest{
+		Provider:     provider,
+		Code:         code,
+		CodeVerifier: verifier,
+		RedirectUri:  redirectURI,
+	})
+	if err != nil {
+		return cleanError(err)
+	}
+	return nil
+}
+
+func (s *Service) UnlinkOAuthIdentity(provider string) error {
+	_, accessToken, _, ok := CurrentSession()
+	if !ok || accessToken == "" {
+		return errors.New("Not signed in.")
+	}
+	conn, err := DialGRPC()
+	if err != nil {
+		return err
+	}
+	defer func() { _ = conn.Close() }()
+
+	ctx, cancel := context.WithTimeout(withAuth(context.Background(), accessToken), 15*time.Second)
+	defer cancel()
+	_, err = platformv1.NewAuthServiceClient(conn).UnlinkOAuthIdentity(ctx, &platformv1.UnlinkOAuthIdentityRequest{
+		Provider: strings.ToLower(strings.TrimSpace(provider)),
+	})
+	if err != nil {
+		return cleanError(err)
+	}
+	return nil
+}
+
+func (s *Service) SetPassword(newPassword string) error {
+	_, accessToken, _, ok := CurrentSession()
+	if !ok || accessToken == "" {
+		return errors.New("Not signed in.")
+	}
+	conn, err := DialGRPC()
+	if err != nil {
+		return err
+	}
+	defer func() { _ = conn.Close() }()
+
+	ctx, cancel := context.WithTimeout(withAuth(context.Background(), accessToken), 15*time.Second)
+	defer cancel()
+	_, err = platformv1.NewAuthServiceClient(conn).SetPassword(ctx, &platformv1.SetPasswordRequest{
+		NewPassword: newPassword,
+	})
 	if err != nil {
 		return cleanError(err)
 	}

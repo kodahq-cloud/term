@@ -55,7 +55,7 @@ func main() {
 	}()
 
 	authSvc := auth.NewService()
-	ptySvc := pty.NewService()
+	ptySvc := pty.NewService(storeSvc)
 	sftpSvc := sftp.NewService(storeSvc)
 	defer sftpSvc.Close()
 	syncSvc := sync.NewService(storeSvc)

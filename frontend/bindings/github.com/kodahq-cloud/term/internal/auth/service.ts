@@ -9,6 +9,22 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 // @ts-ignore: Unused imports
 import * as $models from "./models.js";
 
+export function ChangePassword(oldPassword: string, newPassword: string): $CancellablePromise<void> {
+    return $Call.ByID(3360741748, oldPassword, newPassword);
+}
+
+export function LinkOAuthIdentity(provider: string): $CancellablePromise<void> {
+    return $Call.ByID(3502292214, provider);
+}
+
+export function ListLinkedIdentities(): $CancellablePromise<$models.LinkedIdentities | null> {
+    return $Call.ByID(3844064930);
+}
+
+export function ListSessions(): $CancellablePromise<$models.UserSession[] | null> {
+    return $Call.ByID(339311580);
+}
+
 export function Login(email: string, password: string): $CancellablePromise<$models.User | null> {
     return $Call.ByID(2280305902, email, password);
 }
@@ -25,6 +41,10 @@ export function Register(name: string, email: string, password: string): $Cancel
     return $Call.ByID(546374820, name, email, password);
 }
 
+export function RequestChangeEmail(newEmail: string): $CancellablePromise<void> {
+    return $Call.ByID(2492673958, newEmail);
+}
+
 export function ResendOTP(email: string): $CancellablePromise<string> {
     return $Call.ByID(1439984059, email);
 }
@@ -36,6 +56,30 @@ export function ResendOTP(email: string): $CancellablePromise<string> {
  */
 export function RestoreSession(): $CancellablePromise<$models.User | null> {
     return $Call.ByID(1262982255);
+}
+
+export function RevokeAllOtherSessions(): $CancellablePromise<void> {
+    return $Call.ByID(871370205);
+}
+
+export function RevokeSession(sessionID: string): $CancellablePromise<void> {
+    return $Call.ByID(2885584225, sessionID);
+}
+
+export function SetPassword(newPassword: string): $CancellablePromise<void> {
+    return $Call.ByID(3206637878, newPassword);
+}
+
+export function UnlinkOAuthIdentity(provider: string): $CancellablePromise<void> {
+    return $Call.ByID(2217071691, provider);
+}
+
+export function UpdateProfile(name: string, timezone: string, language: string, theme: string): $CancellablePromise<$models.User | null> {
+    return $Call.ByID(3599649421, name, timezone, language, theme);
+}
+
+export function VerifyChangeEmail(newEmail: string, otp: string): $CancellablePromise<$models.User | null> {
+    return $Call.ByID(4160480176, newEmail, otp);
 }
 
 export function VerifyOTP(email: string, otp: string): $CancellablePromise<string> {

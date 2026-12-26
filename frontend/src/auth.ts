@@ -74,3 +74,56 @@ export async function revokeSession(sessionID: string): Promise<void> {
 export async function revokeAllOtherSessions(): Promise<void> {
   await callService<void>(`${AUTH}.RevokeAllOtherSessions`);
 }
+
+export async function updateProfile(
+  name: string,
+  timezone = "",
+  language = "",
+  theme = "",
+): Promise<User> {
+  const user = await callService<User>(`${AUTH}.UpdateProfile`, name, timezone, language, theme);
+  if (user?.email) localStorage.setItem(EMAIL_KEY, user.email);
+  return user;
+}
+
+export async function requestChangeEmail(newEmail: string): Promise<void> {
+  await callService<void>(`${AUTH}.RequestChangeEmail`, newEmail);
+}
+
+export async function verifyChangeEmail(newEmail: string, otp: string): Promise<User> {
+  const user = await callService<User>(`${AUTH}.VerifyChangeEmail`, newEmail, otp);
+  if (user?.email) localStorage.setItem(EMAIL_KEY, user.email);
+  return user;
+}
+
+export async function changePassword(oldPassword: string, newPassword: string): Promise<void> {
+  await callService<void>(`${AUTH}.ChangePassword`, oldPassword, newPassword);
+}
+
+export interface OAuthIdentity {
+  provider: string;
+  provider_email: string;
+  provider_username: string;
+  created_at: string;
+}
+
+export interface LinkedIdentities {
+  identities: OAuthIdentity[];
+  has_password: boolean;
+}
+
+export async function listLinkedIdentities(): Promise<LinkedIdentities> {
+  return callService<LinkedIdentities>(`${AUTH}.ListLinkedIdentities`);
+}
+
+export async function linkOAuthIdentity(provider: "google" | "github"): Promise<void> {
+  await callService<void>(`${AUTH}.LinkOAuthIdentity`, provider);
+}
+
+export async function unlinkOAuthIdentity(provider: "google" | "github"): Promise<void> {
+  await callService<void>(`${AUTH}.UnlinkOAuthIdentity`, provider);
+}
+
+export async function setPassword(newPassword: string): Promise<void> {
+  await callService<void>(`${AUTH}.SetPassword`, newPassword);
+}

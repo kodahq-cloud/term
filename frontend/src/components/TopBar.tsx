@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import appIcon from "../assets/icon.png";
+import { useI18n } from "../i18n";
 import type { Session } from "../types";
 import { isProActive } from "../sync";
 import { Icon } from "./Icon";
@@ -15,6 +16,7 @@ interface Props {
 }
 
 export default function TopBar({ session, onSearch, onOpenSettings, onOpenHelp, onOpenUpgrade, onLogout }: Props) {
+  const { language, setLanguage, t } = useI18n();
   const ctl = useWindowControls();
   const [menu, setMenu] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -52,8 +54,8 @@ export default function TopBar({ session, onSearch, onOpenSettings, onOpenHelp, 
             className="icon-btn"
             style={noDragStyle}
             onClick={onSearch}
-            title={`Snippets (${isMac ? "Cmd+P" : "Ctrl+P"})`}
-            aria-label="Search snippets"
+            title={`${t("topbar.snippets")} (${isMac ? "Cmd+P" : "Ctrl+P"})`}
+            aria-label={t("topbar.searchSnippets")}
           >
             <Icon name="search" size={18} />
           </button>
@@ -61,6 +63,24 @@ export default function TopBar({ session, onSearch, onOpenSettings, onOpenHelp, 
       </div>
 
       <div className="topbar-side right" style={dragStyle}>
+        {!session && (
+          <div className="topbar-lang-toggle" style={noDragStyle} role="group" aria-label={t("settings.language.title")}>
+            <button
+              type="button"
+              className={language === "en" ? "active" : ""}
+              onClick={() => setLanguage("en")}
+            >
+              EN
+            </button>
+            <button
+              type="button"
+              className={language === "id" ? "active" : ""}
+              onClick={() => setLanguage("id")}
+            >
+              ID
+            </button>
+          </div>
+        )}
         {session && (
           <>
             {!isProActive(session.user) && (
@@ -69,15 +89,15 @@ export default function TopBar({ session, onSearch, onOpenSettings, onOpenHelp, 
                 className="upgrade-pro-btn"
                 style={noDragStyle}
                 onClick={() => onOpenUpgrade?.()}
-                title="Upgrade to Koda Pro"
+                title={t("topbar.upgradeToProTitle")}
               >
                 <Icon name="bolt" size={13} />
-                <span>Upgrade to Pro</span>
+                <span>{t("topbar.upgradeToPro")}</span>
               </button>
             )}
-            <span className="pill online"><span className="dot connected" /> Online</span>
+            <span className="pill online"><span className="dot connected" /> {t("topbar.online")}</span>
             <div className="user-menu" ref={ref} style={noDragStyle}>
-              <button className="avatar" onClick={() => setMenu((m) => !m)} aria-label="Account menu">
+              <button className="avatar" onClick={() => setMenu((m) => !m)} aria-label={t("topbar.accountMenu")}>
                 {(session.user.name || "?").charAt(0).toUpperCase()}
               </button>
               {menu && (
@@ -86,7 +106,7 @@ export default function TopBar({ session, onSearch, onOpenSettings, onOpenHelp, 
                     <div className="dropdown-head-row">
                       <span className="dropdown-user-name strong">{session.user.name}</span>
                       <span className={`plan-badge ${isProActive(session.user) ? "pro" : "free"}`}>
-                        {isProActive(session.user) ? "PRO" : "FREE"}
+                        {isProActive(session.user) ? t("settings.users.planPro") : t("settings.users.planFree")}
                       </span>
                     </div>
                     <div className="muted mono">{session.user.email}</div>
@@ -98,7 +118,7 @@ export default function TopBar({ session, onSearch, onOpenSettings, onOpenHelp, 
                         onOpenSettings();
                       }}
                     >
-                      <Icon name="settings" /> Settings
+                      <Icon name="settings" /> {t("topbar.settings")}
                     </button>
                   )}
                   {onOpenHelp && (
@@ -108,12 +128,12 @@ export default function TopBar({ session, onSearch, onOpenSettings, onOpenHelp, 
                         onOpenHelp();
                       }}
                     >
-                      <Icon name="help" /> Help
+                      <Icon name="help" /> {t("topbar.help")}
                     </button>
                   )}
                   <div className="sep" />
                   <button onClick={onLogout}>
-                    <Icon name="logout" /> Log out
+                    <Icon name="logout" /> {t("topbar.logout")}
                   </button>
                 </div>
               )}

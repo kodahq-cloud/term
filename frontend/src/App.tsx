@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { logout as authLogout, restoreSession } from "./auth";
-import { insertWorkspace, listSnippets, listWorkspaces, renameWorkspace } from "./db";
+import { insertWorkspace, listSnippets, listWorkspaces, renameWorkspace, subscribeLocalMutation } from "./db";
 import HostsView from "./components/HostsView";
 import KeychainView from "./components/KeychainView";
 import SftpView from "./components/SftpView";
@@ -11,14 +11,18 @@ import Sidebar from "./components/Sidebar";
 import TopBar from "./components/TopBar";
 import UpgradeModal from "./components/UpgradeModal";
 import { isMac } from "./components/WindowControls";
-import { isProActive } from "./sync";
+import { LANGUAGE_STORAGE_KEY, normalizeLanguage, useI18n } from "./i18n";
+import { isProActive, pullWorkspace, pushWorkspace, syncWorkspaces } from "./sync";
 import { DEFAULT_THEME_ID, THEME_STORAGE_KEY } from "./themes";
 import { DEFAULT_SNIPPETS, Nav, Session, Snippet, Workspace, uid } from "./types";
 
 const ACTIVE_WS_KEY = "koda-term.active-workspace";
 const PLAN_PROMPT_SEEN_KEY = "koda-term.plan-prompt-seen";
+const AUTO_PUSH_DEBOUNCE_MS = 2000;
+const AUTO_PULL_INTERVAL_MS = 60_000;
 
 export default function App() {
+  const { setLanguage } = useI18n();
   const [session, setSession] = useState<Session | null | undefined>(undefined); // undefined = restoring
   const [nav, setNav] = useState<Nav>("hosts");
   const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
@@ -29,6 +33,15 @@ export default function App() {
   const [upgradeOpen, setUpgradeOpen] = useState(false);
   const [invoiceRefreshKey, setInvoiceRefreshKey] = useState(0);
   const [themeId, setThemeId] = useState<string>(() => localStorage.getItem(THEME_STORAGE_KEY) ?? DEFAULT_THEME_ID);
+
+  const workspacesRef = useRef<Workspace[]>([]);
+  const activeWsRef = useRef<string>(activeWs);
+  const pushTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
+  const pushInFlightRef = useRef<Set<string>>(new Set());
+  const pullInFlightRef = useRef(false);
+
+  workspacesRef.current = workspaces;
+  activeWsRef.current = activeWs;
 
   const refreshWorkspaces = useCallback(async () => {
     const ws = await listWorkspaces();
@@ -59,8 +72,103 @@ export default function App() {
   }, [session]);
 
   useEffect(() => {
-    restoreSession().then(setSession);
-  }, []);
+    restoreSession().then((restored) => {
+      setSession(restored);
+      if (!localStorage.getItem(LANGUAGE_STORAGE_KEY)) {
+        const userLang = normalizeLanguage(restored?.user?.language);
+        if (userLang) setLanguage(userLang);
+      }
+    });
+  }, [setLanguage]);
+
+  // Auto-sync for active Pro sessions:
+  // 1. Initial sync + pull on startup/login
+  // 2. Debounced auto-push after local folder/host/keychain mutations
+  // 3. Periodic + focus-based pull for the active synced workspace
+  useEffect(() => {
+    if (!session || !isProActive(session.user)) return;
+
+    let cancelled = false;
+    const isSyncedWorkspace = (id: string) =>
+      workspacesRef.current.some((w) => w.id === id && !!w.isSynced);
+
+    const runPull = async (includeAll: boolean) => {
+      if (cancelled || pullInFlightRef.current) return;
+      pullInFlightRef.current = true;
+      try {
+        const syncedList = await syncWorkspaces();
+        if (cancelled) return;
+        const targets = includeAll
+          ? syncedList.filter((w) => w.isSynced)
+          : syncedList.filter((w) => w.isSynced && w.id === activeWsRef.current);
+
+        for (const ws of targets) {
+          if (cancelled) return;
+          // Skip pulling if this workspace has unsaved local edits pending or pushing.
+          if (pushTimersRef.current.has(ws.id) || pushInFlightRef.current.has(ws.id)) continue;
+          try {
+            await pullWorkspace(ws.id);
+          } catch (err) {
+            console.warn("auto-pull failed:", err);
+          }
+        }
+        if (!cancelled) {
+          await refreshWorkspaces();
+        }
+      } catch (err) {
+        console.warn("auto-sync failed:", err);
+      } finally {
+        pullInFlightRef.current = false;
+      }
+    };
+
+    void runPull(true);
+
+    const unsubscribe = subscribeLocalMutation((workspaceId) => {
+      const targetId = workspaceId || activeWsRef.current;
+      if (!targetId || !isSyncedWorkspace(targetId)) return;
+
+      const existing = pushTimersRef.current.get(targetId);
+      if (existing) clearTimeout(existing);
+
+      const timer = setTimeout(() => {
+        pushTimersRef.current.delete(targetId);
+        if (cancelled || pushInFlightRef.current.has(targetId) || !isSyncedWorkspace(targetId)) return;
+        pushInFlightRef.current.add(targetId);
+        pushWorkspace(targetId)
+          .then(() => {
+            if (!cancelled) void refreshWorkspaces();
+          })
+          .catch((err) => {
+            console.warn("auto-push failed:", err);
+          })
+          .finally(() => {
+            pushInFlightRef.current.delete(targetId);
+          });
+      }, AUTO_PUSH_DEBOUNCE_MS);
+
+      pushTimersRef.current.set(targetId, timer);
+    });
+
+    const interval = setInterval(() => {
+      void runPull(false);
+    }, AUTO_PULL_INTERVAL_MS);
+
+    const onFocus = () => {
+      void runPull(false);
+    };
+    window.addEventListener("focus", onFocus);
+
+    const timers = pushTimersRef.current;
+    return () => {
+      cancelled = true;
+      unsubscribe();
+      clearInterval(interval);
+      window.removeEventListener("focus", onFocus);
+      timers.forEach((t) => clearTimeout(t));
+      timers.clear();
+    };
+  }, [session, refreshWorkspaces]);
 
   useEffect(() => {
     const onCtx = (e: MouseEvent) => {
@@ -75,6 +183,10 @@ export default function App() {
 
   const startSession = async (s: Session) => {
     setSession(s);
+    if (!localStorage.getItem(LANGUAGE_STORAGE_KEY)) {
+      const userLang = normalizeLanguage(s.user.language);
+      if (userLang) setLanguage(userLang);
+    }
     // First sign-in: name the untouched default workspace after the user.
     const first = s.user.name.split(" ")[0];
     const ws = await listWorkspaces();
@@ -177,8 +289,11 @@ export default function App() {
       </div>
       {settingsOpen && (
         <SettingsView
+          user={session.user}
           themeId={themeId}
           onSelectTheme={setThemeId}
+          onUserUpdated={(updatedUser) => setSession({ user: updatedUser })}
+          onUpgradeToPro={() => setUpgradeOpen(true)}
           onClose={() => setSettingsOpen(false)}
         />
       )}

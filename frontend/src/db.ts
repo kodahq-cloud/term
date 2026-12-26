@@ -3,6 +3,20 @@ import type { Folder, GeneratedKeyPair, Host, KeychainItem, Snippet, SSHKeyType,
 
 const STORE = "github.com/kodahq-cloud/term/internal/store.Service";
 
+type LocalMutationListener = (workspaceId?: string) => void;
+const mutationListeners = new Set<LocalMutationListener>();
+
+export function subscribeLocalMutation(listener: LocalMutationListener): () => void {
+  mutationListeners.add(listener);
+  return () => {
+    mutationListeners.delete(listener);
+  };
+}
+
+function emitLocalMutation(workspaceId?: string) {
+  mutationListeners.forEach((fn) => fn(workspaceId));
+}
+
 // ---- workspaces ----
 export async function listWorkspaces(): Promise<Workspace[]> {
   return (await callService<Workspace[]>(`${STORE}.ListWorkspaces`)) ?? [];
@@ -27,15 +41,18 @@ export async function listFolders(workspaceId: string): Promise<Folder[]> {
 
 export async function insertFolder(f: Folder): Promise<void> {
   await callService<void>(`${STORE}.InsertFolder`, f);
+  emitLocalMutation(f.workspaceId);
 }
 
 /** Cascades to sub-folders and the hosts inside them. */
 export async function updateFolder(f: Folder): Promise<void> {
   await callService<void>(`${STORE}.UpdateFolder`, f);
+  emitLocalMutation(f.workspaceId);
 }
 
 export async function deleteFolder(id: string): Promise<void> {
   await callService<void>(`${STORE}.DeleteFolder`, id);
+  emitLocalMutation();
 }
 
 // ---- hosts ----
@@ -54,14 +71,17 @@ export async function listHosts(workspaceId: string): Promise<Host[]> {
 
 export async function insertHost(h: Host): Promise<void> {
   await callService<void>(`${STORE}.InsertHost`, h);
+  emitLocalMutation(h.workspaceId);
 }
 
 export async function updateHost(h: Host): Promise<void> {
   await callService<void>(`${STORE}.UpdateHost`, h);
+  emitLocalMutation(h.workspaceId);
 }
 
 export async function deleteHost(id: string): Promise<void> {
   await callService<void>(`${STORE}.DeleteHost`, id);
+  emitLocalMutation();
 }
 
 // ---- snippets ----
@@ -101,14 +121,17 @@ export async function listKeychainItems(workspaceId: string): Promise<KeychainIt
 
 export async function insertKeychainItem(item: KeychainItem): Promise<void> {
   await callService<void>(`${STORE}.InsertKeychainItem`, item);
+  emitLocalMutation(item.workspaceId);
 }
 
 export async function updateKeychainItem(item: KeychainItem): Promise<void> {
   await callService<void>(`${STORE}.UpdateKeychainItem`, item);
+  emitLocalMutation(item.workspaceId);
 }
 
 export async function deleteKeychainItem(id: string): Promise<void> {
   await callService<void>(`${STORE}.DeleteKeychainItem`, id);
+  emitLocalMutation();
 }
 
 export async function generateSSHKey(

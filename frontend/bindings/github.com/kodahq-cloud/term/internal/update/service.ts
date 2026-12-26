@@ -20,3 +20,7 @@ export function GetAppInfo(): $CancellablePromise<$models.AppInfo> {
 export function OpenDownloadURL(downloadID: string, rawURL: string): $CancellablePromise<void> {
     return $Call.ByID(441836625, downloadID, rawURL);
 }
+
+export function RecordDesktopHeartbeat(): $CancellablePromise<void> {
+    return $Call.ByID(1792321369);
+}

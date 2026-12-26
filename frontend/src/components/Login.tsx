@@ -1,6 +1,7 @@
 import { useState } from "react";
 import appIcon from "../assets/icon.png";
 import { login, lastEmail, oauthLogin, register, resendOTP, verifyOTP } from "../auth";
+import { useI18n } from "../i18n";
 import type { Session } from "../types";
 import TopBar from "./TopBar";
 
@@ -82,6 +83,7 @@ function GitHubLogo({ size = 20 }: { size?: number }) {
 }
 
 export default function Login({ onSuccess }: Props) {
+  const { t } = useI18n();
   const [view, setView] = useState<AuthView>("login");
   const [name, setName] = useState("");
   const [email, setEmail] = useState(lastEmail);
@@ -96,17 +98,17 @@ export default function Login({ onSuccess }: Props) {
 
   const submitLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!email || !password) return setError("Please fill in all fields.");
+    if (!email || !password) return setError(t("auth.fillAllFields"));
     setLoading(true);
     setError(null);
     setInfo(null);
     try {
       onSuccess(await login(email, password));
     } catch (err) {
-      const msg = typeof err === "string" ? err : (err as Error).message || "Login failed.";
+      const msg = typeof err === "string" ? err : (err as Error).message || t("auth.loginFailed");
       if (msg.toLowerCase().includes("not verified") || msg.toLowerCase().includes("verify")) {
         setView("otp");
-        setInfo("Please verify your email with the OTP code.");
+        setInfo(t("auth.verifyEmailInfo"));
       } else {
         setError(msg);
       }
@@ -118,7 +120,7 @@ export default function Login({ onSuccess }: Props) {
   const submitRegister = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim() || !email.trim() || !password) {
-      return setError("Please fill in all fields.");
+      return setError(t("auth.fillAllFields"));
     }
     setLoading(true);
     setError(null);
@@ -126,9 +128,9 @@ export default function Login({ onSuccess }: Props) {
     try {
       await register(name.trim(), email.trim(), password);
       setView("otp");
-      setInfo("Account created! Enter the OTP code sent to your email.");
+      setInfo(t("auth.accountCreatedInfo"));
     } catch (err) {
-      setError(typeof err === "string" ? err : (err as Error).message || "Registration failed.");
+      setError(typeof err === "string" ? err : (err as Error).message || t("auth.registrationFailed"));
     } finally {
       setLoading(false);
     }
@@ -136,7 +138,7 @@ export default function Login({ onSuccess }: Props) {
 
   const submitOTP = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!otp.trim()) return setError("Please enter the OTP code.");
+    if (!otp.trim()) return setError(t("auth.enterOtpError"));
     setLoading(true);
     setError(null);
     setInfo(null);
@@ -146,10 +148,10 @@ export default function Login({ onSuccess }: Props) {
         onSuccess(await login(email.trim(), password));
       } else {
         setView("login");
-        setInfo("Email verified! You can now sign in.");
+        setInfo(t("auth.emailVerifiedInfo"));
       }
     } catch (err) {
-      setError(typeof err === "string" ? err : (err as Error).message || "OTP verification failed.");
+      setError(typeof err === "string" ? err : (err as Error).message || t("auth.otpFailed"));
     } finally {
       setLoading(false);
     }
@@ -160,9 +162,9 @@ export default function Login({ onSuccess }: Props) {
     setInfo(null);
     try {
       await resendOTP(email.trim());
-      setInfo("OTP code resent to your email.");
+      setInfo(t("auth.otpResentInfo"));
     } catch (err) {
-      setError(typeof err === "string" ? err : (err as Error).message || "Failed to resend OTP.");
+      setError(typeof err === "string" ? err : (err as Error).message || t("auth.otpResendFailed"));
     }
   };
 
@@ -173,7 +175,7 @@ export default function Login({ onSuccess }: Props) {
     try {
       onSuccess(await oauthLogin(provider));
     } catch (err) {
-      setError(typeof err === "string" ? err : (err as Error).message || `Failed to sign in with ${provider}.`);
+      setError(typeof err === "string" ? err : (err as Error).message || t("auth.oauthFailed", { provider }));
     } finally {
       setOauthLoading(null);
     }
@@ -191,7 +193,7 @@ export default function Login({ onSuccess }: Props) {
               <div className="ka-reg-title">
                 Koda <span>Term</span>
               </div>
-              <p className="ka-reg-sub">Create your developer account</p>
+              <p className="ka-reg-sub">{t("auth.createAccountSub")}</p>
             </div>
 
             {error && <div className="error-box ka-login-alert">{error}</div>}
@@ -199,7 +201,7 @@ export default function Login({ onSuccess }: Props) {
 
             <form onSubmit={submitRegister} className="ka-reg-form">
               <div className="ka-reg-field">
-                <label htmlFor="reg-name">Full Name</label>
+                <label htmlFor="reg-name">{t("auth.fullName")}</label>
                 <input
                   id="reg-name"
                   type="text"
@@ -210,7 +212,7 @@ export default function Login({ onSuccess }: Props) {
                 />
               </div>
               <div className="ka-reg-field">
-                <label htmlFor="reg-email">Email Address</label>
+                <label htmlFor="reg-email">{t("auth.emailAddress")}</label>
                 <input
                   id="reg-email"
                   type="email"
@@ -221,7 +223,7 @@ export default function Login({ onSuccess }: Props) {
                 />
               </div>
               <div className="ka-reg-field">
-                <label htmlFor="reg-password">Password</label>
+                <label htmlFor="reg-password">{t("auth.password")}</label>
                 <div className="ka-reg-pw-wrap">
                   <input
                     id="reg-password"
@@ -235,7 +237,7 @@ export default function Login({ onSuccess }: Props) {
                     type="button"
                     className="ka-reg-eye-btn"
                     onClick={() => setShowPassword((v) => !v)}
-                    aria-label="Toggle password visibility"
+                    aria-label={t("auth.togglePassword")}
                   >
                     <EyeIcon off={showPassword} size={20} />
                   </button>
@@ -243,12 +245,12 @@ export default function Login({ onSuccess }: Props) {
               </div>
 
               <button type="submit" className="ka-reg-btn-primary" disabled={busy}>
-                {loading ? <SpinnerIcon size={18} /> : <span>Register</span>}
+                {loading ? <SpinnerIcon size={18} /> : <span>{t("auth.register")}</span>}
               </button>
             </form>
 
             <div className="ka-divider ka-reg-divider">
-              <span>or</span>
+              <span>{t("common.or")}</span>
             </div>
 
             <div className="ka-reg-oauth-grid">
@@ -285,7 +287,7 @@ export default function Login({ onSuccess }: Props) {
             </div>
 
             <div className="ka-reg-footer">
-              <span>Already have an account?</span>
+              <span>{t("auth.alreadyHaveAccount")}</span>
               <button
                 type="button"
                 className="ka-reg-login-link"
@@ -295,7 +297,7 @@ export default function Login({ onSuccess }: Props) {
                   setView("login");
                 }}
               >
-                Login
+                {t("auth.login")}
               </button>
             </div>
           </main>
@@ -309,8 +311,8 @@ export default function Login({ onSuccess }: Props) {
             </h1>
             <p className="ka-login-sub">
               {view === "otp"
-                ? `Verify OTP sent to ${email}`
-                : "Unified SSH, SFTP & Encrypted Terminal Suite"}
+                ? t("auth.verifyOtpSub", { email })
+                : t("auth.tagline")}
             </p>
           </div>
 
@@ -322,7 +324,7 @@ export default function Login({ onSuccess }: Props) {
             {view === "otp" ? (
               <form onSubmit={submitOTP} className="ka-login-form">
                 <div className="ka-field">
-                  <label htmlFor="otp">OTP Code</label>
+                  <label htmlFor="otp">{t("auth.otpCode")}</label>
                   <div className="ka-input-wrap">
                     <span className="ka-input-icon"><LockIcon /></span>
                     <input
@@ -331,13 +333,13 @@ export default function Login({ onSuccess }: Props) {
                       autoFocus
                       value={otp}
                       onChange={(e) => setOtp(e.target.value)}
-                      placeholder="6-digit code"
+                      placeholder={t("auth.otpPlaceholder")}
                     />
                   </div>
                 </div>
                 <div className="ka-otp-links">
                   <button type="button" className="ka-link-btn" onClick={handleResendOTP}>
-                    Resend OTP
+                    {t("auth.resendOtp")}
                   </button>
                   <button
                     type="button"
@@ -348,18 +350,18 @@ export default function Login({ onSuccess }: Props) {
                       setView("login");
                     }}
                   >
-                    Back to Login
+                    {t("auth.backToLogin")}
                   </button>
                 </div>
                 <button type="submit" className="ka-btn-primary" disabled={busy}>
-                  {loading ? "Verifying…" : "Verify & Continue"}
+                  {loading ? t("auth.verifying") : t("auth.verifyContinue")}
                 </button>
               </form>
             ) : (
               <>
                 <form onSubmit={submitLogin} className="ka-login-form">
                   <div className="ka-field">
-                    <label htmlFor="email">Email</label>
+                    <label htmlFor="email">{t("auth.email")}</label>
                     <div className="ka-input-wrap">
                       <span className="ka-input-icon"><MailIcon /></span>
                       <input
@@ -374,7 +376,7 @@ export default function Login({ onSuccess }: Props) {
                     </div>
                   </div>
                   <div className="ka-field">
-                    <label htmlFor="password">Password</label>
+                    <label htmlFor="password">{t("auth.password")}</label>
                     <div className="ka-input-wrap">
                       <span className="ka-input-icon"><LockIcon /></span>
                       <input
@@ -390,7 +392,7 @@ export default function Login({ onSuccess }: Props) {
                         type="button"
                         className="ka-eye-btn"
                         onClick={() => setShowPassword((v) => !v)}
-                        aria-label="Toggle password visibility"
+                        aria-label={t("auth.togglePassword")}
                       >
                         <EyeIcon off={showPassword} />
                       </button>
@@ -403,7 +405,7 @@ export default function Login({ onSuccess }: Props) {
                         <SpinnerIcon size={16} />
                       ) : (
                         <>
-                          <span>Login</span>
+                          <span>{t("auth.login")}</span>
                           <LoginIcon />
                         </>
                       )}
@@ -418,13 +420,13 @@ export default function Login({ onSuccess }: Props) {
                         setView("register");
                       }}
                     >
-                      Register
+                      {t("auth.register")}
                     </button>
                   </div>
                 </form>
 
                 <div className="ka-divider">
-                  <span>or</span>
+                  <span>{t("common.or")}</span>
                 </div>
 
                 <div className="ka-oauth-grid">

@@ -22,7 +22,7 @@ import (
 )
 
 const (
-	keyringService = "koda-api"
+	keyringService = "koda"
 	dekPrefix      = "koda-term:ws_dek:"
 	cipherPrefix   = "koda-e2ee:v1:"
 )

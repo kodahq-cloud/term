@@ -8,6 +8,7 @@ import {
   updateKeychainItem,
 } from "../db";
 import { Host, KeychainItem, SSHKeyType, uid } from "../types";
+import { useI18n } from "../i18n";
 import { ContextMenu } from "./ContextMenu";
 import { Icon } from "./Icon";
 import { ConfirmModal } from "./Modals";
@@ -37,6 +38,7 @@ function detectKeyType(pem: string): string {
 }
 
 export default function KeychainView({ workspaceId }: Props) {
+  const { t } = useI18n();
   const [items, setItems] = useState<KeychainItem[]>([]);
   const [hosts, setHosts] = useState<Host[]>([]);
   const [revealed, setRevealed] = useState<Set<string>>(new Set());
@@ -117,9 +119,9 @@ export default function KeychainView({ workspaceId }: Props) {
       ? identities.filter((id) => id.linkedKeyId === item.id).length
       : 0;
     const parts: string[] = [];
-    if (hostCount > 0) parts.push(`${hostCount} ${hostCount === 1 ? "host" : "hosts"}`);
-    if (idCount > 0) parts.push(`${idCount} ${idCount === 1 ? "identity" : "identities"}`);
-    return parts.length ? `Used by ${parts.join(", ")}` : "";
+    if (hostCount > 0) parts.push(`${hostCount} ${hostCount === 1 ? t("hosts.hostSingular").toLowerCase() : t("hosts.hostPlural").toLowerCase()}`);
+    if (idCount > 0) parts.push(`${idCount} ${t("keychain.identities").toLowerCase()}`);
+    return parts.length ? t("keychain.usedBy", { summary: parts.join(", ") }) : "";
   };
 
   const renderCard = (item: KeychainItem) => {
@@ -129,13 +131,13 @@ export default function KeychainView({ workspaceId }: Props) {
     const linkedKey = !isKey && item.linkedKeyId ? keyMap.get(item.linkedKeyId) : undefined;
     const subtitle = isKey
       ? item.keyType
-        ? `Type ${item.keyType}`
-        : "SSH key"
+        ? t("keychain.typeLabel", { type: item.keyType })
+        : t("keychain.sshKey")
       : linkedKey
-        ? `Key (${linkedKey.name})`
+        ? t("keychain.keyWithName", { name: linkedKey.name })
         : item.username
-          ? `User ${item.username}`
-          : "No auth method";
+          ? t("keychain.userWithName", { name: item.username })
+          : t("keychain.noAuthMethod");
 
     return (
       <div
@@ -168,7 +170,7 @@ export default function KeychainView({ workspaceId }: Props) {
             {!isKey && (
               <button
                 className="icon-btn"
-                title={isOpen ? "Hide details" : "Show details"}
+                title={isOpen ? t("keychain.hideDetails") : t("keychain.showDetails")}
                 onClick={() => toggleReveal(item.id)}
               >
                 <Icon name={isOpen ? "eyeOff" : "eye"} size={14} />
@@ -176,12 +178,12 @@ export default function KeychainView({ workspaceId }: Props) {
             )}
             <button
               className="icon-btn"
-              title="Edit"
+              title={t("common.edit")}
               onClick={() => setModal(isKey ? { type: "key", item } : { type: "identity", item })}
             >
               <Icon name="edit" size={14} />
             </button>
-            <button className="icon-btn danger" title="Delete" onClick={() => setConfirm(item)}>
+            <button className="icon-btn danger" title={t("common.delete")} onClick={() => setConfirm(item)}>
               <Icon name="trash" size={14} />
             </button>
           </div>
@@ -190,19 +192,19 @@ export default function KeychainView({ workspaceId }: Props) {
         {isOpen && (
           <div className="kc-body">
             <div className="kc-row">
-              <span className="kc-label">Username</span>
+              <span className="kc-label">{t("keychain.username")}</span>
               <div className="kc-secret-wrap">
                 <code className="mono">{item.username || "—"}</code>
                 {item.username && (
                   <button className="btn sm" onClick={() => copyText(item.id + ":u", item.username || "")}>
-                    <Icon name="copy" size={12} /> {copied === item.id + ":u" ? "Copied" : "Copy"}
+                    <Icon name="copy" size={12} /> {copied === item.id + ":u" ? t("common.copied") : t("common.copy")}
                   </button>
                 )}
               </div>
             </div>
             {linkedKey ? (
               <div className="kc-row">
-                <span className="kc-label">Auth key</span>
+                <span className="kc-label">{t("keychain.authKey")}</span>
                 <div className="kc-secret-wrap">
                   <code className="mono">
                     {linkedKey.name}
@@ -212,12 +214,12 @@ export default function KeychainView({ workspaceId }: Props) {
               </div>
             ) : (
               <div className="kc-row">
-                <span className="kc-label">Password</span>
+                <span className="kc-label">{t("keychain.password")}</span>
                 <div className="kc-secret-wrap">
                   <code className="mono">{item.password || "—"}</code>
                   {item.password && (
                     <button className="btn sm" onClick={() => copyText(item.id + ":p", item.password || "")}>
-                      <Icon name="copy" size={12} /> {copied === item.id + ":p" ? "Copied" : "Copy"}
+                      <Icon name="copy" size={12} /> {copied === item.id + ":p" ? t("common.copied") : t("common.copy")}
                     </button>
                   )}
                 </div>
@@ -241,11 +243,11 @@ export default function KeychainView({ workspaceId }: Props) {
                 setModal({ type: "key" });
               }}
             >
-              <Icon name="plus" size={14} /> New key
+              <Icon name="plus" size={14} /> {t("keychain.newKey")}
             </button>
             <button
               className="btn primary kc-split-caret"
-              aria-label="More key options"
+              aria-label={t("keychain.moreKeyOptions")}
               onClick={() => setMenuOpen((o) => !o)}
             >
               <Icon name="chevronDown" size={14} />
@@ -258,7 +260,7 @@ export default function KeychainView({ workspaceId }: Props) {
                     setModal({ type: "generate" });
                   }}
                 >
-                  <Icon name="key" size={15} /> Generate key
+                  <Icon name="key" size={15} /> {t("keychain.generateKey")}
                 </button>
                 <button
                   onClick={() => {
@@ -266,7 +268,7 @@ export default function KeychainView({ workspaceId }: Props) {
                     setModal({ type: "identity" });
                   }}
                 >
-                  <Icon name="user" size={15} /> New Identity
+                  <Icon name="user" size={15} /> {t("keychain.newIdentity")}
                 </button>
               </div>
             )}
@@ -277,19 +279,19 @@ export default function KeychainView({ workspaceId }: Props) {
       {items.length === 0 ? (
         <div className="card kc-empty">
           <Icon name="key" size={28} />
-          <div className="strong">No keychain entries yet</div>
+          <div className="strong">{t("keychain.emptyTitle")}</div>
           <div className="muted">
-            Add a key, generate a new key pair, or create a reusable identity.
+            {t("keychain.emptyDesc")}
           </div>
           <div className="explorer-empty-actions" style={{ marginTop: 8 }}>
             <button className="btn primary sm" onClick={() => setModal({ type: "generate" })}>
-              <Icon name="key" size={13} /> Generate key
+              <Icon name="key" size={13} /> {t("keychain.generateKey")}
             </button>
             <button className="btn sm" onClick={() => setModal({ type: "key" })}>
-              <Icon name="upload" size={13} /> Import key
+              <Icon name="upload" size={13} /> {t("keychain.importKey")}
             </button>
             <button className="btn sm" onClick={() => setModal({ type: "identity" })}>
-              <Icon name="user" size={13} /> New Identity
+              <Icon name="user" size={13} /> {t("keychain.newIdentity")}
             </button>
           </div>
         </div>
@@ -297,13 +299,13 @@ export default function KeychainView({ workspaceId }: Props) {
         <div className="kc-sections">
           {keys.length > 0 && (
             <section className="kc-section">
-              <h2 className="kc-section-title">Keys</h2>
+              <h2 className="kc-section-title">{t("keychain.keys")}</h2>
               <div className="kc-grid">{keys.map(renderCard)}</div>
             </section>
           )}
           {identities.length > 0 && (
             <section className="kc-section">
-              <h2 className="kc-section-title">Identities</h2>
+              <h2 className="kc-section-title">{t("keychain.identities")}</h2>
               <div className="kc-grid">{identities.map(renderCard)}</div>
             </section>
           )}
@@ -339,8 +341,8 @@ export default function KeychainView({ workspaceId }: Props) {
 
       {confirm && (
         <ConfirmModal
-          title="Delete keychain entry"
-          message={`Delete "${confirm.name}" from Keychain?`}
+          title={t("keychain.deleteTitle")}
+          message={t("keychain.deleteConfirm", { name: confirm.name })}
           onClose={() => setConfirm(null)}
           onConfirm={handleDelete}
         />
@@ -353,7 +355,7 @@ export default function KeychainView({ workspaceId }: Props) {
           onClose={() => setCtxMenu(null)}
           items={[
             {
-              label: "Edit",
+              label: t("common.edit"),
               icon: "edit",
               onClick: () => {
                 const it = ctxMenu.item;
@@ -361,7 +363,7 @@ export default function KeychainView({ workspaceId }: Props) {
               },
             },
             {
-              label: "Delete",
+              label: t("common.delete"),
               icon: "trash",
               danger: true,
               separatorBefore: true,
@@ -386,6 +388,7 @@ function KeyModal({
   onClose: () => void;
   onSave: (item: KeychainItem) => void;
 }) {
+  const { t } = useI18n();
   const [name, setName] = useState(initial?.name ?? "");
   const [privateKey, setPrivateKey] = useState(initial?.privateKey ?? "");
   const [publicKey, setPublicKey] = useState(initial?.publicKey ?? "");
@@ -425,10 +428,10 @@ function KeyModal({
   return (
     <div className="overlay" onMouseDown={onClose}>
       <form className="modal kc-modal" onMouseDown={(e) => e.stopPropagation()} onSubmit={submit}>
-        <h2>{initial ? "Edit key" : "New key"}</h2>
+        <h2>{initial ? t("keychain.editKey") : t("keychain.newKey")}</h2>
 
         <div className="field">
-          <label>Label</label>
+          <label>{t("keychain.label")}</label>
           <input
             autoFocus
             placeholder="e.g. prod-ssh-key"
@@ -440,9 +443,9 @@ function KeyModal({
 
         <div className="field">
           <div className="kc-field-head">
-            <label>Private key (PEM / OpenSSH)</label>
+            <label>{t("modal.privateKeyLabel")}</label>
             <button type="button" className="btn sm" onClick={() => privFileRef.current?.click()}>
-              <Icon name="upload" size={12} /> Import file
+              <Icon name="upload" size={12} /> {t("modal.importFile")}
             </button>
             <input
               ref={privFileRef}
@@ -463,9 +466,9 @@ function KeyModal({
 
         <div className="field">
           <div className="kc-field-head">
-            <label>Public key (optional)</label>
+            <label>{t("keychain.publicKeyOptional")}</label>
             <button type="button" className="btn sm" onClick={() => pubFileRef.current?.click()}>
-              <Icon name="upload" size={12} /> Import .pub
+              <Icon name="upload" size={12} /> {t("keychain.importPub")}
             </button>
             <input
               ref={pubFileRef}
@@ -485,11 +488,11 @@ function KeyModal({
         </div>
 
         <div className="field">
-          <label>Passphrase (optional)</label>
+          <label>{t("modal.passphraseOptional")}</label>
           <div className="kc-input-wrap">
             <input
               type={showPass ? "text" : "password"}
-              placeholder="Passphrase"
+              placeholder={t("keychain.passphrase")}
               value={passphrase}
               onChange={(e) => setPassphrase(e.target.value)}
             />
@@ -500,8 +503,8 @@ function KeyModal({
         </div>
 
         <div className="footer">
-          <button type="button" className="btn" onClick={onClose}>Cancel</button>
-          <button type="submit" className="btn primary">Save</button>
+          <button type="button" className="btn" onClick={onClose}>{t("common.cancel")}</button>
+          <button type="submit" className="btn primary">{t("common.save")}</button>
         </div>
       </form>
     </div>
@@ -518,6 +521,7 @@ function GenerateKeyModal({
   onClose: () => void;
   onSave: (item: KeychainItem) => void;
 }) {
+  const { t } = useI18n();
   const [label, setLabel] = useState("");
   const [keyType, setKeyType] = useState<SSHKeyType>("ED25519");
   const [passphrase, setPassphrase] = useState("");
@@ -552,13 +556,13 @@ function GenerateKeyModal({
   return (
     <div className="overlay" onMouseDown={onClose}>
       <form className="modal kc-gen-modal" onMouseDown={(e) => e.stopPropagation()} onSubmit={submit}>
-        <h2>Generate Key</h2>
+        <h2>{t("keychain.generateKeyTitle")}</h2>
 
         {error && <div className="error-box">{error}</div>}
 
         <div className="kc-gen-card">
           <div className="field">
-            <label>Label</label>
+            <label>{t("keychain.label")}</label>
             <input
               autoFocus
               placeholder="e.g. prod-ed25519"
@@ -568,16 +572,16 @@ function GenerateKeyModal({
           </div>
 
           <div className="field" style={{ marginBottom: 0 }}>
-            <label>Key type</label>
+            <label>{t("keychain.keyType")}</label>
             <div className="kc-seg">
-              {(["ED25519", "ECDSA", "RSA"] as SSHKeyType[]).map((t) => (
+              {(["ED25519", "ECDSA", "RSA"] as SSHKeyType[]).map((kt) => (
                 <button
-                  key={t}
+                  key={kt}
                   type="button"
-                  className={`kc-seg-btn ${keyType === t ? "active" : ""}`}
-                  onClick={() => setKeyType(t)}
+                  className={`kc-seg-btn ${keyType === kt ? "active" : ""}`}
+                  onClick={() => setKeyType(kt)}
                 >
-                  {t}
+                  {kt}
                 </button>
               ))}
             </div>
@@ -590,7 +594,7 @@ function GenerateKeyModal({
             <div className="kc-input-wrap">
               <input
                 type={showPass ? "text" : "password"}
-                placeholder="Passphrase"
+                placeholder={t("keychain.passphrase")}
                 value={passphrase}
                 onChange={(e) => setPassphrase(e.target.value)}
               />
@@ -601,7 +605,7 @@ function GenerateKeyModal({
           </div>
 
           <label className="kc-toggle-row">
-            <span>Save passphrase</span>
+            <span>{t("keychain.savePassphrase")}</span>
             <input
               type="checkbox"
               checked={savePassphrase}
@@ -612,7 +616,7 @@ function GenerateKeyModal({
         </div>
 
         <button type="submit" className="btn primary block" disabled={busy}>
-          {busy ? "Generating..." : "Generate & save"}
+          {busy ? t("keychain.generating") : t("keychain.generateSave")}
         </button>
       </form>
     </div>
@@ -633,6 +637,7 @@ function IdentityModal({
   onClose: () => void;
   onSave: (item: KeychainItem) => void;
 }) {
+  const { t } = useI18n();
   const [name, setName] = useState(initial?.name ?? "");
   const [username, setUsername] = useState(initial?.username ?? "");
   const [authMode, setAuthMode] = useState<"key" | "password">(
@@ -659,10 +664,10 @@ function IdentityModal({
   return (
     <div className="overlay" onMouseDown={onClose}>
       <form className="modal kc-modal" onMouseDown={(e) => e.stopPropagation()} onSubmit={submit}>
-        <h2>{initial ? "Edit identity" : "New Identity"}</h2>
+        <h2>{initial ? t("keychain.editIdentity") : t("keychain.newIdentity")}</h2>
 
         <div className="field">
-          <label>Label</label>
+          <label>{t("keychain.label")}</label>
           <input
             autoFocus
             placeholder="e.g. prod-root"
@@ -673,7 +678,7 @@ function IdentityModal({
         </div>
 
         <div className="field">
-          <label>Username</label>
+          <label>{t("keychain.username")}</label>
           <input
             placeholder="e.g. root"
             value={username}
@@ -688,22 +693,22 @@ function IdentityModal({
             className={`kc-kind-btn ${authMode === "key" ? "active" : ""}`}
             onClick={() => setAuthMode("key")}
           >
-            <Icon name="key" size={14} /> Use Key
+            <Icon name="key" size={14} /> {t("keychain.useKey")}
           </button>
           <button
             type="button"
             className={`kc-kind-btn ${authMode === "password" ? "active" : ""}`}
             onClick={() => setAuthMode("password")}
           >
-            <Icon name="lock" size={14} /> Use Password
+            <Icon name="lock" size={14} /> {t("keychain.usePassword")}
           </button>
         </div>
 
         {authMode === "key" ? (
           <div className="field">
-            <label>Key</label>
+            <label>{t("keychain.key")}</label>
             <select value={linkedKeyId} onChange={(e) => setLinkedKeyId(e.target.value)}>
-              <option value="">(select a key)</option>
+              <option value="">{t("keychain.selectKey")}</option>
               {keys.map((k) => (
                 <option key={k.id} value={k.id}>
                   {k.name}{k.keyType ? ` (${k.keyType})` : ""}
@@ -711,16 +716,16 @@ function IdentityModal({
               ))}
             </select>
             {keys.length === 0 && (
-              <div className="kc-hint">No keys saved yet. Create or generate a key first.</div>
+              <div className="kc-hint">{t("keychain.noKeysHint")}</div>
             )}
           </div>
         ) : (
           <div className="field">
-            <label>Password</label>
+            <label>{t("keychain.password")}</label>
             <div className="kc-input-wrap">
               <input
                 type={showPass ? "text" : "password"}
-                placeholder="Password"
+                placeholder={t("keychain.password")}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
               />
@@ -732,8 +737,8 @@ function IdentityModal({
         )}
 
         <div className="footer">
-          <button type="button" className="btn" onClick={onClose}>Cancel</button>
-          <button type="submit" className="btn primary">Save</button>
+          <button type="button" className="btn" onClick={onClose}>{t("common.cancel")}</button>
+          <button type="submit" className="btn primary">{t("common.save")}</button>
         </div>
       </form>
     </div>

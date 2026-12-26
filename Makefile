@@ -2,7 +2,7 @@
 	build build-app \
 	build\:all build-all build\:windows build-windows build\:macos build-macos build\:mac build-mac build\:mac\:dmg build-mac-dmg \
 	build\:deb build-deb build\:rpm build-rpm build\:appimage build-appimage \
-	build\:android build-android build\:ios build-ios \
+	build\:android build-android build\:android\:apk build-android-apk build\:android\:aab build-android-aab build\:ios build-ios \
 	tidy bindings update-assets update-asset reset\:sqlite reset-sqlite db\:reset reset-db clean
 
 WAILS ?= wails3
@@ -10,6 +10,8 @@ BUN ?= bun
 APP_NAME ?= koda-term
 BIN_DIR ?= bin
 INSTALL_SCOPE ?= user
+ANDROID_ARCH ?= arm64
+ANDROID_FAT ?= 0
 
 ifeq ($(shell uname -s),Darwin)
 DB_DIR ?= $(HOME)/Library/Application Support/cloud.kodahq.term
@@ -34,7 +36,9 @@ help:
 	@echo "  make build:deb           - Build desktop app for Linux (.deb package)"
 	@echo "  make build:rpm           - Build desktop app for Linux (.rpm package)"
 	@echo "  make build:appimage      - Build desktop app for Linux (AppImage)"
-	@echo "  make build:android       - Build mobile app for Android (APK)"
+	@echo "  make build:android       - Build mobile app for Android (APK & AAB)"
+	@echo "  make build:android:apk   - Build mobile app for Android (APK, set ANDROID_FAT=1 for universal)"
+	@echo "  make build:android:aab   - Build mobile app for Android (AAB, set ANDROID_FAT=1 for universal)"
 	@echo "  make build:ios           - Build mobile app for iOS (.app bundle)"
 	@echo "  make tidy                - Run go mod tidy"
 	@echo "  make bindings            - Generate Go-TypeScript bindings (wails3 task common:generate:bindings)"
@@ -140,12 +144,40 @@ build\:appimage:
 
 build-android: build\:android
 build\:android:
+	@echo "Building mobile app for Android (APK & AAB)..."
+	@$(MAKE) build:android:apk ANDROID_ARCH=$(ANDROID_ARCH) ANDROID_FAT=$(ANDROID_FAT)
+	@$(MAKE) build:android:aab ANDROID_ARCH=$(ANDROID_ARCH) ANDROID_FAT=$(ANDROID_FAT)
+	@echo "Android APK & AAB builds saved to builds/android/"
+
+build-android-apk: build\:android\:apk
+build\:android\:apk:
 	@echo "Building mobile app for Android (APK)..."
 	@mkdir -p builds/android
 	@if [ -f build/android/Taskfile.yml ]; then \
-		$(WAILS) task android:package && \
-		cp -f $(BIN_DIR)/*.apk $(BIN_DIR)/*.aab builds/android/ 2>/dev/null || true; \
-		echo "Android build saved to builds/android/"; \
+		if [ "$(ANDROID_FAT)" = "1" ]; then \
+			$(WAILS) task android:package:fat; \
+		else \
+			$(WAILS) task android:package ARCH=$(ANDROID_ARCH); \
+		fi && \
+		cp -f $(BIN_DIR)/*.apk builds/android/ 2>/dev/null || true; \
+		echo "Android APK build saved to builds/android/"; \
+	else \
+		echo "Note: Android build scaffolding (build/android/Taskfile.yml) is not initialized yet."; \
+		exit 1; \
+	fi
+
+build-android-aab: build\:android\:aab
+build\:android\:aab:
+	@echo "Building mobile app for Android (AAB)..."
+	@mkdir -p builds/android
+	@if [ -f build/android/Taskfile.yml ]; then \
+		if [ "$(ANDROID_FAT)" = "1" ]; then \
+			$(WAILS) task android:bundle:fat; \
+		else \
+			$(WAILS) task android:bundle ARCH=$(ANDROID_ARCH); \
+		fi && \
+		cp -f $(BIN_DIR)/*.aab builds/android/ 2>/dev/null || true; \
+		echo "Android AAB build saved to builds/android/"; \
 	else \
 		echo "Note: Android build scaffolding (build/android/Taskfile.yml) is not initialized yet."; \
 		exit 1; \

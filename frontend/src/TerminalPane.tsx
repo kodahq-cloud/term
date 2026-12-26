@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Terminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import { WebLinksAddon } from "@xterm/addon-web-links";
-import { getSuggestions, loadCommandHistory, pushCommandHistory, type Suggestion } from "./autocomplete";
+import { extractPathQuery, getSuggestions, loadCommandHistory, pushCommandHistory, type Suggestion } from "./autocomplete";
 import { ContextMenu } from "./components/ContextMenu";
 import { Icon } from "./components/Icon";
 import { isMac } from "./components/WindowControls";
@@ -41,44 +41,160 @@ export default function TerminalPane({ paneId, host, themeId, isPro, snippets, v
   const disposedRef = useRef(false);
   const isProRef = useRef(isPro);
   const snippetsRef = useRef(snippets);
+  const visibleRef = useRef(visible);
+  const focusedRef = useRef(focused);
+  const lastTabAtRef = useRef(0);
   const historyRef = useRef<string[]>(loadCommandHistory());
   const inputBufRef = useRef("");
   const suggestionsRef = useRef<Suggestion[]>([]);
   const activeIdxRef = useRef(0);
+  const pathTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pathReqRef = useRef(0);
   const writeRef = useRef<((data: string) => void) | null>(null);
   const [closed, setClosed] = useState(false);
   const [reconnecting, setReconnecting] = useState(false);
   const [ctxMenu, setCtxMenu] = useState<{ x: number; y: number; text: string } | null>(null);
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
   const [activeIdx, setActiveIdx] = useState(0);
+  const [acPos, setAcPos] = useState<{ left: number; top: number; above: boolean } | null>(null);
+  const [acQuery, setAcQuery] = useState("");
 
   isProRef.current = isPro;
   snippetsRef.current = snippets;
+  visibleRef.current = visible;
+  focusedRef.current = focused;
 
-  const setSuggestionState = useCallback((next: Suggestion[], idx = 0) => {
+  const isInTuiApp = useCallback((term: Terminal) => {
+    return (
+      term.buffer.active.type === "alternate" ||
+      term.modes.mouseTrackingMode !== "none"
+    );
+  }, []);
+
+  const isPasswordPrompt = useCallback((term: Terminal) => {
+    const buf = term.buffer.active;
+    const line = buf.getLine(buf.cursorY + buf.viewportY)?.translateToString(true) ?? "";
+    return /(?:^|\s)(?:password|passphrase)(?:\s+for\s+[^:]+)?:\s*$/i.test(line);
+  }, []);
+
+  const computePopupPos = useCallback((term: Terminal, prefixLen: number) => {
+    const wrap = el.current?.parentElement;
+    const screen = el.current?.querySelector(".xterm-screen") as HTMLElement | null;
+    if (!wrap || !screen || term.cols <= 0 || term.rows <= 0) return null;
+
+    const wrapRect = wrap.getBoundingClientRect();
+    const screenRect = screen.getBoundingClientRect();
+    const cellW = screenRect.width / term.cols;
+    const cellH = screenRect.height / term.rows;
+    if (!cellW || !cellH) return null;
+
+    const buf = term.buffer.active;
+    const startCol = Math.max(0, buf.cursorX - prefixLen);
+    const rawLeft = screenRect.left - wrapRect.left + startCol * cellW;
+    const cursorTop = screenRect.top - wrapRect.top + buf.cursorY * cellH;
+    const cursorBottom = cursorTop + cellH;
+
+    const popupWidth = Math.min(380, Math.max(220, wrapRect.width - 24));
+    const maxLeft = Math.max(8, wrapRect.width - popupWidth - 8);
+    const left = Math.min(Math.max(8, rawLeft), maxLeft);
+
+    const spaceBelow = wrapRect.height - cursorBottom;
+    const above = spaceBelow < 180 && cursorTop > spaceBelow;
+    const top = above ? cursorTop - 4 : cursorBottom + 4;
+
+    return { left, top, above };
+  }, []);
+
+  const setSuggestionState = useCallback((next: Suggestion[], idx = 0, query = "") => {
     suggestionsRef.current = next;
     activeIdxRef.current = idx;
     setSuggestions(next);
     setActiveIdx(idx);
+    setAcQuery(query);
+    if (next.length > 0 && termRef.current) {
+      setAcPos(computePopupPos(termRef.current, query.length));
+    } else {
+      setAcPos(null);
+    }
+  }, [computePopupPos]);
+
+  const cancelPendingPath = useCallback(() => {
+    pathReqRef.current += 1;
+    if (pathTimerRef.current) {
+      clearTimeout(pathTimerRef.current);
+      pathTimerRef.current = null;
+    }
   }, []);
 
   const clearAutocomplete = useCallback(() => {
+    cancelPendingPath();
     inputBufRef.current = "";
-    if (suggestionsRef.current.length > 0) setSuggestionState([], 0);
-  }, [setSuggestionState]);
+    if (suggestionsRef.current.length > 0) setSuggestionState([], 0, "");
+  }, [cancelPendingPath, setSuggestionState]);
 
   const refreshAutocomplete = useCallback((buf: string) => {
-    if (!isProRef.current) {
-      if (suggestionsRef.current.length > 0) setSuggestionState([], 0);
+    const term = termRef.current;
+    if (!isProRef.current || !term || isInTuiApp(term) || isPasswordPrompt(term)) {
+      cancelPendingPath();
+      if (suggestionsRef.current.length > 0) setSuggestionState([], 0, "");
       return;
     }
-    const next = getSuggestions(buf, historyRef.current, snippetsRef.current);
-    setSuggestionState(next, 0);
-  }, [setSuggestionState]);
+    const trimmed = buf.trimStart();
+    if (!trimmed) {
+      cancelPendingPath();
+      if (suggestionsRef.current.length > 0) setSuggestionState([], 0, "");
+      return;
+    }
+
+    const pathQ = extractPathQuery(buf);
+    if (pathQ) {
+      cancelPendingPath();
+      const reqId = pathReqRef.current;
+      pathTimerRef.current = setTimeout(() => {
+        pathTimerRef.current = null;
+        callService<string[]>(`${PTY}.CompletePath`, paneId, pathQ.prefix, pathQ.onlyDirs)
+          .then((items) => {
+            if (disposedRef.current || pathReqRef.current !== reqId) return;
+            const liveTerm = termRef.current;
+            if (!liveTerm || isInTuiApp(liveTerm) || isPasswordPrompt(liveTerm)) return;
+            const list = (items ?? []).slice(0, 8).map((p): Suggestion => ({
+              text: p,
+              source: "path",
+              label: p.endsWith("/") ? "dir" : "file",
+            }));
+            setSuggestionState(list, 0, pathQ.prefix);
+          })
+          .catch(() => {
+            if (pathReqRef.current === reqId) setSuggestionState([], 0, "");
+          });
+      }, 120);
+      return;
+    }
+
+    cancelPendingPath();
+    const next = getSuggestions(trimmed, historyRef.current, snippetsRef.current, 6);
+    setSuggestionState(next, 0, trimmed);
+  }, [cancelPendingPath, isInTuiApp, isPasswordPrompt, paneId, setSuggestionState]);
 
   const acceptSuggestion = useCallback((item?: Suggestion) => {
     const chosen = item ?? suggestionsRef.current[activeIdxRef.current];
     if (!chosen || !writeRef.current) return;
+    if (chosen.source === "path") {
+      const pathQ = extractPathQuery(inputBufRef.current);
+      const typedPath = pathQ?.prefix ?? "";
+      const suffix = chosen.text.startsWith(typedPath) ? chosen.text.slice(typedPath.length) : chosen.text;
+      if (suffix) {
+        writeRef.current(suffix);
+        inputBufRef.current += suffix;
+      }
+      if (chosen.text.endsWith("/")) {
+        refreshAutocomplete(inputBufRef.current);
+      } else {
+        setSuggestionState([], 0, "");
+      }
+      requestAnimationFrame(() => termRef.current?.focus());
+      return;
+    }
     const typed = inputBufRef.current.trimStart();
     const suffix = chosen.text.toLowerCase().startsWith(typed.toLowerCase())
       ? chosen.text.slice(typed.length)
@@ -87,9 +203,9 @@ export default function TerminalPane({ paneId, host, themeId, isPro, snippets, v
       writeRef.current(suffix);
       inputBufRef.current = chosen.text;
     }
-    setSuggestionState([], 0);
-    termRef.current?.focus();
-  }, [setSuggestionState]);
+    setSuggestionState([], 0, "");
+    requestAnimationFrame(() => termRef.current?.focus());
+  }, [refreshAutocomplete, setSuggestionState]);
 
   const openSession = useCallback(async (isReconnect: boolean) => {
     const term = termRef.current;
@@ -105,16 +221,26 @@ export default function TerminalPane({ paneId, host, themeId, isPro, snippets, v
     setClosed(false);
     onStatus(paneId, "connecting");
     try {
-      await callService<void>(
-        `${PTY}.OpenSession`,
-        paneId,
-        host?.host ?? "",
-        host?.user ?? "",
-        host?.port ?? 0,
-        host?.identity ?? "",
-        term.cols,
-        term.rows,
-      );
+      if (host?.id) {
+        await callService<void>(
+          `${PTY}.OpenHostSession`,
+          paneId,
+          host.id,
+          term.cols,
+          term.rows,
+        );
+      } else {
+        await callService<void>(
+          `${PTY}.OpenSession`,
+          paneId,
+          host?.host ?? "",
+          host?.user ?? "",
+          host?.port ?? 0,
+          host?.identity ?? "",
+          term.cols,
+          term.rows,
+        );
+      }
       if (!disposedRef.current && isReconnect) {
         setReconnecting(false);
         term.focus();
@@ -138,6 +264,7 @@ export default function TerminalPane({ paneId, host, themeId, isPro, snippets, v
       fontWeightBold: "600",
       cursorBlink: true,
       cursorStyle: "block",
+      overviewRuler: { width: 6 },
       theme: getTerminalTheme(themeId).xterm,
     });
     const fit = new FitAddon();
@@ -198,30 +325,7 @@ export default function TerminalPane({ paneId, host, themeId, isPro, snippets, v
         return false;
       }
 
-      // Pro-only command autocomplete navigation
-      if (isProRef.current && suggestionsRef.current.length > 0) {
-        if (e.key === "Escape") {
-          setSuggestionState([], 0);
-          return false;
-        }
-        if (e.key === "ArrowDown") {
-          const next = (activeIdxRef.current + 1) % suggestionsRef.current.length;
-          activeIdxRef.current = next;
-          setActiveIdx(next);
-          return false;
-        }
-        if (e.key === "ArrowUp") {
-          const len = suggestionsRef.current.length;
-          const next = (activeIdxRef.current - 1 + len) % len;
-          activeIdxRef.current = next;
-          setActiveIdx(next);
-          return false;
-        }
-        if (e.key === "Tab" && !e.ctrlKey && !e.metaKey && !e.altKey) {
-          acceptSuggestion();
-          return false;
-        }
-      }
+      // Autocomplete keys (Tab / ArrowUp / ArrowDown / Escape) are handled in capture phase on wrapEl.
       return true;
     });
 
@@ -251,9 +355,85 @@ export default function TerminalPane({ paneId, host, themeId, isPro, snippets, v
       await openSession(false);
     })();
 
+    const bufSub = term.buffer.onBufferChange(() => {
+      clearAutocomplete();
+    });
+
+    const wrapEl = el.current!.parentElement;
+    const onKeyDownCapture = (e: KeyboardEvent) => {
+      if (!visibleRef.current || isInTuiApp(term)) return;
+      const active = document.activeElement;
+      const inTerm =
+        (wrapEl && wrapEl.contains(e.target as Node)) ||
+        active === term.textarea ||
+        (wrapEl && active && wrapEl.contains(active));
+      if (!inTerm && !focusedRef.current) return;
+      if (!inTerm) {
+        // Don't hijack typing in modals/inputs outside the terminal.
+        if (active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement || active instanceof HTMLSelectElement) {
+          return;
+        }
+        return;
+      }
+
+      // Always keep Tab inside the terminal (never let WebView2 move focus away).
+      if (e.key === "Tab" && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        e.preventDefault();
+        e.stopPropagation();
+        lastTabAtRef.current = Date.now();
+        if (isProRef.current && suggestionsRef.current.length > 0) {
+          acceptSuggestion();
+        } else {
+          cancelPendingPath();
+          writeRef.current?.("\t");
+        }
+        termRef.current?.focus();
+        requestAnimationFrame(() => termRef.current?.focus());
+        setTimeout(() => termRef.current?.focus(), 0);
+        return;
+      }
+
+      if (!isProRef.current || suggestionsRef.current.length === 0) return;
+      if (e.key === "ArrowDown") {
+        e.preventDefault();
+        e.stopPropagation();
+        const next = (activeIdxRef.current + 1) % suggestionsRef.current.length;
+        activeIdxRef.current = next;
+        setActiveIdx(next);
+      } else if (e.key === "ArrowUp") {
+        e.preventDefault();
+        e.stopPropagation();
+        const len = suggestionsRef.current.length;
+        const next = (activeIdxRef.current - 1 + len) % len;
+        activeIdxRef.current = next;
+        setActiveIdx(next);
+      } else if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        setSuggestionState([], 0, "");
+        termRef.current?.focus();
+      }
+    };
+    const onTextareaBlur = (e: FocusEvent) => {
+      if (Date.now() - lastTabAtRef.current > 300) return;
+      const next = e.relatedTarget;
+      if (next instanceof HTMLInputElement || next instanceof HTMLTextAreaElement || next instanceof HTMLSelectElement) {
+        return;
+      }
+      setTimeout(() => {
+        if (!disposedRef.current && visibleRef.current) termRef.current?.focus();
+      }, 0);
+    };
+    document.addEventListener("keydown", onKeyDownCapture, true);
+    term.textarea?.addEventListener("blur", onTextareaBlur);
+
     const d = term.onData((data) => {
       write(data);
       if (!isProRef.current) return;
+      if (isInTuiApp(term) || isPasswordPrompt(term)) {
+        clearAutocomplete();
+        return;
+      }
       if (data === "\r" || data === "\n" || data.includes("\r") || data.includes("\n")) {
         if (inputBufRef.current.trim().length >= 2) {
           historyRef.current = pushCommandHistory(inputBufRef.current);
@@ -268,7 +448,7 @@ export default function TerminalPane({ paneId, host, themeId, isPro, snippets, v
       } else if (data.startsWith("\x1b")) {
         // Ignore cursor left/right escape sequences, hide on others
         if (data === "\x1b[C" || data === "\x1b[D") return;
-        setSuggestionState([], 0);
+        setSuggestionState([], 0, "");
       } else if (/^[\x20-\x7e]+$/.test(data)) {
         inputBufRef.current += data;
         refreshAutocomplete(inputBufRef.current);
@@ -298,7 +478,11 @@ export default function TerminalPane({ paneId, host, themeId, isPro, snippets, v
 
     return () => {
       disposedRef.current = true;
+      cancelPendingPath();
+      document.removeEventListener("keydown", onKeyDownCapture, true);
+      term.textarea?.removeEventListener("blur", onTextareaBlur);
       ro.disconnect();
+      bufSub.dispose();
       d.dispose();
       unlisten.forEach((u) => u());
       register(paneId, null);
@@ -330,6 +514,7 @@ export default function TerminalPane({ paneId, host, themeId, isPro, snippets, v
   return (
     <div
       className="term-wrap"
+      style={{ backgroundColor: getTerminalTheme(themeId).xterm.background }}
       onMouseDown={onFocus}
       onContextMenu={(e) => {
         e.preventDefault();
@@ -346,33 +531,51 @@ export default function TerminalPane({ paneId, host, themeId, isPro, snippets, v
         ref={el}
         style={{ backgroundColor: getTerminalTheme(themeId).xterm.background }}
       />
-      {isPro && suggestions.length > 0 && !closed && !reconnecting && (
+      {isPro && suggestions.length > 0 && acPos && !closed && !reconnecting && (
         <div
-          className="term-ac-popup"
+          className={`term-ac-popup ${acPos.above ? "above" : "below"}`}
           role="listbox"
           aria-label="Command suggestions"
+          style={{ left: `${acPos.left}px`, top: `${acPos.top}px` }}
           onMouseDown={(e) => {
             e.preventDefault();
             e.stopPropagation();
           }}
         >
-          <div className="term-ac-head">
-            <span>Autocomplete</span>
-            <span className="term-ac-hint">Tab accept · ↑↓ select · Esc close</span>
-          </div>
-          {suggestions.map((item, idx) => (
-            <button
-              key={`${item.source}-${item.text}`}
-              type="button"
-              role="option"
-              aria-selected={idx === activeIdx}
-              className={`term-ac-item ${idx === activeIdx ? "active" : ""}`}
-              onClick={() => acceptSuggestion(item)}
-            >
-              <span className="term-ac-text mono">{item.text}</span>
-              <span className="term-ac-tag">{item.label ?? item.source}</span>
-            </button>
-          ))}
+          {suggestions.map((item, idx) => {
+            const matchLen = item.text.toLowerCase().startsWith(acQuery.toLowerCase()) ? acQuery.length : 0;
+            const matched = item.text.slice(0, matchLen);
+            const rest = item.text.slice(matchLen);
+            const shortSrc =
+              item.source === "history"
+                ? "hist"
+                : item.source === "snippet"
+                  ? "snip"
+                  : item.source === "path"
+                    ? (item.text.endsWith("/") ? "dir" : "file")
+                    : "cmd";
+            const isActive = idx === activeIdx;
+            return (
+              <button
+                key={`${item.source}-${item.text}`}
+                type="button"
+                tabIndex={-1}
+                role="option"
+                aria-selected={isActive}
+                className={`term-ac-item ${isActive ? "active" : ""}`}
+                onClick={() => acceptSuggestion(item)}
+              >
+                <span className="term-ac-text mono">
+                  {matched && <span className="term-ac-match">{matched}</span>}
+                  <span className="term-ac-rest">{rest}</span>
+                </span>
+                <span className="term-ac-meta">
+                  <span className="term-ac-tag">{item.label ?? shortSrc}</span>
+                  {isActive && <span className="term-ac-key">⇥</span>}
+                </span>
+              </button>
+            );
+          })}
         </div>
       )}
       {ctxMenu && (

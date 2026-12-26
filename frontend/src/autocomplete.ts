@@ -5,8 +5,33 @@ const MAX_HISTORY = 200;
 
 export interface Suggestion {
   text: string;
-  source: "history" | "snippet" | "command";
+  source: "history" | "snippet" | "command" | "path";
   label?: string;
+}
+
+const PATH_COMMANDS = new Set([
+  "cd", "pushd", "ls", "ll", "la", "cat", "tail", "head",
+  "cp", "mv", "rm", "mkdir", "rmdir", "touch", "nano",
+  "vim", "nvim", "less", "more", "chmod", "chown", "source", "code",
+]);
+
+const DIR_ONLY_COMMANDS = new Set(["cd", "pushd", "mkdir", "rmdir"]);
+
+export function extractPathQuery(buf: string): { prefix: string; onlyDirs: boolean } | null {
+  const trimmed = buf.trimStart();
+  if (!trimmed) return null;
+  const parts = trimmed.split(/\s+/);
+  const cmd = parts[0]?.toLowerCase() ?? "";
+  if (parts.length >= 2) {
+    const last = parts[parts.length - 1] ?? "";
+    if (last.startsWith("-")) return null;
+    if (PATH_COMMANDS.has(cmd) || last.startsWith("/") || last.startsWith("./") || last.startsWith("../") || last.startsWith("~/")) {
+      return { prefix: last, onlyDirs: DIR_ONLY_COMMANDS.has(cmd) };
+    }
+  } else if (trimmed.endsWith("/") || trimmed.startsWith("./") || trimmed.startsWith("../") || trimmed.startsWith("~/")) {
+    return { prefix: trimmed, onlyDirs: false };
+  }
+  return null;
 }
 
 const COMMON_COMMANDS: string[] = [

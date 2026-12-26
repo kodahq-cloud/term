@@ -14,8 +14,21 @@ export function CloseSession(id: string): $CancellablePromise<void> {
 }
 
 /**
- * OpenSession starts a PTY session. With host set it invokes the system ssh
- * client so ~/.ssh/config, agent and keys keep working; otherwise a local shell.
+ * CompletePath returns folder/file completions matching prefix on the active session.
+ */
+export function CompletePath(id: string, prefix: string, onlyDirs: boolean): $CancellablePromise<string[] | null> {
+    return $Call.ByID(168902094, id, prefix, onlyDirs);
+}
+
+/**
+ * OpenHostSession opens a native Go SSH PTY session using credentials saved for hostID.
+ */
+export function OpenHostSession(id: string, hostID: string, cols: number, rows: number): $CancellablePromise<void> {
+    return $Call.ByID(2146368684, id, hostID, cols, rows);
+}
+
+/**
+ * OpenSession starts a local PTY session or, when host is set, a native Go SSH PTY session.
  */
 export function OpenSession(id: string, host: string, user: string, port: number, identity: string, cols: number, rows: number): $CancellablePromise<void> {
     return $Call.ByID(2124718666, id, host, user, port, identity, cols, rows);

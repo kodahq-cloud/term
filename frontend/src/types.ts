@@ -77,6 +77,10 @@ export interface User {
   id?: string;
   name: string;
   email: string;
+  email_verified?: boolean;
+  timezone?: string;
+  language?: string;
+  theme?: string;
   plan?: string;
   subscription_end_at?: string;
 }

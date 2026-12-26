@@ -4,19 +4,54 @@ package pty
 
 import (
 	"encoding/base64"
-	"errors"
 	"io"
 	"os/exec"
+	"syscall"
 )
 
-type session struct {
+type localSession struct {
 	stdin io.WriteCloser
 	cmd   *exec.Cmd
 }
 
-// OpenSession starts a shell or ssh session on Windows using standard pipes.
+func (s *localSession) write(data []byte) error {
+	_, err := s.stdin.Write(data)
+	return err
+}
+
+func (s *localSession) resize(cols, rows uint16) error {
+	return nil
+}
+
+func (s *localSession) completePath(prefix string, onlyDirs bool) ([]string, error) {
+	return completeLocalPath(prefix, onlyDirs), nil
+}
+
+func (s *localSession) close() error {
+	_ = s.stdin.Close()
+	if s.cmd.Process != nil {
+		_ = s.cmd.Process.Kill()
+	}
+	return nil
+}
+
+func hideCmdWindow(cmd *exec.Cmd) {
+	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
+}
+
+// OpenSession starts a local shell session or, when host is set, a native Go SSH PTY session.
 func (s *Service) OpenSession(id, host, user string, port int, identity string, cols, rows uint16) error {
-	cmd := buildCommand(host, user, port, identity)
+	if host != "" {
+		return s.openSSHSession(id, &sshConnParams{
+			host:     host,
+			user:     user,
+			port:     port,
+			identity: identity,
+		}, cols, rows)
+	}
+
+	cmd := buildLocalShellCommand()
+	hideCmdWindow(cmd)
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
 		return err
@@ -32,15 +67,8 @@ func (s *Service) OpenSession(id, host, user string, port int, identity string, 
 		return err
 	}
 
-	s.mu.Lock()
-	if old, ok := s.sessions[id]; ok {
-		_ = old.stdin.Close()
-		if old.cmd.Process != nil {
-			_ = old.cmd.Process.Kill()
-		}
-	}
-	s.sessions[id] = &session{stdin: stdin, cmd: cmd}
-	s.mu.Unlock()
+	curr := &localSession{stdin: stdin, cmd: cmd}
+	s.replaceSession(id, curr)
 
 	dataEvt := "pty-data-" + id
 	exitEvt := "pty-exit-" + id
@@ -49,7 +77,7 @@ func (s *Service) OpenSession(id, host, user string, port int, identity string, 
 		buf := make([]byte, 8192)
 		for {
 			n, err := stdout.Read(buf)
-			if n > 0 {
+			if n > 0 && s.isActiveSession(id, curr) {
 				if emit := s.getEmitter(); emit != nil {
 					emit(dataEvt, base64.StdEncoding.EncodeToString(buf[:n]))
 				}
@@ -59,42 +87,12 @@ func (s *Service) OpenSession(id, host, user string, port int, identity string, 
 			}
 		}
 		_ = cmd.Wait()
-		if emit := s.getEmitter(); emit != nil {
-			emit(exitEvt, nil)
+		if s.removeIfActive(id, curr) {
+			if emit := s.getEmitter(); emit != nil {
+				emit(exitEvt, nil)
+			}
 		}
 	}()
 
-	return nil
-}
-
-func (s *Service) WriteSession(id, data string) error {
-	s.mu.Lock()
-	sess, ok := s.sessions[id]
-	s.mu.Unlock()
-	if !ok {
-		return errors.New("session not found")
-	}
-	_, err := sess.stdin.Write([]byte(data))
-	return err
-}
-
-func (s *Service) ResizeSession(id string, cols, rows uint16) error {
-	return nil
-}
-
-func (s *Service) CloseSession(id string) error {
-	s.mu.Lock()
-	sess, ok := s.sessions[id]
-	if ok {
-		delete(s.sessions, id)
-	}
-	s.mu.Unlock()
-	if !ok {
-		return nil
-	}
-	_ = sess.stdin.Close()
-	if sess.cmd.Process != nil {
-		_ = sess.cmd.Process.Kill()
-	}
 	return nil
 }

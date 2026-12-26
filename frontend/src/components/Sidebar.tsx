@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import appIcon from "../assets/icon.png";
+import { useI18n } from "../i18n";
 import type { Nav, Workspace } from "../types";
 import { Icon, IconName } from "./Icon";
 
@@ -12,12 +13,12 @@ interface Props {
   onCreateWorkspace: (name: string) => void;
 }
 
-const ITEMS: { id: Nav; label: string; icon: IconName }[] = [
-  { id: "hosts", label: "Hosts", icon: "server" },
-  { id: "sftp", label: "SFTP", icon: "sftp" },
-  { id: "keychain", label: "Keychain", icon: "key" },
-  { id: "workspace", label: "Workspace", icon: "building" },
-  { id: "invoices", label: "Invoices", icon: "receipt" },
+const ITEMS: { id: Nav; labelKey: string; icon: IconName }[] = [
+  { id: "hosts", labelKey: "nav.hosts", icon: "server" },
+  { id: "sftp", labelKey: "nav.sftp", icon: "sftp" },
+  { id: "keychain", labelKey: "nav.keychain", icon: "key" },
+  { id: "workspace", labelKey: "nav.workspace", icon: "building" },
+  { id: "invoices", labelKey: "nav.invoices", icon: "receipt" },
 ];
 
 const SIDEBAR_MIN = 180;
@@ -37,6 +38,7 @@ function readSidebarWidth(): number {
 }
 
 export default function Sidebar({ nav, onNav, workspaces, activeId, onSelectWorkspace, onCreateWorkspace }: Props) {
+  const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const [creating, setCreating] = useState(false);
   const [name, setName] = useState("");
@@ -102,8 +104,8 @@ export default function Sidebar({ nav, onNav, workspaces, activeId, onSelectWork
         <button className="ws-current" onClick={() => setOpen((o) => !o)}>
           <span className="ws-logo"><img src={appIcon} alt="" /></span>
           <span className="ws-meta">
-            <span className="ws-name">{active?.name ?? "Workspace"}</span>
-            <span className="ws-sub mono">Workspace</span>
+            <span className="ws-name">{active?.name ?? t("nav.workspace")}</span>
+            <span className="ws-sub mono">{t("nav.workspace")}</span>
           </span>
           <Icon name="unfold" size={18} />
         </button>
@@ -121,10 +123,10 @@ export default function Sidebar({ nav, onNav, workspaces, activeId, onSelectWork
             <div className="sep" />
             {creating ? (
               <form className="ws-create" onSubmit={submit}>
-                <input autoFocus placeholder="Workspace name" value={name} onChange={(e) => setName(e.target.value)} />
+                <input autoFocus placeholder={t("nav.workspaceNamePlaceholder")} value={name} onChange={(e) => setName(e.target.value)} />
               </form>
             ) : (
-              <button onClick={() => setCreating(true)}><Icon name="plus" /> Create workspace</button>
+              <button onClick={() => setCreating(true)}><Icon name="plus" /> {t("nav.createWorkspace")}</button>
             )}
           </div>
         )}
@@ -134,7 +136,7 @@ export default function Sidebar({ nav, onNav, workspaces, activeId, onSelectWork
         {ITEMS.map((i) => (
           <button key={i.id} className={`nav-item ${nav === i.id ? "active" : ""}`} onClick={() => onNav(i.id)}>
             <Icon name={i.icon} size={18} />
-            <span>{i.label}</span>
+            <span>{t(i.labelKey)}</span>
           </button>
         ))}
       </nav>
@@ -144,7 +146,7 @@ export default function Sidebar({ nav, onNav, workspaces, activeId, onSelectWork
         onDoubleClick={() => setWidth(SIDEBAR_DEFAULT)}
         role="separator"
         aria-orientation="vertical"
-        aria-label="Resize sidebar"
+        aria-label={t("nav.resizeSidebar")}
       />
     </aside>
   );

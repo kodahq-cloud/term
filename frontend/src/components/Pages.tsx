@@ -19,6 +19,7 @@ import {
 } from "../sync";
 import type { Session, TeamMember, Workspace, WorkspaceInvitation, WorkspaceTeams } from "../types";
 import { openDownloadURL } from "../update";
+import { useI18n } from "../i18n";
 import { Icon, type IconName } from "./Icon";
 
 function formatRoleLabel(role?: string): string {
@@ -60,6 +61,7 @@ export function WorkspacePage({
   onWorkspaceRemoved?: () => Promise<void>;
   onOpenUpgrade?: () => void;
 }) {
+  const { t } = useI18n();
   const pro = isProActive(session.user);
   const isSynced = !!workspace?.isSynced;
   const workspaceRole = (workspace?.role || "owner").toLowerCase();
@@ -188,11 +190,7 @@ export function WorkspacePage({
     e.preventDefault();
     if (!inviteEmail.trim() || !workspace?.id) return;
     if (!pro || !workspace.isSynced) {
-      setInviteError(
-        !pro
-          ? "Upgrade to Koda Pro to invite team members to this workspace."
-          : "This workspace is local-only. Sync or create a cloud workspace first to invite members."
-      );
+      setInviteError(!pro ? t("ws.inviteProRequired") : t("ws.inviteSyncRequired"));
       return;
     }
 
@@ -201,7 +199,7 @@ export function WorkspacePage({
     setInviteSuccess("");
     try {
       await inviteMember(workspace.id, inviteEmail.trim(), inviteRole);
-      setInviteSuccess("Invitation sent successfully!");
+      setInviteSuccess(t("ws.invitationSent"));
       setInviteEmail("");
       await loadCloudData();
       setTimeout(() => {
@@ -224,11 +222,11 @@ export function WorkspacePage({
       if (actionModal.type === "remove_member") {
         await removeMember(workspace.id, actionModal.member.userId);
         await loadCloudData();
-        showNotice(`Removed ${actionModal.member.email} from workspace.`);
+        showNotice(t("ws.removedMember", { email: actionModal.member.email }));
       } else if (actionModal.type === "delete") {
         if (workspace.isSynced) {
           if (!confirmPassword) {
-            setActionError("Password is required to delete a synced workspace.");
+            setActionError(t("ws.passwordRequiredDelete"));
             setBusy(null);
             return;
           }
@@ -246,7 +244,7 @@ export function WorkspacePage({
         return;
       } else if (actionModal.type === "leave") {
         if (!confirmPassword) {
-          setActionError("Password is required to leave this workspace.");
+          setActionError(t("ws.passwordRequiredLeave"));
           setBusy(null);
           return;
         }
@@ -275,39 +273,39 @@ export function WorkspacePage({
       <div className="ws-header">
         <div>
           <div className="ws-title-row">
-            <h1 className="ws-title">Teams &amp; Access Management</h1>
+            <h1 className="ws-title">{t("ws.title")}</h1>
             {isSynced ? (
               <span className="ws-badge ws-badge-live">
                 <span className="ws-pulse-dot" />
-                LIVE SERVER DATA
+                {t("ws.liveServerData")}
               </span>
             ) : (
               <span className="ws-badge ws-badge-local">
                 <span className="ws-pulse-dot" />
-                LOCAL DATA
+                {t("ws.localData")}
               </span>
             )}
             {pro && !isProExpired && (
               <span className="ws-badge ws-badge-pro">
                 <Icon name="award" size={12} />
-                PRO ACTIVE
+                {t("ws.proActive")}
               </span>
             )}
             {isProExpired && (
               <span className="ws-badge ws-badge-expired">
                 <Icon name="xCircle" size={12} />
-                PRO EXPIRED
+                {t("ws.proExpired")}
               </span>
             )}
             {!pro && (
               <span className="ws-badge ws-badge-free">
                 <Icon name="user" size={12} />
-                FREE PLAN
+                {t("ws.freePlan")}
               </span>
             )}
           </div>
           <div className="ws-subtitle">
-            Workspace team members, role assignments, and project access permissions.
+            {t("ws.subtitle")}
           </div>
         </div>
 
@@ -317,8 +315,8 @@ export function WorkspacePage({
             className="ws-icon-btn"
             disabled={loading || !!busy}
             onClick={() => void loadCloudData()}
-            title="Refresh Teams"
-            aria-label="Refresh Teams"
+            title={t("ws.refreshTeams")}
+            aria-label={t("ws.refreshTeams")}
           >
             <Icon name="refresh" size={15} />
           </button>
@@ -333,7 +331,7 @@ export function WorkspacePage({
             }}
           >
             <Icon name="userPlus" size={15} />
-            Invite Member
+            {t("ws.inviteMember")}
           </button>
         </div>
       </div>
@@ -346,16 +344,16 @@ export function WorkspacePage({
         <div className="ws-summary-left">
           <div className="ws-summary-title">
             <Icon name="users" size={15} />
-            <span>Team Members</span>
+            <span>{t("ws.teamMembers")}</span>
           </div>
           <div className="ws-summary-desc">
-            Active members in workspace{" "}
+            {t("ws.activeMembersIn")}{" "}
             <strong className="ws-name-highlight">{workspaceDisplayName}</strong>
             <button
               type="button"
               className="ws-inline-edit"
-              title="Rename workspace"
-              aria-label="Rename workspace"
+              title={t("ws.renameWorkspace")}
+              aria-label={t("ws.renameWorkspace")}
               onClick={() => {
                 setRenameDraft(workspaceDisplayName);
                 setShowRenameModal(true);
@@ -372,33 +370,33 @@ export function WorkspacePage({
               type="button"
               className="ws-sync-pill"
               disabled={!!busy}
-              title="Sync encrypted snapshot"
+              title={t("ws.syncTooltip")}
               onClick={() =>
                 void runAction("sync", async () => {
                   await syncWorkspaces();
                   await onRefreshWorkspaces();
                   await loadCloudData();
-                  showNotice("Workspace synced from server.");
+                  showNotice(t("ws.syncedFromServer"));
                 })
               }
             >
               <Icon name="cloud" size={13} />
-              {busy === "sync" ? "Syncing..." : "Sync"}
+              {busy === "sync" ? t("ws.syncing") : t("ws.sync")}
             </button>
           )}
           <button
             type="button"
             className="ws-renew-btn"
             onClick={() => onOpenUpgrade?.()}
-            title={pro ? "Perpanjang masa aktif langganan" : "Upgrade to Koda Pro"}
+            title={pro ? t("ws.renewTooltip") : t("topbar.upgradeToProTitle")}
           >
             <Icon name="refresh" size={13} />
-            <span>{pro ? "Renew" : "Upgrade"}</span>
+            <span>{pro ? t("ws.renew") : t("ws.upgrade")}</span>
           </button>
 
           <div className="ws-counter">
             <span className="ws-counter-num">{activeCount}</span>
-            <span className="ws-counter-label">ACTIVE MEMBERS</span>
+            <span className="ws-counter-label">{t("ws.activeMembersLabel")}</span>
           </div>
         </div>
       </section>
@@ -407,7 +405,7 @@ export function WorkspacePage({
       <section className="ws-table-card">
         <div className="ws-table-topbar">
           <div className="ws-table-title">
-            <span>Active Members</span>
+            <span>{t("ws.activeMembersTitle")}</span>
             <span className="ws-count-pill">{filteredMembers.length}</span>
           </div>
 
@@ -417,24 +415,24 @@ export function WorkspacePage({
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search member by name or email..."
+              placeholder={t("ws.searchMembersPlaceholder")}
             />
           </div>
         </div>
 
         <div className="ws-table-head">
-          <div className="ws-col-member">MEMBER</div>
-          <div className="ws-col-role">ROLE</div>
-          <div className="ws-col-access">PROJECT ACCESS</div>
-          <div className="ws-col-status">STATUS</div>
-          <div className="ws-col-action">ACTION</div>
+          <div className="ws-col-member">{t("ws.col.member")}</div>
+          <div className="ws-col-role">{t("ws.col.role")}</div>
+          <div className="ws-col-access">{t("ws.col.access")}</div>
+          <div className="ws-col-status">{t("ws.col.status")}</div>
+          <div className="ws-col-action">{t("ws.col.action")}</div>
         </div>
 
         {loading && !teams ? (
-          <div className="ws-table-empty">Fetching team members live from server...</div>
+          <div className="ws-table-empty">{t("ws.fetchingMembers")}</div>
         ) : filteredMembers.length === 0 ? (
           <div className="ws-table-empty">
-            {searchQuery ? "No team members match your search." : "No active members registered in this workspace."}
+            {searchQuery ? t("ws.noMatchingMembers") : t("ws.noActiveMembers")}
           </div>
         ) : (
           <div className="ws-table-body">
@@ -457,7 +455,7 @@ export function WorkspacePage({
                       {initial}
                     </div>
                     <div className="ws-member-meta">
-                      <div className="ws-member-name">{m.name || "Unnamed User"}</div>
+                      <div className="ws-member-name">{m.name || t("ws.unnamedUser")}</div>
                       <div className="ws-member-email mono">{m.email}</div>
                     </div>
                   </div>
@@ -476,7 +474,7 @@ export function WorkspacePage({
                   <div className="ws-col-access">
                     <span className="ws-access-pill">
                       <Icon name="infinity" size={13} />
-                      All Projects (*)
+                      {t("ws.allProjects")}
                     </span>
                   </div>
 
@@ -484,18 +482,18 @@ export function WorkspacePage({
                     {statusLower === "active" ? (
                       <span className="ws-status-pill active">
                         <span className="ws-status-dot" />
-                        Active
+                        {t("ws.statusActive")}
                       </span>
                     ) : expiry?.isExpired ? (
                       <div className="ws-status-stack">
-                        <span className="ws-status-pill expired">Expired</span>
-                        <span className="ws-expiry-sub">Over 48h</span>
+                        <span className="ws-status-pill expired">{t("ws.statusExpired")}</span>
+                        <span className="ws-expiry-sub">{t("ws.over48h")}</span>
                       </div>
                     ) : (
                       <div className="ws-status-stack">
                         <span className="ws-status-pill pending">
                           <span className="ws-status-dot" />
-                          Pending
+                          {t("ws.statusPending")}
                         </span>
                         {expiry && <span className="ws-expiry-sub mono">{expiry.text}</span>}
                       </div>
@@ -508,12 +506,12 @@ export function WorkspacePage({
                         <button
                           type="button"
                           className="ws-row-icon-btn"
-                          title="Resend Invitation"
+                          title={t("ws.resendInvitation")}
                           disabled={!!busy}
                           onClick={() =>
                             void runAction(`resend-${m.userId}`, async () => {
                               await resendInvitation(workspace!.id, m.userId);
-                              showNotice(`Invitation resent to ${m.email}.`);
+                              showNotice(t("ws.invitationResent", { email: m.email }));
                             })
                           }
                         >
@@ -522,13 +520,13 @@ export function WorkspacePage({
                         <button
                           type="button"
                           className="ws-row-icon-btn danger"
-                          title="Revoke Invitation"
+                          title={t("ws.revokeInvitation")}
                           disabled={!!busy}
                           onClick={() =>
                             void runAction(`revoke-${m.userId}`, async () => {
                               await revokeInvitation(workspace!.id, m.userId);
                               await loadCloudData();
-                              showNotice(`Invitation revoked for ${m.email}.`);
+                              showNotice(t("ws.invitationRevoked", { email: m.email }));
                             })
                           }
                         >
@@ -539,7 +537,7 @@ export function WorkspacePage({
                       <button
                         type="button"
                         className="ws-row-icon-btn danger"
-                        title="Remove Member"
+                        title={t("ws.removeMember")}
                         onClick={() => {
                           setActionError("");
                           setConfirmPassword("");
@@ -549,7 +547,7 @@ export function WorkspacePage({
                         <Icon name="userMinus" size={15} />
                       </button>
                     ) : (
-                      <span className="ws-lock-icon" title="Owner cannot be removed">
+                      <span className="ws-lock-icon" title={t("ws.ownerProtected")}>
                         <Icon name="lock" size={15} />
                       </span>
                     )}
@@ -566,21 +564,19 @@ export function WorkspacePage({
         <div className="ws-danger-info">
           <div className="ws-danger-title">
             <Icon name="xCircle" size={16} />
-            <span>Danger Zone</span>
+            <span>{t("ws.dangerZone")}</span>
           </div>
           <div className="ws-danger-desc">
-            {isOwner
-              ? "Permanently delete this workspace, all its projects, and remove all member access."
-              : "Leave this workspace and forfeit all access to its projects and resources."}
+            {isOwner ? t("ws.dangerOwnerDesc") : t("ws.dangerMemberDesc")}
           </div>
         </div>
 
         <div>
           {isOwner ? (
             workspaceCount <= 1 ? (
-              <span className="ws-protected-pill" title="The last remaining workspace cannot be deleted">
+              <span className="ws-protected-pill" title={t("ws.lastWorkspaceTitle")}>
                 <Icon name="lock" size={13} />
-                Last Workspace (Protected)
+                {t("ws.lastWorkspaceProtected")}
               </span>
             ) : (
               <button
@@ -593,7 +589,7 @@ export function WorkspacePage({
                 }}
               >
                 <Icon name="trash" size={14} />
-                Delete Workspace
+                {t("ws.deleteWorkspace")}
               </button>
             )
           ) : (
@@ -607,7 +603,7 @@ export function WorkspacePage({
               }}
             >
               <Icon name="logout" size={14} />
-              Leave Workspace
+              {t("ws.leaveWorkspace")}
             </button>
           )}
         </div>
@@ -617,9 +613,9 @@ export function WorkspacePage({
       {pro && isSynced && (
         <section className="ws-sync-bar">
           <div className="ws-sync-bar-info">
-            <span className="ws-sync-bar-title">Encrypted Cloud Sync (E2EE)</span>
+            <span className="ws-sync-bar-title">{t("ws.e2eeSyncTitle")}</span>
             <span className="ws-sync-bar-sub mono">
-              {`Revision ${workspace?.revision ?? 0}${workspace?.updatedAt ? ` · ${workspace.updatedAt}` : ""}`}
+              {`${t("ws.revision", { rev: workspace?.revision ?? 0 })}${workspace?.updatedAt ? ` · ${workspace.updatedAt}` : ""}`}
             </span>
           </div>
           <div className="ws-sync-bar-actions">
@@ -631,11 +627,11 @@ export function WorkspacePage({
                 void runAction("pull", async () => {
                   const r = await pullWorkspace(workspace!.id);
                   await onRefreshWorkspaces();
-                  showNotice(r.pulled ? `Pulled revision ${r.revision}.` : "No remote snapshot yet.");
+                  showNotice(r.pulled ? t("ws.pulledRev", { rev: r.revision }) : t("ws.noRemoteSnapshot"));
                 })
               }
             >
-              {busy === "pull" ? "Pulling..." : "Pull"}
+              {busy === "pull" ? t("ws.pulling") : t("ws.pull")}
             </button>
             <button
               type="button"
@@ -645,11 +641,11 @@ export function WorkspacePage({
                 void runAction("push", async () => {
                   const r = await pushWorkspace(workspace!.id);
                   await onRefreshWorkspaces();
-                  showNotice(`Pushed encrypted snapshot (rev ${r.revision}).`);
+                  showNotice(t("ws.pushedRev", { rev: r.revision }));
                 })
               }
             >
-              {busy === "push" ? "Pushing..." : "Push"}
+              {busy === "push" ? t("ws.pushing") : t("ws.push")}
             </button>
           </div>
         </section>
@@ -660,7 +656,7 @@ export function WorkspacePage({
         <section className="ws-table-card">
           <div className="ws-table-topbar">
             <div className="ws-table-title">
-              <span>Pending Invitations</span>
+              <span>{t("ws.pendingInvitations")}</span>
               <span className="ws-count-pill">{invitations.length}</span>
             </div>
           </div>
@@ -670,7 +666,7 @@ export function WorkspacePage({
                 <div>
                   <div className="ws-member-name">{inv.workspaceName}</div>
                   <div className="ws-member-email mono">
-                    {`Invited by ${inv.inviterName} · ${formatRoleLabel(inv.role)}`}
+                    {t("ws.invitedBy", { name: inv.inviterName, role: formatRoleLabel(inv.role) })}
                   </div>
                 </div>
                 <div className="ws-row-actions">
@@ -684,11 +680,11 @@ export function WorkspacePage({
                         await onRefreshWorkspaces();
                         await loadCloudData();
                         onSelectWorkspace(ws.id);
-                        showNotice(`Joined "${ws.name}".`);
+                        showNotice(t("ws.joinedWorkspace", { name: ws.name }));
                       })
                     }
                   >
-                    Accept
+                    {t("ws.accept")}
                   </button>
                   <button
                     type="button"
@@ -698,11 +694,11 @@ export function WorkspacePage({
                       void runAction(`reject-${inv.id}`, async () => {
                         await rejectInvitation(inv.id);
                         await loadCloudData();
-                        showNotice("Invitation rejected.");
+                        showNotice(t("ws.invitationRejected"));
                       })
                     }
                   >
-                    Reject
+                    {t("ws.reject")}
                   </button>
                 </div>
               </div>
@@ -718,9 +714,9 @@ export function WorkspacePage({
             <div className="ws-modal-head">
               <h2>
                 <Icon name="userPlus" size={16} />
-                Invite New Member
+                {t("ws.inviteNewMember")}
               </h2>
-              <button type="button" className="icon-btn" onClick={() => setShowInviteModal(false)} aria-label="Close">
+              <button type="button" className="icon-btn" onClick={() => setShowInviteModal(false)} aria-label={t("common.close")}>
                 <Icon name="x" size={16} />
               </button>
             </div>
@@ -729,7 +725,7 @@ export function WorkspacePage({
               {inviteSuccess && <div className="ws-notice ws-notice-ok">{inviteSuccess}</div>}
 
               <div className="field">
-                <label>Email Address *</label>
+                <label>{t("ws.emailRequired")}</label>
                 <input
                   type="email"
                   required
@@ -740,21 +736,21 @@ export function WorkspacePage({
               </div>
 
               <div className="field">
-                <label>Workspace Role</label>
+                <label>{t("ws.workspaceRole")}</label>
                 <select value={inviteRole} onChange={(e) => setInviteRole(e.target.value)}>
-                  <option value="admin">Admin (Can manage members &amp; projects)</option>
-                  <option value="member">Member (Can create &amp; edit resources)</option>
-                  <option value="viewer">Viewer (Read-only access)</option>
+                  <option value="admin">{t("ws.roleAdmin")}</option>
+                  <option value="member">{t("ws.roleMember")}</option>
+                  <option value="viewer">{t("ws.roleViewer")}</option>
                 </select>
               </div>
 
               <div className="footer">
                 <button type="button" className="btn" onClick={() => setShowInviteModal(false)}>
-                  Cancel
+                  {t("common.cancel")}
                 </button>
                 <button type="submit" className="ws-primary-btn" disabled={busy === "invite" || !inviteEmail.trim()}>
                   <Icon name="send" size={13} />
-                  {busy === "invite" ? "Sending..." : "Send Invitation"}
+                  {busy === "invite" ? t("ws.sending") : t("ws.sendInvitation")}
                 </button>
               </div>
             </form>
@@ -769,9 +765,9 @@ export function WorkspacePage({
             <div className="ws-modal-head">
               <h2>
                 <Icon name="edit" size={15} />
-                Rename Workspace
+                {t("ws.renameWorkspace")}
               </h2>
-              <button type="button" className="icon-btn" onClick={() => setShowRenameModal(false)} aria-label="Close">
+              <button type="button" className="icon-btn" onClick={() => setShowRenameModal(false)} aria-label={t("common.close")}>
                 <Icon name="x" size={16} />
               </button>
             </div>
@@ -785,7 +781,7 @@ export function WorkspacePage({
               className="ws-modal-form"
             >
               <div className="field">
-                <label>Workspace Name</label>
+                <label>{t("ws.workspaceName")}</label>
                 <input
                   autoFocus
                   value={renameDraft}
@@ -795,10 +791,10 @@ export function WorkspacePage({
               </div>
               <div className="footer">
                 <button type="button" className="btn" onClick={() => setShowRenameModal(false)}>
-                  Cancel
+                  {t("common.cancel")}
                 </button>
                 <button type="submit" className="ws-primary-btn" disabled={!renameDraft.trim()}>
-                  Save
+                  {t("common.save")}
                 </button>
               </div>
             </form>
@@ -814,12 +810,12 @@ export function WorkspacePage({
               <h2 style={{ color: "#f87171" }}>
                 <Icon name="xCircle" size={16} />
                 {actionModal.type === "delete"
-                  ? "Delete Workspace"
+                  ? t("ws.deleteWorkspace")
                   : actionModal.type === "leave"
-                  ? "Leave Workspace"
-                  : "Remove Member"}
+                  ? t("ws.leaveWorkspace")
+                  : t("ws.removeMember")}
               </h2>
-              <button type="button" className="icon-btn" onClick={() => setActionModal(null)} aria-label="Close">
+              <button type="button" className="icon-btn" onClick={() => setActionModal(null)} aria-label={t("common.close")}>
                 <Icon name="x" size={16} />
               </button>
             </div>
@@ -827,35 +823,35 @@ export function WorkspacePage({
               {actionError && <div className="ws-notice ws-notice-err">{actionError}</div>}
               <p className="ws-modal-desc">
                 {actionModal.type === "delete"
-                  ? `Are you sure you want to permanently delete "${workspaceDisplayName}"? This action cannot be undone.`
+                  ? t("ws.confirmDeleteDesc", { name: workspaceDisplayName })
                   : actionModal.type === "leave"
-                  ? `Are you sure you want to leave "${workspaceDisplayName}"? You will lose access to its resources.`
-                  : `Remove ${actionModal.member.email} from "${workspaceDisplayName}"?`}
+                  ? t("ws.confirmLeaveDesc", { name: workspaceDisplayName })
+                  : t("ws.confirmRemoveDesc", { email: actionModal.member.email, name: workspaceDisplayName })}
               </p>
               {(actionModal.type === "delete" && isSynced) || actionModal.type === "leave" ? (
                 <div className="field">
-                  <label>Confirm Password *</label>
+                  <label>{t("ws.confirmPasswordLabel")}</label>
                   <input
                     type="password"
                     required
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
-                    placeholder="Enter your account password"
+                    placeholder={t("ws.confirmPasswordPlaceholder")}
                   />
                 </div>
               ) : null}
               <div className="footer">
                 <button type="button" className="btn" onClick={() => setActionModal(null)}>
-                  Cancel
+                  {t("common.cancel")}
                 </button>
                 <button type="submit" className="ws-danger-btn" disabled={busy === "confirm"}>
                   {busy === "confirm"
-                    ? "Processing..."
+                    ? t("common.processing")
                     : actionModal.type === "delete"
-                    ? "Delete Permanently"
+                    ? t("ws.deletePermanently")
                     : actionModal.type === "leave"
-                    ? "Leave Workspace"
-                    : "Remove"}
+                    ? t("ws.leaveWorkspace")
+                    : t("ws.remove")}
                 </button>
               </div>
             </form>
@@ -933,6 +929,7 @@ export function InvoicesPage({
   refreshKey?: number;
   onOpenUpgrade?: () => void;
 }) {
+  const { t } = useI18n();
   const pro = isProActive(session.user);
   const [items, setItems] = useState<InvoiceItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -982,14 +979,15 @@ export function InvoicesPage({
       {/* Header */}
       <div className="inv-header">
         <div>
-          <h1 className="inv-title">Invoices &amp; Billing History</h1>
+          <h1 className="inv-title">{t("inv.title")}</h1>
           <div className="inv-subtitle">
-            Real-time invoice records and payment history
-            {workspaceName ? ` for workspace "${workspaceName}".` : "."}
+            {workspaceName
+              ? t("inv.subtitleWorkspace", { name: workspaceName })
+              : t("inv.subtitle")}
           </div>
         </div>
         <button type="button" className="btn inv-refresh-btn" disabled={loading} onClick={() => void load()}>
-          <Icon name="refresh" size={14} /> {loading ? "Loading..." : "Refresh"}
+          <Icon name="refresh" size={14} /> {loading ? t("common.loading") : t("common.refresh")}
         </button>
       </div>
 
@@ -998,18 +996,16 @@ export function InvoicesPage({
         <div className="inv-plan-info">
           <div className="inv-plan-row">
             <span className={`inv-plan-pill ${pro ? "pro" : "free"}`}>
-              {pro ? "PRO PLAN" : "FREE PLAN"}
+              {pro ? t("inv.proPlan") : t("inv.freePlan")}
             </span>
             {pro && session.user.subscription_end_at && (
               <span className="inv-valid-until">
-                Valid until {formatDateSlash(session.user.subscription_end_at)}
+                {t("inv.validUntil", { date: formatDateSlash(session.user.subscription_end_at) })}
               </span>
             )}
           </div>
           <div className="inv-plan-desc">
-            {pro
-              ? "Unlimited workspaces, cloud sync, and team collaboration are active for your account."
-              : "Upgrade to Pro to unlock unlimited workspaces, cloud sync, and terminal autocomplete."}
+            {pro ? t("inv.proDesc") : t("inv.freeDesc")}
           </div>
         </div>
         <button
@@ -1017,7 +1013,7 @@ export function InvoicesPage({
           className="btn inv-extend-btn"
           onClick={() => onOpenUpgrade?.()}
         >
-          {pro ? "Extend Pro" : "Upgrade to Pro"}
+          {pro ? t("settings.users.extendPro") : t("settings.users.upgradeToPro")}
         </button>
       </div>
 
@@ -1032,11 +1028,11 @@ export function InvoicesPage({
               setSearch(e.target.value);
               setPage(1);
             }}
-            placeholder="Search by invoice ID..."
+            placeholder={t("inv.searchPlaceholder")}
           />
         </div>
         <label className="inv-status-select">
-          <span>Filter by status:</span>
+          <span>{t("inv.filterByStatus")}</span>
           <select
             value={statusFilter}
             onChange={(e) => {
@@ -1044,11 +1040,11 @@ export function InvoicesPage({
               setPage(1);
             }}
           >
-            <option value="all">All</option>
-            <option value="paid">Paid</option>
-            <option value="pending">Pending</option>
-            <option value="expired">Expired</option>
-            <option value="cancelled">Cancelled</option>
+            <option value="all">{t("inv.status.all")}</option>
+            <option value="paid">{t("inv.status.paid")}</option>
+            <option value="pending">{t("inv.status.pending")}</option>
+            <option value="expired">{t("inv.status.expired")}</option>
+            <option value="cancelled">{t("inv.status.cancelled")}</option>
           </select>
         </label>
       </div>
@@ -1063,24 +1059,24 @@ export function InvoicesPage({
           <table className="inv-table">
             <thead>
               <tr>
-                <th>Invoice ID</th>
-                <th>Date</th>
-                <th>Type</th>
-                <th>Plan</th>
-                <th>Amount</th>
-                <th>Payment Method</th>
-                <th>Status</th>
-                <th style={{ textAlign: "right" }}>Action</th>
+                <th>{t("inv.col.id")}</th>
+                <th>{t("inv.col.date")}</th>
+                <th>{t("inv.col.type")}</th>
+                <th>{t("inv.col.plan")}</th>
+                <th>{t("inv.col.amount")}</th>
+                <th>{t("inv.col.paymentMethod")}</th>
+                <th>{t("inv.col.status")}</th>
+                <th style={{ textAlign: "right" }}>{t("inv.col.action")}</th>
               </tr>
             </thead>
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={8} className="inv-empty-cell">Loading invoices...</td>
+                  <td colSpan={8} className="inv-empty-cell">{t("inv.loading")}</td>
                 </tr>
               ) : pageItems.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="inv-empty-cell">No invoices found.</td>
+                  <td colSpan={8} className="inv-empty-cell">{t("inv.empty")}</td>
                 </tr>
               ) : (
                 pageItems.map((inv) => {
@@ -1099,7 +1095,9 @@ export function InvoicesPage({
                       <td>
                         <span className={`inv-status-pill ${inv.status.toLowerCase()}`}>
                           <span className="inv-status-dot" />
-                          {formatStatusLabel(inv.status)}
+                          {t(`inv.status.${inv.status.toLowerCase()}`) !== `inv.status.${inv.status.toLowerCase()}`
+                            ? t(`inv.status.${inv.status.toLowerCase()}`)
+                            : formatStatusLabel(inv.status)}
                         </span>
                       </td>
                       <td style={{ textAlign: "right" }}>
@@ -1108,7 +1106,7 @@ export function InvoicesPage({
                           className="inv-detail-btn"
                           onClick={() => setDetail(inv)}
                         >
-                          View Details <Icon name="chevronRight" size={12} />
+                          {t("inv.viewDetails")} <Icon name="chevronRight" size={12} />
                         </button>
                       </td>
                     </tr>
@@ -1123,10 +1121,10 @@ export function InvoicesPage({
         <div className="inv-footer">
           <div className="inv-footer-left">
             <span>
-              Showing <b>{showingFrom}</b> to <b>{showingTo}</b> of <b>{total}</b> invoices
+              {t("inv.showing", { from: showingFrom, to: showingTo, total })}
             </span>
             <label className="inv-per-page">
-              <span>Per page:</span>
+              <span>{t("inv.perPage")}</span>
               <select
                 value={limit}
                 onChange={(e) => {
@@ -1141,19 +1139,19 @@ export function InvoicesPage({
             </label>
           </div>
           <div className="inv-footer-right">
-            <button type="button" className="inv-page-btn" disabled={safePage <= 1} onClick={() => setPage(1)} title="First page">
+            <button type="button" className="inv-page-btn" disabled={safePage <= 1} onClick={() => setPage(1)} title={t("inv.firstPage")}>
               «
             </button>
-            <button type="button" className="inv-page-btn" disabled={safePage <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))} title="Previous page">
+            <button type="button" className="inv-page-btn" disabled={safePage <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))} title={t("inv.prevPage")}>
               ‹
             </button>
             <span className="inv-page-indicator mono">
-              Page {safePage} of {totalPages}
+              {t("inv.pageOf", { page: safePage, total: totalPages })}
             </span>
-            <button type="button" className="inv-page-btn" disabled={safePage >= totalPages} onClick={() => setPage((p) => Math.min(totalPages, p + 1))} title="Next page">
+            <button type="button" className="inv-page-btn" disabled={safePage >= totalPages} onClick={() => setPage((p) => Math.min(totalPages, p + 1))} title={t("inv.nextPage")}>
               ›
             </button>
-            <button type="button" className="inv-page-btn" disabled={safePage >= totalPages} onClick={() => setPage(totalPages)} title="Last page">
+            <button type="button" className="inv-page-btn" disabled={safePage >= totalPages} onClick={() => setPage(totalPages)} title={t("inv.lastPage")}>
               »
             </button>
           </div>
@@ -1165,41 +1163,43 @@ export function InvoicesPage({
         <div className="overlay" onMouseDown={() => setDetail(null)}>
           <div className="modal inv-detail-modal" onMouseDown={(e) => e.stopPropagation()}>
             <div className="inv-detail-head">
-              <h2>Invoice Details</h2>
-              <button type="button" className="icon-btn" onClick={() => setDetail(null)} aria-label="Close">
+              <h2>{t("inv.detailTitle")}</h2>
+              <button type="button" className="icon-btn" onClick={() => setDetail(null)} aria-label={t("common.close")}>
                 <Icon name="x" size={16} />
               </button>
             </div>
             <div className="inv-detail-grid">
               <div>
-                <span className="inv-detail-label">Invoice ID</span>
+                <span className="inv-detail-label">{t("inv.col.id")}</span>
                 <span className="mono inv-detail-value">{detail.id}</span>
               </div>
               <div>
-                <span className="inv-detail-label">Status</span>
+                <span className="inv-detail-label">{t("inv.col.status")}</span>
                 <span className={`inv-status-pill ${detail.status.toLowerCase()}`}>
                   <span className="inv-status-dot" />
-                  {formatStatusLabel(detail.status)}
+                  {t(`inv.status.${detail.status.toLowerCase()}`) !== `inv.status.${detail.status.toLowerCase()}`
+                    ? t(`inv.status.${detail.status.toLowerCase()}`)
+                    : formatStatusLabel(detail.status)}
                 </span>
               </div>
               <div>
-                <span className="inv-detail-label">Type</span>
+                <span className="inv-detail-label">{t("inv.col.type")}</span>
                 <span className="inv-detail-value" style={{ textTransform: "capitalize" }}>{detail.type || "-"}</span>
               </div>
               <div>
-                <span className="inv-detail-label">Plan</span>
+                <span className="inv-detail-label">{t("inv.col.plan")}</span>
                 <span className="inv-detail-value">{formatPlanLabel(detail)}</span>
               </div>
               <div>
-                <span className="inv-detail-label">Amount</span>
+                <span className="inv-detail-label">{t("inv.col.amount")}</span>
                 <span className="mono inv-detail-value">{formatIDR(detail.amount > 0 ? detail.amount : detail.price)}</span>
               </div>
               <div>
-                <span className="inv-detail-label">Payment Method</span>
+                <span className="inv-detail-label">{t("inv.col.paymentMethod")}</span>
                 <span className="inv-detail-value">{detail.paymentMethod || "-"}</span>
               </div>
               <div>
-                <span className="inv-detail-label">Period</span>
+                <span className="inv-detail-label">{t("inv.period")}</span>
                 <span className="inv-detail-value">
                   {detail.periodStart && detail.periodEnd
                     ? `${formatDateSlash(detail.periodStart)} – ${formatDateSlash(detail.periodEnd)}`
@@ -1207,31 +1207,31 @@ export function InvoicesPage({
                 </span>
               </div>
               <div>
-                <span className="inv-detail-label">Created At</span>
+                <span className="inv-detail-label">{t("inv.createdAt")}</span>
                 <span className="inv-detail-value">{formatInvoiceDateTime(detail.createdAt)}</span>
               </div>
               {detail.paidAt && (
                 <div>
-                  <span className="inv-detail-label">Paid At</span>
+                  <span className="inv-detail-label">{t("inv.paidAt")}</span>
                   <span className="inv-detail-value">{formatInvoiceDateTime(detail.paidAt)}</span>
                 </div>
               )}
               {detail.voucherCode && (
                 <div>
-                  <span className="inv-detail-label">Voucher</span>
+                  <span className="inv-detail-label">{t("inv.voucher")}</span>
                   <span className="mono inv-detail-value">{detail.voucherCode}</span>
                 </div>
               )}
             </div>
             <div className="footer">
-              <button type="button" className="btn" onClick={() => setDetail(null)}>Close</button>
+              <button type="button" className="btn" onClick={() => setDetail(null)}>{t("common.close")}</button>
               {detail.status === "pending" && detail.paymentUrl && (
                 <button
                   type="button"
                   className="btn inv-extend-btn"
                   onClick={() => void openDownloadURL("", detail.paymentUrl)}
                 >
-                  Pay Now
+                  {t("inv.payNow")}
                 </button>
               )}
             </div>
@@ -1254,161 +1254,285 @@ interface HelpTopic {
   code?: string;
 }
 
-const HELP_TABS: { id: HelpTabId; label: string; icon: IconName }[] = [
-  { id: "quickstart", label: "Quick Start", icon: "bolt" },
-  { id: "hosts", label: "Hosts & SSH", icon: "server" },
-  { id: "sftp", label: "SFTP File Manager", icon: "sftp" },
-  { id: "keychain", label: "Keychain & Sync", icon: "key" },
-  { id: "sessions", label: "Account & Sessions", icon: "shield" },
-  { id: "shortcuts", label: "Shortcuts & FAQ", icon: "help" },
+const HELP_TABS: { id: HelpTabId; labelKey: string; icon: IconName }[] = [
+  { id: "quickstart", labelKey: "help.tab.quickstart", icon: "bolt" },
+  { id: "hosts", labelKey: "help.tab.hosts", icon: "server" },
+  { id: "sftp", labelKey: "help.tab.sftp", icon: "sftp" },
+  { id: "keychain", labelKey: "help.tab.keychain", icon: "key" },
+  { id: "sessions", labelKey: "help.tab.sessions", icon: "shield" },
+  { id: "shortcuts", labelKey: "help.tab.shortcuts", icon: "help" },
 ];
 
 export function HelpPage() {
+  const { language, t } = useI18n();
   const isMac = navigator.userAgent.includes("Mac");
   const mod = isMac ? "⌘" : "Ctrl";
   const [activeTab, setActiveTab] = useState<HelpTabId>("quickstart");
   const [searchQuery, setSearchQuery] = useState("");
 
-  const topics: HelpTopic[] = [
-    {
-      id: "qs-overview",
-      tab: "quickstart",
-      title: "Welcome to Koda Term",
-      summary:
-        "Koda Term is a fast, minimal SSH terminal client with integrated SFTP, encrypted keychain storage, snippets, and E2EE cloud sync.",
-      keywords: ["start", "overview", "ssh", "terminal", "koda term"],
-      bullets: [
-        "Open the Hosts view to add SSH servers or launch a quick connection.",
-        "Use tabs and split panes to monitor multiple servers side-by-side.",
-        "Switch themes and manage active devices anytime from Settings.",
-      ],
-    },
-    {
-      id: "qs-connect",
-      tab: "quickstart",
-      title: "Quick Connect",
-      summary:
-        "Connect to any server instantly without saving it first from the Hosts search bar.",
-      keywords: ["quick", "connect", "ssh", "port", "host"],
-      code: "ssh user@hostname -p 22",
-      bullets: [
-        "Type the SSH command in the Hosts search bar and press Enter.",
-        "Koda Term will open a new terminal tab and connect directly.",
-      ],
-    },
-    {
-      id: "hosts-manage",
-      tab: "hosts",
-      title: "Managing Hosts & Groups",
-      summary:
-        "Organize your servers into groups, store connection details, and reuse credentials across hosts.",
-      keywords: ["hosts", "group", "tag", "ssh", "server", "credential"],
-      bullets: [
-        "Create a host with hostname, port, username, and optional jump/key configuration.",
-        "Use the search bar to quickly filter hosts by name, address, or group.",
-        "Right-click a host to edit, duplicate, open SFTP, or delete it.",
-      ],
-    },
-    {
-      id: "hosts-snippets",
-      tab: "hosts",
-      title: "Snippets Palette",
-      summary:
-        "Save frequently used shell commands as snippets and run them in any active terminal.",
-      keywords: ["snippet", "command", "palette", "shortcut"],
-      bullets: [
-        `Press ${mod}+P inside the app to open the Snippets palette.`,
-        "Select a snippet to insert or execute it in the active SSH session.",
-      ],
-    },
-    {
-      id: "sftp-dual",
-      tab: "sftp",
-      title: "Dual-Pane SFTP Browser",
-      summary:
-        "Browse local and remote files side-by-side to upload, download, rename, or remove files.",
-      keywords: ["sftp", "upload", "download", "pane", "divider", "resize"],
-      bullets: [
-        "Drag the divider between the left and right panes to resize.",
-        "Double-click the divider to reset the split back to 50/50.",
-        "Right-click files or folders for rename, create directory, and delete actions.",
-      ],
-    },
-    {
-      id: "keychain-vault",
-      tab: "keychain",
-      title: "Keychain & SSH Keys",
-      summary:
-        "Store SSH private keys, passwords, and passphrases securely in your local encrypted vault.",
-      keywords: ["keychain", "ssh key", "password", "vault", "security"],
-      bullets: [
-        "Add reusable identities in the Keychain view and attach them to any host.",
-        "Sensitive secrets are encrypted before syncing across your devices.",
-      ],
-    },
-    {
-      id: "keychain-sync",
-      tab: "keychain",
-      title: "End-to-End Encrypted Sync",
-      summary:
-        "Sync your workspaces, hosts, and snippets across devices signed into the same Koda account.",
-      keywords: ["sync", "cloud", "e2ee", "workspace", "backup"],
-      bullets: [
-        "Sign in with the same Koda account used in Koda API or Koda DB.",
-        "Your session is shared securely through the OS keychain.",
-      ],
-    },
-    {
-      id: "sessions-manage",
-      tab: "sessions",
-      title: "Active Sessions & Devices",
-      summary:
-        "Koda enforces a maximum of 3 concurrent logged-in devices per account for security.",
-      keywords: ["session", "device", "sign out", "logout", "limit", "3"],
-      bullets: [
-        "Open Settings → Sessions to view all active devices, IP addresses, and last active times.",
-        "Sign out individual remote devices or use Sign Out All Other Devices.",
-        "Signing in on a 4th device automatically evicts the oldest active session.",
-      ],
-    },
-    {
-      id: "sessions-updates",
-      tab: "sessions",
-      title: "Updates & Support",
-      summary:
-        "Check for the latest Koda Term release and reach out for support.",
-      keywords: ["update", "version", "release", "support", "contact"],
-      bullets: [
-        "Open Settings → About → Check for Updates to see new versions and changelogs.",
-        "Visit kodahq.cloud for documentation, billing, and support.",
-      ],
-    },
-    {
-      id: "faq-shortcuts",
-      tab: "shortcuts",
-      title: "Keyboard Shortcuts",
-      summary: "Speed up your workflow with built-in keyboard shortcuts.",
-      keywords: ["keyboard", "shortcut", "hotkey", "cmd", "ctrl", "esc"],
-    },
-  ];
+  const topics: HelpTopic[] = language === "id"
+    ? [
+        {
+          id: "qs-overview",
+          tab: "quickstart",
+          title: "Selamat Datang di Koda Term",
+          summary:
+            "Koda Term adalah klien terminal SSH yang cepat dan minimalis dengan SFTP terintegrasi, penyimpanan keychain terenkripsi, cuplikan perintah, dan sinkronisasi cloud E2EE.",
+          keywords: ["mulai", "ringkasan", "ssh", "terminal", "koda term"],
+          bullets: [
+            "Buka tampilan Host untuk menambahkan server SSH atau memulai koneksi cepat.",
+            "Gunakan tab dan split pane untuk memantau beberapa server secara bersamaan.",
+            "Ganti bahasa, tema, dan kelola perangkat aktif kapan saja dari Pengaturan.",
+          ],
+        },
+        {
+          id: "qs-connect",
+          tab: "quickstart",
+          title: "Koneksi Cepat",
+          summary:
+            "Terhubung ke server mana pun secara instan tanpa menyimpannya terlebih dahulu dari kolom pencarian Host.",
+          keywords: ["cepat", "koneksi", "ssh", "port", "host"],
+          code: "ssh user@hostname -p 22",
+          bullets: [
+            "Ketik perintah SSH di kolom pencarian Host lalu tekan Enter.",
+            "Koda Term akan membuka tab terminal baru dan langsung terhubung.",
+          ],
+        },
+        {
+          id: "hosts-manage",
+          tab: "hosts",
+          title: "Mengelola Host & Grup",
+          summary:
+            "Kelompokkan server Anda ke dalam grup, simpan detail koneksi, dan gunakan ulang kredensial di berbagai host.",
+          keywords: ["host", "grup", "ssh", "server", "kredensial"],
+          bullets: [
+            "Buat host dengan hostname, port, username, dan metode autentikasi pilihan.",
+            "Gunakan kolom pencarian untuk menyaring host berdasarkan nama, alamat, atau grup.",
+            "Klik kanan pada host untuk mengubah atau menghapusnya.",
+          ],
+        },
+        {
+          id: "hosts-snippets",
+          tab: "hosts",
+          title: "Palet Cuplikan Perintah",
+          summary:
+            "Simpan perintah shell yang sering digunakan sebagai cuplikan dan jalankan di terminal aktif mana pun.",
+          keywords: ["cuplikan", "snippet", "perintah", "palet", "pintasan"],
+          bullets: [
+            `Tekan ${mod}+P di dalam aplikasi untuk membuka palet cuplikan.`,
+            "Pilih cuplikan untuk menyisipkan atau menjalankannya di sesi SSH aktif.",
+          ],
+        },
+        {
+          id: "sftp-dual",
+          tab: "sftp",
+          title: "Browser SFTP Dua Panel",
+          summary:
+            "Jelajahi file lokal dan remote secara berdampingan untuk mengunggah, mengunduh, mengubah nama, atau menghapus file.",
+          keywords: ["sftp", "unggah", "unduh", "panel", "pembatas"],
+          bullets: [
+            "Seret pembatas antara panel kiri dan kanan untuk mengubah ukurannya.",
+            "Klik ganda pembatas untuk mengembalikan pembagian ke 50/50.",
+            "Klik kanan file atau folder untuk mengubah nama, membuat folder, atau menghapus.",
+          ],
+        },
+        {
+          id: "keychain-vault",
+          tab: "keychain",
+          title: "Keychain & Kunci SSH",
+          summary:
+            "Simpan private key SSH, kata sandi, dan passphrase dengan aman di brankas lokal terenkripsi.",
+          keywords: ["keychain", "kunci ssh", "kata sandi", "brankas", "keamanan"],
+          bullets: [
+            "Tambahkan identitas yang dapat dipakai ulang di tampilan Keychain dan hubungkan ke host mana pun.",
+            "Rahasia sensitif dienkripsi sebelum disinkronkan ke perangkat Anda lainnya.",
+          ],
+        },
+        {
+          id: "keychain-sync",
+          tab: "keychain",
+          title: "Sinkronisasi Terenkripsi End-to-End",
+          summary:
+            "Sinkronkan workspace, host, dan cuplikan di semua perangkat yang masuk dengan akun Koda yang sama.",
+          keywords: ["sinkronisasi", "sync", "cloud", "e2ee", "workspace"],
+          bullets: [
+            "Masuk dengan akun Koda yang sama seperti di Koda API atau Koda DB.",
+            "Sesi Anda dibagikan secara aman melalui keychain sistem operasi.",
+          ],
+        },
+        {
+          id: "sessions-manage",
+          tab: "sessions",
+          title: "Sesi Aktif & Perangkat",
+          summary:
+            "Koda membatasi maksimal 3 perangkat yang masuk bersamaan per akun demi keamanan.",
+          keywords: ["sesi", "perangkat", "keluar", "logout", "batas", "3"],
+          bullets: [
+            "Buka Pengaturan → Sesi untuk melihat semua perangkat aktif, alamat IP, dan waktu terakhir aktif.",
+            "Keluarkan perangkat tertentu atau gunakan Keluar dari Semua Perangkat Lain.",
+            "Masuk di perangkat ke-4 akan otomatis mengeluarkan sesi aktif terlama.",
+          ],
+        },
+        {
+          id: "sessions-updates",
+          tab: "sessions",
+          title: "Pembaruan & Dukungan",
+          summary:
+            "Periksa rilis terbaru Koda Term dan hubungi tim dukungan.",
+          keywords: ["pembaruan", "update", "versi", "rilis", "dukungan"],
+          bullets: [
+            "Buka Pengaturan → Tentang → Periksa Pembaruan untuk melihat versi terbaru dan catatan rilis.",
+            "Kunjungi kodahq.cloud untuk dokumentasi, tagihan, dan dukungan.",
+          ],
+        },
+        {
+          id: "faq-shortcuts",
+          tab: "shortcuts",
+          title: "Pintasan Keyboard",
+          summary: "Percepat alur kerja Anda dengan pintasan keyboard bawaan.",
+          keywords: ["keyboard", "pintasan", "shortcut", "cmd", "ctrl", "esc"],
+        },
+      ]
+    : [
+        {
+          id: "qs-overview",
+          tab: "quickstart",
+          title: "Welcome to Koda Term",
+          summary:
+            "Koda Term is a fast, minimal SSH terminal client with integrated SFTP, encrypted keychain storage, snippets, and E2EE cloud sync.",
+          keywords: ["start", "overview", "ssh", "terminal", "koda term"],
+          bullets: [
+            "Open the Hosts view to add SSH servers or launch a quick connection.",
+            "Use tabs and split panes to monitor multiple servers side-by-side.",
+            "Switch language, themes, and manage active devices anytime from Settings.",
+          ],
+        },
+        {
+          id: "qs-connect",
+          tab: "quickstart",
+          title: "Quick Connect",
+          summary:
+            "Connect to any server instantly without saving it first from the Hosts search bar.",
+          keywords: ["quick", "connect", "ssh", "port", "host"],
+          code: "ssh user@hostname -p 22",
+          bullets: [
+            "Type the SSH command in the Hosts search bar and press Enter.",
+            "Koda Term will open a new terminal tab and connect directly.",
+          ],
+        },
+        {
+          id: "hosts-manage",
+          tab: "hosts",
+          title: "Managing Hosts & Groups",
+          summary:
+            "Organize your servers into groups, store connection details, and reuse credentials across hosts.",
+          keywords: ["hosts", "group", "tag", "ssh", "server", "credential"],
+          bullets: [
+            "Create a host with hostname, port, username, and optional jump/key configuration.",
+            "Use the search bar to quickly filter hosts by name, address, or group.",
+            "Right-click a host to edit, duplicate, open SFTP, or delete it.",
+          ],
+        },
+        {
+          id: "hosts-snippets",
+          tab: "hosts",
+          title: "Snippets Palette",
+          summary:
+            "Save frequently used shell commands as snippets and run them in any active terminal.",
+          keywords: ["snippet", "command", "palette", "shortcut"],
+          bullets: [
+            `Press ${mod}+P inside the app to open the Snippets palette.`,
+            "Select a snippet to insert or execute it in the active SSH session.",
+          ],
+        },
+        {
+          id: "sftp-dual",
+          tab: "sftp",
+          title: "Dual-Pane SFTP Browser",
+          summary:
+            "Browse local and remote files side-by-side to upload, download, rename, or remove files.",
+          keywords: ["sftp", "upload", "download", "pane", "divider", "resize"],
+          bullets: [
+            "Drag the divider between the left and right panes to resize.",
+            "Double-click the divider to reset the split back to 50/50.",
+            "Right-click files or folders for rename, create directory, and delete actions.",
+          ],
+        },
+        {
+          id: "keychain-vault",
+          tab: "keychain",
+          title: "Keychain & SSH Keys",
+          summary:
+            "Store SSH private keys, passwords, and passphrases securely in your local encrypted vault.",
+          keywords: ["keychain", "ssh key", "password", "vault", "security"],
+          bullets: [
+            "Add reusable identities in the Keychain view and attach them to any host.",
+            "Sensitive secrets are encrypted before syncing across your devices.",
+          ],
+        },
+        {
+          id: "keychain-sync",
+          tab: "keychain",
+          title: "End-to-End Encrypted Sync",
+          summary:
+            "Sync your workspaces, hosts, and snippets across devices signed into the same Koda account.",
+          keywords: ["sync", "cloud", "e2ee", "workspace", "backup"],
+          bullets: [
+            "Sign in with the same Koda account used in Koda API or Koda DB.",
+            "Your session is shared securely through the OS keychain.",
+          ],
+        },
+        {
+          id: "sessions-manage",
+          tab: "sessions",
+          title: "Active Sessions & Devices",
+          summary:
+            "Koda enforces a maximum of 3 concurrent logged-in devices per account for security.",
+          keywords: ["session", "device", "sign out", "logout", "limit", "3"],
+          bullets: [
+            "Open Settings → Sessions to view all active devices, IP addresses, and last active times.",
+            "Sign out individual remote devices or use Sign Out All Other Devices.",
+            "Signing in on a 4th device automatically evicts the oldest active session.",
+          ],
+        },
+        {
+          id: "sessions-updates",
+          tab: "sessions",
+          title: "Updates & Support",
+          summary:
+            "Check for the latest Koda Term release and reach out for support.",
+          keywords: ["update", "version", "release", "support", "contact"],
+          bullets: [
+            "Open Settings → About → Check for Updates to see new versions and changelogs.",
+            "Visit kodahq.cloud for documentation, billing, and support.",
+          ],
+        },
+        {
+          id: "faq-shortcuts",
+          tab: "shortcuts",
+          title: "Keyboard Shortcuts",
+          summary: "Speed up your workflow with built-in keyboard shortcuts.",
+          keywords: ["keyboard", "shortcut", "hotkey", "cmd", "ctrl", "esc"],
+        },
+      ];
 
   const shortcuts = [
-    { label: "Open snippets palette", keys: `${mod}+P` },
-    { label: "Quick connect from Hosts search", keys: "Enter" },
-    { label: "Close modal / dialog", keys: "Esc" },
-    { label: "Reset SFTP pane split to 50/50", keys: "Double-click divider" },
+    { label: t("help.shortcut.palette"), keys: `${mod}+P` },
+    { label: t("help.shortcut.quickConnect"), keys: "Enter" },
+    { label: t("help.shortcut.closeModal"), keys: "Esc" },
+    { label: t("help.shortcut.resetSftp"), keys: t("help.shortcut.doubleClickDivider") },
   ];
 
   const q = searchQuery.trim().toLowerCase();
   const filteredTopics = q
     ? topics.filter(
-        (t) =>
-          t.title.toLowerCase().includes(q) ||
-          t.summary.toLowerCase().includes(q) ||
-          t.keywords.some((k) => k.toLowerCase().includes(q)) ||
-          t.bullets?.some((b) => b.toLowerCase().includes(q))
+        (topic) =>
+          topic.title.toLowerCase().includes(q) ||
+          topic.summary.toLowerCase().includes(q) ||
+          topic.keywords.some((k) => k.toLowerCase().includes(q)) ||
+          topic.bullets?.some((b) => b.toLowerCase().includes(q))
       )
-    : topics.filter((t) => t.tab === activeTab);
+    : topics.filter((topic) => topic.tab === activeTab);
 
   return (
     <div className="help-shell">
@@ -1418,8 +1542,8 @@ export function HelpPage() {
             <Icon name="help" size={18} />
           </div>
           <div>
-            <h1 className="help-title">Help &amp; Documentation</h1>
-            <p className="help-subtitle">Guides, shortcuts, and troubleshooting for Koda Term.</p>
+            <h1 className="help-title">{t("help.title")}</h1>
+            <p className="help-subtitle">{t("help.subtitle")}</p>
           </div>
         </div>
         <div className="help-search">
@@ -1428,14 +1552,14 @@ export function HelpPage() {
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search help topics..."
+            placeholder={t("help.searchPlaceholder")}
           />
           {searchQuery && (
             <button
               type="button"
               className="help-search-clear"
               onClick={() => setSearchQuery("")}
-              aria-label="Clear search"
+              aria-label={t("common.clearSearch")}
             >
               <Icon name="x" size={13} />
             </button>
@@ -1458,7 +1582,7 @@ export function HelpPage() {
                 }}
               >
                 <Icon name={tab.icon} size={15} />
-                <span>{tab.label}</span>
+                <span>{t(tab.labelKey)}</span>
               </button>
             );
           })}
@@ -1468,15 +1592,14 @@ export function HelpPage() {
           <div className="help-content-inner">
             {q && (
               <div className="help-results-count">
-                {filteredTopics.length} result{filteredTopics.length === 1 ? "" : "s"} for{" "}
-                <strong>"{searchQuery}"</strong>
+                {t("help.resultsCount", { count: filteredTopics.length, query: searchQuery })}
               </div>
             )}
 
             {filteredTopics.length === 0 ? (
               <div className="help-empty">
-                <div className="strong">No matching topics found</div>
-                <div className="muted">Try another keyword such as SSH, SFTP, session, or shortcut.</div>
+                <div className="strong">{t("help.emptyTitle")}</div>
+                <div className="muted">{t("help.emptySub")}</div>
               </div>
             ) : (
               filteredTopics.map((topic) => (

@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { useI18n } from "../i18n";
 import type { Folder, Host, HostAuthType, KeychainItem, Snippet } from "../types";
 import { uid } from "../types";
 import { Icon } from "./Icon";
@@ -45,14 +46,15 @@ function resolveInitialAuthType(initial?: Host): HostAuthType {
   return "keychain";
 }
 
-const AUTH_TYPE_OPTIONS: { value: HostAuthType; label: string }[] = [
-  { value: "keychain", label: "Keychain" },
-  { value: "password", label: "Password" },
-  { value: "private_key", label: "Private Key" },
-  { value: "identity_file", label: "Key File" },
+const AUTH_TYPE_OPTIONS: { value: HostAuthType; labelKey: string }[] = [
+  { value: "keychain", labelKey: "modal.auth.keychain" },
+  { value: "password", labelKey: "modal.auth.password" },
+  { value: "private_key", labelKey: "modal.auth.privateKey" },
+  { value: "identity_file", labelKey: "modal.auth.keyFile" },
 ];
 
 export function HostModal({ workspaceId, folders, keychainItems, initial, defaultFolderId, onClose, onSave }: HostModalProps) {
+  const { t } = useI18n();
   const [f, setF] = useState({
     name: initial?.name ?? "",
     host: initial?.host ?? "",
@@ -124,14 +126,14 @@ export function HostModal({ workspaceId, folders, keychainItems, initial, defaul
           });
         }}
       >
-        <h2>{initial ? "Edit host" : "New host"}</h2>
-        <div className="field"><label>Name</label><input autoFocus value={f.name} onChange={set("name")} placeholder="api-prod-1" /></div>
+        <h2>{initial ? t("modal.editHost") : t("modal.newHost")}</h2>
+        <div className="field"><label>{t("modal.name")}</label><input autoFocus value={f.name} onChange={set("name")} placeholder="api-prod-1" /></div>
         <div className="row2">
-          <div className="field" style={{ flex: 3 }}><label>Host / IP</label><input value={f.host} onChange={set("host")} placeholder="10.0.0.5" /></div>
-          <div className="field" style={{ flex: 1 }}><label>Port</label><input value={f.port} onChange={set("port")} /></div>
+          <div className="field" style={{ flex: 3 }}><label>{t("modal.hostIp")}</label><input value={f.host} onChange={set("host")} placeholder="10.0.0.5" /></div>
+          <div className="field" style={{ flex: 1 }}><label>{t("modal.port")}</label><input value={f.port} onChange={set("port")} /></div>
         </div>
         <div className="field">
-          <label>Authentication type</label>
+          <label>{t("modal.authType")}</label>
           <div className="kc-seg" style={{ gridTemplateColumns: "repeat(4, 1fr)" }}>
             {AUTH_TYPE_OPTIONS.map((opt) => (
               <button
@@ -140,21 +142,21 @@ export function HostModal({ workspaceId, folders, keychainItems, initial, defaul
                 className={`kc-seg-btn ${f.authType === opt.value ? "active" : ""}`}
                 onClick={() => setF((prev) => ({ ...prev, authType: opt.value }))}
               >
-                {opt.label}
+                {t(opt.labelKey)}
               </button>
             ))}
           </div>
         </div>
         {f.authType === "keychain" && (
           <div className="field">
-            <label>Keychain (reusable across hosts)</label>
+            <label>{t("modal.keychainLabel")}</label>
             <select value={f.keychainId} onChange={set("keychainId")}>
-              <option value="">(none — configure manually)</option>
+              <option value="">{t("modal.keychainNone")}</option>
               {keychainItems.map((kc) => (
                 <option key={kc.id} value={kc.id}>
                   {kc.kind === "private_key"
-                    ? `Key · ${kc.name}${kc.keyType ? ` (${kc.keyType})` : ""}`
-                    : `Identity · ${kc.name}${kc.username ? ` (${kc.username})` : ""}`}
+                    ? `${t("keychain.key")} · ${kc.name}${kc.keyType ? ` (${kc.keyType})` : ""}`
+                    : `${t("keychain.identities")} · ${kc.name}${kc.username ? ` (${kc.username})` : ""}`}
                 </option>
               ))}
             </select>
@@ -162,7 +164,7 @@ export function HostModal({ workspaceId, folders, keychainItems, initial, defaul
         )}
         <div className="row2">
           <div className="field" style={{ flex: 1 }}>
-            <label>User{selectedKeychain?.username ? " (from Keychain)" : ""}</label>
+            <label>{t("modal.user")}{selectedKeychain?.username ? ` ${t("modal.fromKeychain")}` : ""}</label>
             <input
               value={f.user}
               onChange={set("user")}
@@ -170,7 +172,7 @@ export function HostModal({ workspaceId, folders, keychainItems, initial, defaul
             />
           </div>
           <div className="field" style={{ flex: 1 }}>
-            <label>Group</label>
+            <label>{t("modal.group")}</label>
             <select value={f.folderId} onChange={set("folderId")}>
               <option value=""></option>
               {folderOptions(folders).map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
@@ -179,13 +181,13 @@ export function HostModal({ workspaceId, folders, keychainItems, initial, defaul
         </div>
         {f.authType === "password" && (
           <div className="field">
-            <label>Password</label>
+            <label>{t("modal.auth.password")}</label>
             <div className="kc-input-wrap">
               <input
                 type={showPass ? "text" : "password"}
                 value={f.password}
                 onChange={set("password")}
-                placeholder="SSH password"
+                placeholder={t("modal.sshPasswordPlaceholder")}
               />
               <button type="button" className="kc-input-eye" onClick={() => setShowPass((v) => !v)}>
                 <Icon name={showPass ? "eyeOff" : "eye"} size={15} />
@@ -197,9 +199,9 @@ export function HostModal({ workspaceId, folders, keychainItems, initial, defaul
           <>
             <div className="field">
               <div className="kc-field-head">
-                <label>Private key (PEM / OpenSSH)</label>
+                <label>{t("modal.privateKeyLabel")}</label>
                 <button type="button" className="btn sm" onClick={() => privFileRef.current?.click()}>
-                  <Icon name="upload" size={12} /> Import file
+                  <Icon name="upload" size={12} /> {t("modal.importFile")}
                 </button>
                 <input
                   ref={privFileRef}
@@ -217,13 +219,13 @@ export function HostModal({ workspaceId, folders, keychainItems, initial, defaul
               />
             </div>
             <div className="field">
-              <label>Passphrase (optional)</label>
+              <label>{t("modal.passphraseOptional")}</label>
               <div className="kc-input-wrap">
                 <input
                   type={showPassphrase ? "text" : "password"}
                   value={f.passphrase}
                   onChange={set("passphrase")}
-                  placeholder="Key passphrase"
+                  placeholder={t("modal.keyPassphrasePlaceholder")}
                 />
                 <button type="button" className="kc-input-eye" onClick={() => setShowPassphrase((v) => !v)}>
                   <Icon name={showPassphrase ? "eyeOff" : "eye"} size={15} />
@@ -234,13 +236,13 @@ export function HostModal({ workspaceId, folders, keychainItems, initial, defaul
         )}
         {f.authType === "identity_file" && (
           <div className="field">
-            <label>Identity file</label>
+            <label>{t("modal.identityFile")}</label>
             <input value={f.identity} onChange={set("identity")} placeholder="~/.ssh/id_ed25519" />
           </div>
         )}
         <div className="footer">
-          <button type="button" className="btn" onClick={onClose}>Cancel</button>
-          <button type="submit" className="btn primary" disabled={!valid}>Save</button>
+          <button type="button" className="btn" onClick={onClose}>{t("common.cancel")}</button>
+          <button type="submit" className="btn primary" disabled={!valid}>{t("common.save")}</button>
         </div>
       </form>
     </Overlay>
@@ -257,6 +259,7 @@ interface FolderModalProps {
 }
 
 export function FolderModal({ workspaceId, folders, initial, defaultParentId, onClose, onSave }: FolderModalProps) {
+  const { t } = useI18n();
   const [name, setName] = useState(initial?.name ?? "");
   const [parentId, setParentId] = useState(initial ? initial.parentId ?? "" : defaultParentId ?? "");
   const availableFolders = initial ? folders.filter((f) => f.id !== initial.id) : folders;
@@ -276,18 +279,18 @@ export function FolderModal({ workspaceId, folders, initial, defaultParentId, on
           }
         }}
       >
-        <h2>{initial ? "Edit group" : "New group"}</h2>
-        <div className="field"><label>Name</label><input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="Production" /></div>
+        <h2>{initial ? t("modal.editGroup") : t("modal.newGroup")}</h2>
+        <div className="field"><label>{t("modal.name")}</label><input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="Production" /></div>
         <div className="field">
-          <label>Group</label>
+          <label>{t("modal.group")}</label>
           <select value={parentId} onChange={(e) => setParentId(e.target.value)}>
             <option value=""></option>
             {folderOptions(availableFolders).map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
           </select>
         </div>
         <div className="footer">
-          <button type="button" className="btn" onClick={onClose}>Cancel</button>
-          <button type="submit" className="btn primary" disabled={!name.trim()}>{initial ? "Save" : "Create"}</button>
+          <button type="button" className="btn" onClick={onClose}>{t("common.cancel")}</button>
+          <button type="submit" className="btn primary" disabled={!name.trim()}>{initial ? t("common.save") : t("common.create")}</button>
         </div>
       </form>
     </Overlay>
@@ -295,14 +298,15 @@ export function FolderModal({ workspaceId, folders, initial, defaultParentId, on
 }
 
 export function ConfirmModal({ title, message, onClose, onConfirm }: { title: string; message: string; onClose: () => void; onConfirm: () => void }) {
+  const { t } = useI18n();
   return (
     <Overlay onClose={onClose}>
       <div className="modal">
         <h2>{title}</h2>
         <p className="muted">{message}</p>
         <div className="footer">
-          <button className="btn" onClick={onClose}>Cancel</button>
-          <button className="btn danger" autoFocus onClick={onConfirm}>Delete</button>
+          <button className="btn" onClick={onClose}>{t("common.cancel")}</button>
+          <button className="btn danger" autoFocus onClick={onConfirm}>{t("common.delete")}</button>
         </div>
       </div>
     </Overlay>
@@ -310,6 +314,7 @@ export function ConfirmModal({ title, message, onClose, onConfirm }: { title: st
 }
 
 export function Palette({ snippets, onClose, onRun }: { snippets: Snippet[]; onClose: () => void; onRun: (cmd: string) => void }) {
+  const { t } = useI18n();
   const [q, setQ] = useState("");
   const [sel, setSel] = useState(0);
   const items = snippets.filter((s) => (s.label + s.cmd).toLowerCase().includes(q.toLowerCase()));
@@ -318,7 +323,7 @@ export function Palette({ snippets, onClose, onRun }: { snippets: Snippet[]; onC
       <div className="modal palette">
         <input
           autoFocus
-          placeholder="Run a snippet…"
+          placeholder={t("modal.runSnippetPlaceholder")}
           value={q}
           onChange={(e) => { setQ(e.target.value); setSel(0); }}
           onKeyDown={(e) => {

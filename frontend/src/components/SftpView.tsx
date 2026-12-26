@@ -15,6 +15,7 @@ import {
   type SftpFileEntry,
 } from "../db";
 import type { Host } from "../types";
+import { useI18n } from "../i18n";
 import { ContextMenu, type ContextMenuItem } from "./ContextMenu";
 import { Icon } from "./Icon";
 import { ConfirmModal } from "./Modals";
@@ -147,6 +148,7 @@ function readSplitPct(): number {
 }
 
 export default function SftpView({ workspaceId, isActive }: Props) {
+  const { t } = useI18n();
   const [hosts, setHosts] = useState<Host[]>([]);
   const [left, setLeft] = useState<PaneState>(() => emptyPane({ kind: "local" }));
   const [splitPct, setSplitPct] = useState<number>(readSplitPct);
@@ -329,7 +331,7 @@ export default function SftpView({ workspaceId, isActive }: Props) {
     const src = srcSide === "left" ? left : right;
     const dst = dstSide === "left" ? left : right;
     if (src.target.kind === "none" || dst.target.kind === "none" || !dst.path) {
-      setNotice("Connect both panes before transferring files.");
+      setNotice(t("sftp.connectBothNotice"));
       window.setTimeout(() => setNotice(null), 2600);
       return;
     }
@@ -355,13 +357,13 @@ export default function SftpView({ workspaceId, isActive }: Props) {
         }
       }
       await loadDir(dstSide, dst.target, dst.path, false, { preserveView: true });
-      const dstLabel = dst.target.kind === "local" ? "Local" : dst.target.hostName;
+      const dstLabel = dst.target.kind === "local" ? t("common.local") : dst.target.hostName;
       if (lastErr) {
-        setNotice(`Copied ${copiedCount}/${items.length} to ${dstLabel}. Last error: ${lastErr}`);
+        setNotice(t("sftp.copiedPartial", { copied: copiedCount, total: items.length, target: dstLabel, err: lastErr }));
       } else if (items.length === 1) {
-        setNotice(`Copied "${items[0].name}" to ${dstLabel}`);
+        setNotice(t("sftp.copiedOne", { name: items[0].name, target: dstLabel }));
       } else {
-        setNotice(`Copied ${copiedCount} items to ${dstLabel}`);
+        setNotice(t("sftp.copiedMany", { count: copiedCount, target: dstLabel }));
       }
       window.setTimeout(() => setNotice(null), 2600);
     } finally {
@@ -481,11 +483,11 @@ export default function SftpView({ workspaceId, isActive }: Props) {
         className={pane.target.kind === "local" ? "sel" : ""}
         onClick={() => void selectTarget(side, { kind: "local" })}
       >
-        <Icon name="folder" size={14} /> Local
+        <Icon name="folder" size={14} /> {t("common.local")}
       </button>
       {hosts.length > 0 && <div className="sep" />}
       {hosts.length === 0 ? (
-        <div className="sftp-picker-empty muted">No saved hosts yet</div>
+        <div className="sftp-picker-empty muted">{t("sftp.noSavedHosts")}</div>
       ) : (
         hosts.map((h) => (
           <button
@@ -505,15 +507,15 @@ export default function SftpView({ workspaceId, isActive }: Props) {
         <>
           <div className="sep" />
           <button onClick={() => void disconnectPane(side)}>
-            <Icon name="x" size={14} /> Disconnect
+            <Icon name="x" size={14} /> {t("common.disconnect")}
           </button>
         </>
       )}
     </div>
   );
 
-  const leftTitle = left.target.kind === "local" ? "Local" : left.target.kind === "remote" ? left.target.hostName : "Select source";
-  const rightTitle = right.target.kind === "local" ? "Local" : right.target.kind === "remote" ? right.target.hostName : "Select host";
+  const leftTitle = left.target.kind === "local" ? t("common.local") : left.target.kind === "remote" ? left.target.hostName : t("sftp.selectSource");
+  const rightTitle = right.target.kind === "local" ? t("common.local") : right.target.kind === "remote" ? right.target.hostName : t("sftp.selectHost");
 
   const renderPane = (side: "left" | "right", pane: PaneState, other: PaneState, title: string) => {
     const canTransfer = pane.target.kind !== "none" && other.target.kind !== "none" && Boolean(other.path);
@@ -531,8 +533,8 @@ export default function SftpView({ workspaceId, isActive }: Props) {
             <div className="sftp-empty-icon">
               <FileIcon isDir />
             </div>
-            <h2>Connect to host</h2>
-            <p className="muted">Start by connecting to a saved host to manage your files with SFTP.</p>
+            <h2>{t("sftp.connectToHost")}</h2>
+            <p className="muted">{t("sftp.connectDesc")}</p>
             {pane.error && <div className="error-box sftp-error">{pane.error}</div>}
             <div className="sftp-select-wrap">
               <button
@@ -540,7 +542,7 @@ export default function SftpView({ workspaceId, isActive }: Props) {
                 disabled={pane.loading}
                 onClick={() => setPickerSide((s) => (s === side ? null : side))}
               >
-                {pane.loading ? "Connecting..." : "Select host"}
+                {pane.loading ? t("common.connecting") : t("sftp.selectHost")}
               </button>
               {pickerSide === side && renderHostPicker(side, pane)}
             </div>
@@ -570,7 +572,7 @@ export default function SftpView({ workspaceId, isActive }: Props) {
                 <Icon name="search" size={13} />
                 <input
                   autoFocus
-                  placeholder="Filter..."
+                  placeholder={t("sftp.filterPlaceholder")}
                   value={pane.filter}
                   onChange={(e) => setPane(side, (p) => ({ ...p, filter: e.target.value }))}
                 />
@@ -586,7 +588,7 @@ export default function SftpView({ workspaceId, isActive }: Props) {
                 className="sftp-tool-btn"
                 onClick={() => setPane(side, (p) => ({ ...p, showFilter: true }))}
               >
-                <Icon name="search" size={14} /> Filter
+                <Icon name="search" size={14} /> {t("sftp.filter")}
               </button>
             )}
 
@@ -595,7 +597,7 @@ export default function SftpView({ workspaceId, isActive }: Props) {
                 className="sftp-tool-btn"
                 onClick={() => setActionsSide((s) => (s === side ? null : side))}
               >
-                Actions{selectedEntries.length > 1 ? ` (${selectedEntries.length})` : ""} <Icon name="chevronDown" size={13} />
+                {t("sftp.actions")}{selectedEntries.length > 1 ? ` (${selectedEntries.length})` : ""} <Icon name="chevronDown" size={13} />
               </button>
               {actionsSide === side && (
                 <div className="dropdown sftp-actions-menu" ref={actionsRef}>
@@ -605,10 +607,10 @@ export default function SftpView({ workspaceId, isActive }: Props) {
                       void loadDir(side, pane.target, pane.path, false, { preserveView: true });
                     }}
                   >
-                    <Icon name="refresh" size={14} /> Refresh
+                    <Icon name="refresh" size={14} /> {t("common.refresh")}
                   </button>
                   <button onClick={() => handleMkdir(side)}>
-                    <Icon name="plus" size={14} /> New folder
+                    <Icon name="plus" size={14} /> {t("sftp.newFolder")}
                   </button>
                   {selectedEntries.length > 0 && canTransfer && (
                     <button
@@ -617,7 +619,25 @@ export default function SftpView({ workspaceId, isActive }: Props) {
                         void handleTransferMany(side, selectedEntries);
                       }}
                     >
-                      <Icon name="copy" size={14} /> Copy {selectedEntries.length > 1 ? `${selectedEntries.length} items ` : ""}to {other.target.kind === "local" ? "Local" : other.target.kind === "remote" ? other.target.hostName : "other pane"}
+                      <Icon name="copy" size={14} />{" "}
+                      {selectedEntries.length > 1
+                        ? t("sftp.copyManyTo", {
+                            count: selectedEntries.length,
+                            target:
+                              other.target.kind === "local"
+                                ? t("common.local")
+                                : other.target.kind === "remote"
+                                  ? other.target.hostName
+                                  : t("sftp.otherPane"),
+                          })
+                        : t("sftp.copyTo", {
+                            target:
+                              other.target.kind === "local"
+                                ? t("common.local")
+                                : other.target.kind === "remote"
+                                  ? other.target.hostName
+                                  : t("sftp.otherPane"),
+                          })}
                     </button>
                   )}
                   {singleSelected && (
@@ -627,7 +647,7 @@ export default function SftpView({ workspaceId, isActive }: Props) {
                         setRenameTarget({ side, entry: singleSelected, value: singleSelected.name });
                       }}
                     >
-                      <Icon name="edit" size={14} /> Rename
+                      <Icon name="edit" size={14} /> {t("common.rename")}
                     </button>
                   )}
                   {selectedEntries.length > 0 && (
@@ -637,7 +657,10 @@ export default function SftpView({ workspaceId, isActive }: Props) {
                         handleDeleteMany(side, selectedEntries);
                       }}
                     >
-                      <Icon name="trash" size={14} /> Delete {selectedEntries.length > 1 ? `${selectedEntries.length} selected` : "selected"}
+                      <Icon name="trash" size={14} />{" "}
+                      {selectedEntries.length > 1
+                        ? t("sftp.deleteSelectedMany", { count: selectedEntries.length })
+                        : t("sftp.deleteSelected")}
                     </button>
                   )}
                 </div>
@@ -649,7 +672,7 @@ export default function SftpView({ workspaceId, isActive }: Props) {
         <div className="sftp-breadcrumb-bar">
           <button
             className="sftp-nav-btn"
-            title="Back"
+            title={t("common.back")}
             disabled={pane.history.length === 0}
             onClick={() => {
               const prev = pane.history[pane.history.length - 1];
@@ -689,10 +712,10 @@ export default function SftpView({ workspaceId, isActive }: Props) {
           <table className="sftp-table">
             <thead>
               <tr>
-                <th>Name</th>
-                <th>Date Modified</th>
-                <th>Size</th>
-                <th>Kind</th>
+                <th>{t("sftp.col.name")}</th>
+                <th>{t("sftp.col.dateModified")}</th>
+                <th>{t("sftp.col.size")}</th>
+                <th>{t("sftp.col.kind")}</th>
                 <th style={{ width: 64 }} />
               </tr>
             </thead>
@@ -710,11 +733,11 @@ export default function SftpView({ workspaceId, isActive }: Props) {
               </tr>
               {pane.loading ? (
                 <tr>
-                  <td colSpan={5} className="muted sftp-status-cell">Loading...</td>
+                  <td colSpan={5} className="muted sftp-status-cell">{t("common.loading")}</td>
                 </tr>
               ) : filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="muted sftp-status-cell">Folder is empty</td>
+                  <td colSpan={5} className="muted sftp-status-cell">{t("sftp.folderEmpty")}</td>
                 </tr>
               ) : (
                 filtered.map((entry) => (
@@ -747,7 +770,7 @@ export default function SftpView({ workspaceId, isActive }: Props) {
                       {canTransfer && (
                         <button
                           className="icon-btn"
-                          title={side === "left" ? "Copy to right pane" : "Copy to left pane"}
+                          title={side === "left" ? t("sftp.copyRight") : t("sftp.copyLeft")}
                           disabled={transferring === entry.path}
                           onClick={(e) => {
                             e.stopPropagation();
@@ -759,7 +782,7 @@ export default function SftpView({ workspaceId, isActive }: Props) {
                       )}
                       <button
                         className="icon-btn danger"
-                        title="Delete"
+                        title={t("common.delete")}
                         onClick={(e) => {
                           e.stopPropagation();
                           void handleDelete(side, entry);
@@ -791,7 +814,7 @@ export default function SftpView({ workspaceId, isActive }: Props) {
         onDoubleClick={() => setSplitPct(SFTP_SPLIT_DEFAULT)}
         role="separator"
         aria-orientation="vertical"
-        aria-label="Resize SFTP panes"
+        aria-label={t("sftp.resizePanes")}
       />
       {renderPane("right", right, left, rightTitle)}
       {notice && <div className="sftp-toast">{notice}</div>}
@@ -799,17 +822,17 @@ export default function SftpView({ workspaceId, isActive }: Props) {
         <ConfirmModal
           title={
             confirmDelete.entries.length > 1
-              ? `Delete ${confirmDelete.entries.length} items`
+              ? t("sftp.deleteManyItems", { count: confirmDelete.entries.length })
               : confirmDelete.entries[0]?.isDir
-                ? "Delete folder"
-                : "Delete file"
+                ? t("sftp.deleteFolder")
+                : t("sftp.deleteFile")
           }
           message={
             confirmDelete.entries.length > 1
-              ? `Delete ${confirmDelete.entries.length} selected items? This action cannot be undone.`
+              ? t("sftp.confirmDeleteMany", { count: confirmDelete.entries.length })
               : confirmDelete.entries[0]?.isDir
-                ? `Delete folder "${confirmDelete.entries[0].name}" and its contents?`
-                : `Delete "${confirmDelete.entries[0]?.name ?? ""}"?`
+                ? t("sftp.confirmDeleteFolder", { name: confirmDelete.entries[0].name })
+                : t("sftp.confirmDeleteFile", { name: confirmDelete.entries[0]?.name ?? "" })
           }
           onClose={() => setConfirmDelete(null)}
           onConfirm={() => void executeDelete()}
@@ -825,9 +848,9 @@ export default function SftpView({ workspaceId, isActive }: Props) {
               void executeRename();
             }}
           >
-            <h2>Rename {renameTarget.entry.isDir ? "folder" : "file"}</h2>
+            <h2>{renameTarget.entry.isDir ? t("sftp.renameFolder") : t("sftp.renameFile")}</h2>
             <div className="field">
-              <label>New name</label>
+              <label>{t("sftp.newName")}</label>
               <input
                 autoFocus
                 value={renameTarget.value}
@@ -835,8 +858,8 @@ export default function SftpView({ workspaceId, isActive }: Props) {
               />
             </div>
             <div className="footer">
-              <button type="button" className="btn" onClick={() => setRenameTarget(null)}>Cancel</button>
-              <button type="submit" className="btn primary" disabled={!renameTarget.value.trim()}>Rename</button>
+              <button type="button" className="btn" onClick={() => setRenameTarget(null)}>{t("common.cancel")}</button>
+              <button type="submit" className="btn primary" disabled={!renameTarget.value.trim()}>{t("common.rename")}</button>
             </div>
           </form>
         </div>
@@ -851,9 +874,9 @@ export default function SftpView({ workspaceId, isActive }: Props) {
               void executeMkdir();
             }}
           >
-            <h2>New folder</h2>
+            <h2>{t("sftp.newFolder")}</h2>
             <div className="field">
-              <label>Folder name</label>
+              <label>{t("sftp.folderName")}</label>
               <input
                 autoFocus
                 placeholder="new-folder"
@@ -862,8 +885,8 @@ export default function SftpView({ workspaceId, isActive }: Props) {
               />
             </div>
             <div className="footer">
-              <button type="button" className="btn" onClick={() => setMkdirTarget(null)}>Cancel</button>
-              <button type="submit" className="btn primary" disabled={!mkdirTarget.value.trim()}>Create</button>
+              <button type="button" className="btn" onClick={() => setMkdirTarget(null)}>{t("common.cancel")}</button>
+              <button type="submit" className="btn primary" disabled={!mkdirTarget.value.trim()}>{t("common.create")}</button>
             </div>
           </form>
         </div>
@@ -873,7 +896,7 @@ export default function SftpView({ workspaceId, isActive }: Props) {
         const pane = side === "left" ? left : right;
         const other = side === "left" ? right : left;
         const canCopy = pane.target.kind !== "none" && other.target.kind !== "none" && Boolean(other.path);
-        const otherName = other.target.kind === "local" ? "Local" : other.target.kind === "remote" ? other.target.hostName : "another pane";
+        const otherName = other.target.kind === "local" ? t("common.local") : other.target.kind === "remote" ? other.target.hostName : t("sftp.otherPane");
         const items: ContextMenuItem[] = [];
         if (ctxMenu.entry) {
           const entry = ctxMenu.entry;
@@ -884,7 +907,9 @@ export default function SftpView({ workspaceId, isActive }: Props) {
           const isMulti = targets.length > 1;
           items.push(
             {
-              label: isMulti ? `Copy ${targets.length} items to ${otherName}` : `Copy to ${otherName}`,
+              label: isMulti
+                ? t("sftp.copyManyTo", { count: targets.length, target: otherName })
+                : t("sftp.copyTo", { target: otherName }),
               icon: "copy",
               disabled: !canCopy,
               onClick: () => void handleTransferMany(side, targets),
@@ -892,13 +917,13 @@ export default function SftpView({ workspaceId, isActive }: Props) {
           );
           if (!isMulti) {
             items.push({
-              label: "Rename",
+              label: t("common.rename"),
               icon: "edit",
               onClick: () => setRenameTarget({ side, entry, value: entry.name }),
             });
           }
           items.push({
-            label: isMulti ? `Delete ${targets.length} items` : "Delete",
+            label: isMulti ? t("sftp.deleteManyItems", { count: targets.length }) : t("common.delete"),
             icon: "trash",
             danger: true,
             separatorBefore: true,
@@ -907,13 +932,13 @@ export default function SftpView({ workspaceId, isActive }: Props) {
         }
         items.push(
           {
-            label: "Refresh",
+            label: t("common.refresh"),
             icon: "refresh",
             separatorBefore: items.length > 0,
             onClick: () => void loadDir(side, pane.target, pane.path, false, { preserveView: true }),
           },
           {
-            label: "New folder",
+            label: t("sftp.newFolder"),
             icon: "plus",
             onClick: () => handleMkdir(side),
           },

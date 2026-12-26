@@ -15,6 +15,7 @@ import {
   type VoucherValidation,
 } from "../billing";
 import { openDownloadURL } from "../update";
+import { useI18n } from "../i18n";
 import { Icon } from "./Icon";
 
 interface Props {
@@ -43,6 +44,15 @@ function formatPeriod(period?: string, days?: number): string {
 }
 
 export default function UpgradeModal({ isPro, workspaceId, onClose, onUpgraded, onInvoiceChanged }: Props) {
+  const { t } = useI18n();
+  const formatPeriodLabel = (period?: string, days?: number): string => {
+    if (!period) return days ? t("upg.period.days", { days }) : t("inv.col.plan");
+    const lower = period.toLowerCase();
+    if (lower === "monthly") return t("upg.period.monthly");
+    if (lower === "yearly" || lower === "annual") return t("upg.period.yearly");
+    if (lower === "quarterly") return t("upg.period.quarterly");
+    return formatPeriod(period, days);
+  };
   const [plans, setPlans] = useState<Plan[]>([]);
   const [selectedPricing, setSelectedPricing] = useState<PlanPricing | null>(null);
   const [voucherCode, setVoucherCode] = useState("");
@@ -197,7 +207,7 @@ export default function UpgradeModal({ isPro, workspaceId, onClose, onUpgraded, 
       const res = await validateVoucher(voucherCode.trim(), activePlan.id, selectedPricing.id);
       setVoucherResult(res);
       if (!res.valid) {
-        setError(res.message || "Invalid voucher code.");
+        setError(res.message || t("upg.invalidVoucher"));
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
@@ -224,13 +234,13 @@ export default function UpgradeModal({ isPro, workspaceId, onClose, onUpgraded, 
 
       const totalAmt = inv.amount > 0 ? inv.amount : inv.price;
       if (totalAmt <= 0 || inv.status?.toLowerCase() === "paid") {
-        setSuccessMsg("Koda Term Pro is now active on your account!");
+        setSuccessMsg(t("upg.activeMsg"));
         await onUpgraded();
         return;
       }
 
       if (!selectedMethod) {
-        setError("Please select a payment method.");
+        setError(t("upg.selectMethodError"));
         return;
       }
       const tx = await createPaymentTransaction(inv.id, selectedMethod);
@@ -249,11 +259,11 @@ export default function UpgradeModal({ isPro, workspaceId, onClose, onUpgraded, 
     try {
       const st = await checkPaymentStatus(invoice.id);
       if (st.isPaid || st.status?.toLowerCase() === "paid") {
-        setSuccessMsg("Payment received! Koda Term Pro is now active.");
+        setSuccessMsg(t("upg.paidMsg"));
         onInvoiceChanged?.();
         await onUpgraded();
       } else if (st.status?.toLowerCase() === "expired" || st.status?.toLowerCase() === "cancelled") {
-        setError(`Invoice status: ${st.status}.`);
+        setError(t("upg.invoiceStatus", { status: st.status }));
         onInvoiceChanged?.();
       }
     } catch (err) {
@@ -309,10 +319,10 @@ export default function UpgradeModal({ isPro, workspaceId, onClose, onUpgraded, 
       <div className="modal upg-modal" onMouseDown={(e) => e.stopPropagation()}>
         <div className="upg-head">
           <div>
-            <h2>{isPro ? "Extend Koda Term Pro" : "Upgrade to Koda Term Pro"}</h2>
-            <p className="muted">Choose a plan and complete your payment directly inside Koda Term.</p>
+            <h2>{isPro ? t("upg.extendTitle") : t("upg.upgradeTitle")}</h2>
+            <p className="muted">{t("upg.subtitle")}</p>
           </div>
-          <button type="button" className="icon-btn" onClick={onClose} aria-label="Close">
+          <button type="button" className="icon-btn" onClick={onClose} aria-label={t("common.close")}>
             <Icon name="x" size={16} />
           </button>
         </div>
@@ -324,28 +334,28 @@ export default function UpgradeModal({ isPro, workspaceId, onClose, onUpgraded, 
           <div className="upg-done">
             <Icon name="award" size={32} />
             <div className="strong">{successMsg}</div>
-            <button type="button" className="btn primary" onClick={onClose}>Done</button>
+            <button type="button" className="btn primary" onClick={onClose}>{t("common.done")}</button>
           </div>
         ) : invoice && paymentTx ? (
           <div className="upg-payment-box">
             <div className="upg-pay-summary">
               <div>
-                <div className="muted">Invoice ID</div>
+                <div className="muted">{t("inv.col.id")}</div>
                 <code className="mono">{invoice.id}</code>
               </div>
               <div style={{ textAlign: "right" }}>
-                <div className="muted">Total Payment</div>
+                <div className="muted">{t("upg.totalPayment")}</div>
                 <strong className="mono">{formatIDR(Number(paymentTx.amount || grandTotal))}</strong>
               </div>
             </div>
 
             {paymentTx.vaNumber && (
               <div className="upg-va-card">
-                <div className="muted">Virtual Account Number</div>
+                <div className="muted">{t("upg.vaNumber")}</div>
                 <div className="upg-va-row">
                   <code className="mono upg-va-num">{paymentTx.vaNumber}</code>
                   <button type="button" className="btn sm" onClick={() => copyValue("va", paymentTx.vaNumber)}>
-                    <Icon name="copy" size={12} /> {copiedKey === "va" ? "Copied" : "Copy"}
+                    <Icon name="copy" size={12} /> {copiedKey === "va" ? t("common.copied") : t("common.copy")}
                   </button>
                 </div>
               </div>
@@ -353,11 +363,11 @@ export default function UpgradeModal({ isPro, workspaceId, onClose, onUpgraded, 
 
             {paymentTx.qrString && (
               <div className="upg-va-card">
-                <div className="muted">QRIS Payload</div>
+                <div className="muted">{t("upg.qrisPayload")}</div>
                 <div className="upg-va-row">
                   <code className="mono" style={{ fontSize: 11, wordBreak: "break-all" }}>{paymentTx.qrString}</code>
                   <button type="button" className="btn sm" onClick={() => copyValue("qr", paymentTx.qrString)}>
-                    <Icon name="copy" size={12} /> {copiedKey === "qr" ? "Copied" : "Copy"}
+                    <Icon name="copy" size={12} /> {copiedKey === "qr" ? t("common.copied") : t("common.copy")}
                   </button>
                 </div>
               </div>
@@ -365,7 +375,7 @@ export default function UpgradeModal({ isPro, workspaceId, onClose, onUpgraded, 
 
             <div className="upg-pay-actions">
               <button type="button" className="btn" disabled={busy} onClick={() => void handleCancel()}>
-                Cancel Invoice
+                {t("upg.cancelInvoice")}
               </button>
               <div style={{ display: "flex", gap: 8 }}>
                 {paymentTx.paymentUrl && (
@@ -374,7 +384,7 @@ export default function UpgradeModal({ isPro, workspaceId, onClose, onUpgraded, 
                     className="btn"
                     onClick={() => void openDownloadURL("", paymentTx.paymentUrl)}
                   >
-                    Open Payment Page
+                    {t("upg.openPaymentPage")}
                   </button>
                 )}
                 <button
@@ -383,15 +393,15 @@ export default function UpgradeModal({ isPro, workspaceId, onClose, onUpgraded, 
                   disabled={checking}
                   onClick={() => void handleCheckStatus()}
                 >
-                  <Icon name="refresh" size={13} /> {checking ? "Checking..." : "Check Status"}
+                  <Icon name="refresh" size={13} /> {checking ? t("settings.about.checking") : t("upg.checkStatus")}
                 </button>
               </div>
             </div>
           </div>
         ) : loadingPlans ? (
-          <div className="upg-loading muted">Loading available plans...</div>
+          <div className="upg-loading muted">{t("upg.loadingPlans")}</div>
         ) : paidPlans.length === 0 ? (
-          <div className="upg-loading muted">No subscription plans are currently available for Koda Term.</div>
+          <div className="upg-loading muted">{t("upg.noPlans")}</div>
         ) : (
           <div className="upg-body">
             {/* Plan & billing period selector */}
@@ -424,7 +434,7 @@ export default function UpgradeModal({ isPro, workspaceId, onClose, onUpgraded, 
                       className={`upg-plan-tab ${effectiveTab === "free" ? "active" : ""}`}
                       onClick={() => handleSelectTab("free")}
                     >
-                      Free
+                      {t("upg.tabFree")}
                     </button>
                     {proOpts.length > 0 && (
                       <button
@@ -432,7 +442,7 @@ export default function UpgradeModal({ isPro, workspaceId, onClose, onUpgraded, 
                         className={`upg-plan-tab ${effectiveTab === "pro" ? "active" : ""}`}
                         onClick={() => handleSelectTab("pro")}
                       >
-                        Pro
+                        {t("upg.tabPro")}
                       </button>
                     )}
                     {bundleOpts.length > 0 && (
@@ -441,15 +451,15 @@ export default function UpgradeModal({ isPro, workspaceId, onClose, onUpgraded, 
                         className={`upg-plan-tab ${effectiveTab === "all" ? "active" : ""}`}
                         onClick={() => handleSelectTab("all")}
                       >
-                        All Products
+                        {t("upg.tabAll")}
                       </button>
                     )}
                   </div>
                   {effectiveTab === "free" ? (
                     <div className="upg-plan-card" style={{ gap: 10 }}>
                       <div className="upg-plan-top">
-                        <span className="strong">{freePlan?.name || "Free"}</span>
-                        <span className="upg-disc-badge">FREE</span>
+                        <span className="strong">{freePlan?.name || t("upg.tabFree")}</span>
+                        <span className="upg-disc-badge">{t("settings.users.planFree")}</span>
                       </div>
                       <div className="upg-plan-price">
                         <span className="mono strong">Rp 0</span>
@@ -458,9 +468,9 @@ export default function UpgradeModal({ isPro, workspaceId, onClose, onUpgraded, 
                         {(freePlan?.features && freePlan.features.length > 0
                           ? freePlan.features
                           : [
-                              "Unlimited local SSH hosts & workspaces",
-                              "Built-in SFTP & keychain manager",
-                              "Basic terminal themes & snippets",
+                              t("upg.defaultFreeFeat1"),
+                              t("upg.defaultFreeFeat2"),
+                              t("upg.defaultFreeFeat3"),
                             ]
                         ).map((feat) => (
                           <li key={feat}>
@@ -475,7 +485,7 @@ export default function UpgradeModal({ isPro, workspaceId, onClose, onUpgraded, 
                         onClick={onClose}
                         style={{ marginTop: 4, width: "100%", justifyContent: "center" }}
                       >
-                        {isPro ? "Close" : "Continue with Free"}
+                        {isPro ? t("common.close") : t("upg.continueFree")}
                       </button>
                     </div>
                   ) : (
@@ -495,7 +505,7 @@ export default function UpgradeModal({ isPro, workspaceId, onClose, onUpgraded, 
                           onClick={() => handleSelectPlanCard(pr)}
                         >
                           <div className="upg-plan-top">
-                            <span className="strong">{plan.name} · {formatPeriod(pr.billingPeriod, pr.durationDays)}</span>
+                            <span className="strong">{plan.name} · {formatPeriodLabel(pr.billingPeriod, pr.durationDays)}</span>
                             {pct > 0 && <span className="upg-disc-badge">-{pct}%</span>}
                           </div>
                           <div className="upg-plan-price">
@@ -503,7 +513,7 @@ export default function UpgradeModal({ isPro, workspaceId, onClose, onUpgraded, 
                             {orig > disc && <span className="mono upg-orig-price">{formatIDR(orig)}</span>}
                           </div>
                           {pr.durationDays > 0 && (
-                            <div className="muted" style={{ fontSize: 11 }}>{pr.durationDays} days access</div>
+                            <div className="muted" style={{ fontSize: 11 }}>{t("upg.daysAccess", { days: pr.durationDays })}</div>
                           )}
                         </button>
                       );
@@ -531,7 +541,7 @@ export default function UpgradeModal({ isPro, workspaceId, onClose, onUpgraded, 
             <div className="upg-voucher-row">
               <input
                 type="text"
-                placeholder="Voucher code (optional)"
+                placeholder={t("upg.voucherPlaceholder")}
                 value={voucherCode}
                 disabled={busy || Boolean(voucherResult?.valid)}
                 onChange={(e) => setVoucherCode(e.target.value.toUpperCase())}
@@ -547,7 +557,7 @@ export default function UpgradeModal({ isPro, workspaceId, onClose, onUpgraded, 
                     setError("");
                   }}
                 >
-                  Delete
+                  {t("common.delete")}
                 </button>
               ) : (
                 <button
@@ -556,33 +566,32 @@ export default function UpgradeModal({ isPro, workspaceId, onClose, onUpgraded, 
                   disabled={busy || !voucherCode.trim() || !selectedPricing}
                   onClick={() => void handleApplyVoucher()}
                 >
-                  Apply
+                  {t("common.apply")}
                 </button>
               )}
             </div>
             {voucherResult?.valid && (
               <div className="ws-notice ws-notice-ok" style={{ marginTop: -4 }}>
-                {isTrialVoucher ? (
-                  <>
-                    Voucher <b>{voucherResult.code}</b> applied — Free{" "}
-                    <b>{trialDays > 0 ? `${trialDays} days` : "trial"}</b>
-                  </>
-                ) : (
-                  <>
-                    Voucher <b>{voucherResult.code}</b> applied (-{formatIDR(voucherDiscountAmount)})
-                  </>
-                )}
+                {isTrialVoucher
+                  ? t("upg.voucherTrialApplied", {
+                      code: voucherResult.code,
+                      trial: trialDays > 0 ? t("upg.period.days", { days: trialDays }) : t("upg.freeTrialShort").toLowerCase(),
+                    })
+                  : t("upg.voucherDiscountApplied", {
+                      code: voucherResult.code,
+                      amount: formatIDR(voucherDiscountAmount),
+                    })}
               </div>
             )}
 
             {/* Payment methods */}
             {selectedAmount > 0 && (
               <div className="field">
-                <label>Payment method</label>
+                <label>{t("upg.paymentMethod")}</label>
                 {loadingMethods ? (
-                  <div className="muted" style={{ fontSize: 12 }}>Loading payment methods...</div>
+                  <div className="muted" style={{ fontSize: 12 }}>{t("upg.loadingMethods")}</div>
                 ) : groupedMethods.length === 0 ? (
-                  <div className="muted" style={{ fontSize: 12 }}>No payment methods available.</div>
+                  <div className="muted" style={{ fontSize: 12 }}>{t("upg.noMethods")}</div>
                 ) : (
                   <div className="upg-methods">
                     {groupedMethods.map((g) => (
@@ -614,7 +623,7 @@ export default function UpgradeModal({ isPro, workspaceId, onClose, onUpgraded, 
                                   <span className="upg-method-name">{pm.paymentName || pm.paymentMethod}</span>
                                 </span>
                                 <span className="muted mono" style={{ fontSize: 11, flexShrink: 0 }}>
-                                  {fee > 0 ? `+${formatIDR(fee)}` : "Free"}
+                                  {fee > 0 ? `+${formatIDR(fee)}` : t("common.free")}
                                 </span>
                               </button>
                             );
@@ -643,15 +652,14 @@ export default function UpgradeModal({ isPro, workspaceId, onClose, onUpgraded, 
                 }}
               >
                 <div style={{ fontSize: 12.5, color: "#fcd34d" }}>
-                  Selecting a plan will remove your applied voucher{" "}
-                  <b>{voucherResult?.code || voucherCode.trim().toUpperCase()}</b>. Continue?
+                  {t("upg.switchPlanWarning", { code: voucherResult?.code || voucherCode.trim().toUpperCase() })}
                 </div>
                 <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
                   <button type="button" className="btn sm" onClick={() => setPendingPricing(null)}>
-                    Keep Voucher
+                    {t("upg.keepVoucher")}
                   </button>
                   <button type="button" className="btn sm primary" onClick={confirmSwitchPlan}>
-                    Remove &amp; Select Plan
+                    {t("upg.removeSelectPlan")}
                   </button>
                 </div>
               </div>
@@ -661,39 +669,39 @@ export default function UpgradeModal({ isPro, workspaceId, onClose, onUpgraded, 
             {isTrialVoucher ? (
               <div className="upg-summary">
                 <div className="upg-sum-row total">
-                  <span>Free Trial</span>
+                  <span>{t("upg.freeTrial")}</span>
                   <span style={{ color: "#34d399" }}>
-                    Free {trialDays > 0 ? `${trialDays} days` : "trial"}
+                    {trialDays > 0 ? t("upg.freeDays", { days: trialDays }) : t("upg.freeTrialShort")}
                   </span>
                 </div>
               </div>
             ) : (
               <div className="upg-summary">
                 <div className="upg-sum-row">
-                  <span className="muted">Subtotal</span>
+                  <span className="muted">{t("upg.subtotal")}</span>
                   <span className="mono">{formatIDR(hasDirectDiscount ? baseAmount : originalPrice || baseAmount)}</span>
                 </div>
                 {voucherDiscountAmount > 0 && (
                   <div className="upg-sum-row">
-                    <span className="muted">Voucher discount</span>
+                    <span className="muted">{t("upg.voucherDiscount")}</span>
                     <span className="mono" style={{ color: "#34d399" }}>-{formatIDR(voucherDiscountAmount)}</span>
                   </div>
                 )}
                 {paymentFee > 0 && (
                   <div className="upg-sum-row">
-                    <span className="muted">Payment fee</span>
+                    <span className="muted">{t("upg.paymentFee")}</span>
                     <span className="mono">{formatIDR(paymentFee)}</span>
                   </div>
                 )}
                 <div className="upg-sum-row total">
-                  <span>Total</span>
+                  <span>{t("upg.total")}</span>
                   <span className="mono">{formatIDR(grandTotal)}</span>
                 </div>
               </div>
             )}
 
             <div className="footer">
-              <button type="button" className="btn" onClick={onClose}>Cancel</button>
+              <button type="button" className="btn" onClick={onClose}>{t("common.cancel")}</button>
               <button
                 type="button"
                 className="btn primary"
@@ -701,12 +709,12 @@ export default function UpgradeModal({ isPro, workspaceId, onClose, onUpgraded, 
                 onClick={() => void handleCheckout()}
               >
                 {busy
-                  ? "Processing..."
+                  ? t("common.processing")
                   : isTrialVoucher
-                    ? "Activate Free Trial"
+                    ? t("upg.activateFreeTrial")
                     : selectedAmount <= 0
-                      ? "Activate Plan"
-                      : "Continue to Payment"}
+                      ? t("upg.activatePlan")
+                      : t("upg.continuePayment")}
               </button>
             </div>
           </div>

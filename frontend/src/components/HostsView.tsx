@@ -14,6 +14,7 @@ import {
   updateHost,
 } from "../db";
 import { Folder, Host, KeychainItem, Snippet, Status, Tab, uid } from "../types";
+import { useI18n } from "../i18n";
 import { ContextMenu } from "./ContextMenu";
 import { Icon } from "./Icon";
 import { ConfirmModal, FolderModal, HostModal, Palette } from "./Modals";
@@ -56,6 +57,7 @@ function parseQuickConnect(raw: string): { host: string; user: string; port: num
 }
 
 export default function HostsView({ workspaceId, snippets, themeId, isPro, isActive, paletteOpen, onPaletteClose }: Props) {
+  const { t } = useI18n();
   const [folders, setFolders] = useState<Folder[]>([]);
   const [hosts, setHosts] = useState<Host[]>([]);
   const [keychainItems, setKeychainItems] = useState<KeychainItem[]>([]);
@@ -332,7 +334,7 @@ export default function HostsView({ workspaceId, snippets, themeId, isPro, isAct
               onClick={() => setActiveTab(null)}
             >
               <Icon name="server" size={14} />
-              <span>Hosts</span>
+              <span>{t("nav.hosts")}</span>
             </div>
             {tabs.map((t) => (
               <div
@@ -374,14 +376,14 @@ export default function HostsView({ workspaceId, snippets, themeId, isPro, isAct
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder='Find a host or type "ssh user@hostname -p port" to connect...'
+            placeholder={t("hosts.searchPlaceholder")}
           />
           {search && (
             <button
               type="button"
               className="icon-btn"
               onClick={() => setSearch("")}
-              title="Clear search"
+              title={t("common.clearSearch")}
             >
               <Icon name="x" size={14} />
             </button>
@@ -391,27 +393,27 @@ export default function HostsView({ workspaceId, snippets, themeId, isPro, isAct
             className="btn sm"
             disabled={!parseQuickConnect(search)}
           >
-            Connect
+            {t("hosts.connect")}
           </button>
         </form>
 
         <div className="explorer-actions">
           <div className="explorer-actions-left">
             <button className="btn primary sm" onClick={() => setHostModal({ folderId: currentFolderId })}>
-              <Icon name="plus" size={14} /> New host
+              <Icon name="plus" size={14} /> {t("hosts.newHost")}
             </button>
             <button className="btn sm" onClick={() => setFolderModal({ parentId: currentFolderId })}>
-              <Icon name="folder" size={14} /> New group
+              <Icon name="folder" size={14} /> {t("hosts.newGroup")}
             </button>
             <button className="btn sm" onClick={() => openTab(null)}>
-              <Icon name="terminal" size={14} /> Terminal
+              <Icon name="terminal" size={14} /> {t("hosts.terminal")}
             </button>
           </div>
 
           {!isSearching && breadcrumbs.length > 0 && (
             <div className="explorer-crumbs">
               <button type="button" className="crumb" onClick={() => setCurrentFolderId(null)}>
-                Hosts
+                {t("nav.hosts")}
               </button>
               {breadcrumbs.map((b, idx) => (
                 <span key={b.id} className="crumb-wrap">
@@ -435,24 +437,24 @@ export default function HostsView({ workspaceId, snippets, themeId, isPro, isAct
               <div className="explorer-empty-icon">
                 <Icon name="server" size={26} />
               </div>
-              <h2>Create host</h2>
-              <p className="muted">Save your connection details as hosts to connect in one click.</p>
+              <h2>{t("hosts.createHost")}</h2>
+              <p className="muted">{t("hosts.createHostDesc")}</p>
               <form className="explorer-empty-form" onSubmit={handleEmptyCreate}>
                 <input
                   value={quickHost}
                   onChange={(e) => setQuickHost(e.target.value)}
-                  placeholder="Type IP or Hostname"
+                  placeholder={t("hosts.quickHostPlaceholder")}
                 />
                 <div className="explorer-empty-actions">
                   <button type="submit" className="btn primary">
-                    <Icon name="plus" size={14} /> New host
+                    <Icon name="plus" size={14} /> {t("hosts.newHost")}
                   </button>
                   <button
                     type="button"
                     className="btn"
                     onClick={() => setFolderModal({ parentId: currentFolderId })}
                   >
-                    <Icon name="folder" size={14} /> New group
+                    <Icon name="folder" size={14} /> {t("hosts.newGroup")}
                   </button>
                 </div>
               </form>
@@ -460,10 +462,10 @@ export default function HostsView({ workspaceId, snippets, themeId, isPro, isAct
           ) : isSearching ? (
             <section className="explorer-section">
               <div className="explorer-section-title">
-                Search results ({visibleHosts.length})
+                {t("hosts.searchResults", { count: visibleHosts.length })}
               </div>
               {visibleHosts.length === 0 ? (
-                <div className="muted">No hosts match &ldquo;{search.trim()}&rdquo;.</div>
+                <div className="muted">{t("hosts.noMatches", { query: search.trim() })}</div>
               ) : (
                 <div className="explorer-grid">
                   {visibleHosts.map((h) => {
@@ -500,7 +502,7 @@ export default function HostsView({ workspaceId, snippets, themeId, isPro, isAct
                         </div>
                         <div className="ex-card-actions">
                           <button
-                            title="Edit"
+                            title={t("common.edit")}
                             onClick={(e) => {
                               e.stopPropagation();
                               setHostModal({ host: h, folderId: h.folderId });
@@ -509,7 +511,7 @@ export default function HostsView({ workspaceId, snippets, themeId, isPro, isAct
                             <Icon name="edit" size={13} />
                           </button>
                           <button
-                            title="Delete"
+                            title={t("common.delete")}
                             onClick={(e) => {
                               e.stopPropagation();
                               setConfirm({ kind: "host", host: h });
@@ -529,14 +531,14 @@ export default function HostsView({ workspaceId, snippets, themeId, isPro, isAct
               <div className="explorer-empty-icon">
                 <Icon name="folder" size={24} />
               </div>
-              <h2>Empty group</h2>
-              <p className="muted">Add a host or sub-group inside this group.</p>
+              <h2>{t("hosts.emptyGroup")}</h2>
+              <p className="muted">{t("hosts.emptyGroupDesc")}</p>
               <div className="explorer-empty-actions">
                 <button className="btn primary" onClick={() => setHostModal({ folderId: currentFolderId })}>
-                  <Icon name="plus" size={14} /> New host
+                  <Icon name="plus" size={14} /> {t("hosts.newHost")}
                 </button>
                 <button className="btn" onClick={() => setFolderModal({ parentId: currentFolderId })}>
-                  <Icon name="folder" size={14} /> New group
+                  <Icon name="folder" size={14} /> {t("hosts.newGroup")}
                 </button>
               </div>
             </div>
@@ -544,7 +546,7 @@ export default function HostsView({ workspaceId, snippets, themeId, isPro, isAct
             <>
               {visibleGroups.length > 0 && (
                 <section className="explorer-section">
-                  <div className="explorer-section-title">Groups</div>
+                  <div className="explorer-section-title">{t("hosts.groups")}</div>
                   <div className="explorer-grid">
                     {visibleGroups.map((g) => {
                       const count = countHostsInFolder(g.id);
@@ -565,12 +567,12 @@ export default function HostsView({ workspaceId, snippets, themeId, isPro, isAct
                           <div className="ex-card-meta">
                             <div className="ex-card-name truncate">{g.name}</div>
                             <div className="ex-card-sub">
-                              {count} {count === 1 ? "Host" : "Hosts"}
+                              {count} {count === 1 ? t("hosts.hostSingular") : t("hosts.hostPlural")}
                             </div>
                           </div>
                           <div className="ex-card-actions">
                             <button
-                              title="New sub-group"
+                              title={t("hosts.newSubGroup")}
                               onClick={(e) => {
                                 e.stopPropagation();
                                 setFolderModal({ parentId: g.id });
@@ -579,7 +581,7 @@ export default function HostsView({ workspaceId, snippets, themeId, isPro, isAct
                               <Icon name="folder" size={13} />
                             </button>
                             <button
-                              title="New host here"
+                              title={t("hosts.newHostHere")}
                               onClick={(e) => {
                                 e.stopPropagation();
                                 setHostModal({ folderId: g.id });
@@ -588,7 +590,7 @@ export default function HostsView({ workspaceId, snippets, themeId, isPro, isAct
                               <Icon name="plus" size={13} />
                             </button>
                             <button
-                              title="Delete group"
+                              title={t("hosts.deleteGroup")}
                               onClick={(e) => {
                                 e.stopPropagation();
                                 setConfirm({ kind: "folder", folder: g });
@@ -606,7 +608,7 @@ export default function HostsView({ workspaceId, snippets, themeId, isPro, isAct
 
               {visibleHosts.length > 0 && (
                 <section className="explorer-section">
-                  <div className="explorer-section-title">Hosts</div>
+                  <div className="explorer-section-title">{t("hosts.hosts")}</div>
                   <div className="explorer-grid">
                     {visibleHosts.map((h) => {
                       const kc = h.keychainId ? keychainMap.get(h.keychainId) : undefined;
@@ -642,7 +644,7 @@ export default function HostsView({ workspaceId, snippets, themeId, isPro, isAct
                           </div>
                           <div className="ex-card-actions">
                             <button
-                              title="Edit"
+                              title={t("common.edit")}
                               onClick={(e) => {
                                 e.stopPropagation();
                                 setHostModal({ host: h, folderId: h.folderId });
@@ -651,7 +653,7 @@ export default function HostsView({ workspaceId, snippets, themeId, isPro, isAct
                               <Icon name="edit" size={13} />
                             </button>
                             <button
-                              title="Delete"
+                              title={t("common.delete")}
                               onClick={(e) => {
                                 e.stopPropagation();
                                 setConfirm({ kind: "host", host: h });
@@ -674,15 +676,15 @@ export default function HostsView({ workspaceId, snippets, themeId, isPro, isAct
       {/* Mounted terminal tabs (kept alive when switching back to Hosts explorer) */}
       <div className="workspace" style={{ display: showingExplorer ? "none" : "flex" }}>
         <div className="panes-wrap">
-          {tabs.map((t) => (
-            <div key={t.id} className={`tabview ${t.id === activeTab ? "visible" : ""}`}>
-              <div className={`panes ${t.dir}`}>
-                {t.panes.map((p) => {
+          {tabs.map((tTab) => (
+            <div key={tTab.id} className={`tabview ${tTab.id === activeTab ? "visible" : ""}`}>
+              <div className={`panes ${tTab.dir}`}>
+                {tTab.panes.map((p) => {
                   const paneStatus = status[p.id] ?? "idle";
                   return (
                     <div
                       key={p.id}
-                      className={`pane ${t.focused === p.id && t.panes.length > 1 ? "focused" : ""}`}
+                      className={`pane ${tTab.focused === p.id && tTab.panes.length > 1 ? "focused" : ""}`}
                     >
                       <TerminalPane
                         paneId={p.id}
@@ -690,17 +692,17 @@ export default function HostsView({ workspaceId, snippets, themeId, isPro, isAct
                         themeId={themeId}
                         isPro={isPro}
                         snippets={snippets}
-                        visible={t.id === activeTab}
-                        focused={t.focused === p.id}
+                        visible={tTab.id === activeTab}
+                        focused={tTab.focused === p.id}
                         onStatus={onStatus}
-                        onFocus={() => focusPane(t.id, p.id)}
+                        onFocus={() => focusPane(tTab.id, p.id)}
                         register={register}
                       />
                       {paneStatus === "connecting" && (
                         <div className="term-loading" role="status" aria-live="polite">
                           <div className="term-spinner" />
                           <div className="term-loading-title">
-                            {p.host ? `Connecting to ${p.host.name}...` : "Starting terminal..."}
+                            {p.host ? t("hosts.connectingTo", { name: p.host.name }) : t("hosts.startingTerminal")}
                           </div>
                           {p.host && (
                             <div className="term-loading-sub mono">
@@ -719,8 +721,8 @@ export default function HostsView({ workspaceId, snippets, themeId, isPro, isAct
         {sftp && (
           <aside className="sftp">
             <h3>SFTP</h3>
-            <div>Integrated file transfer is coming soon.</div>
-            <div className="dropzone">Drop files here to upload</div>
+            <div>{t("hosts.sftpComingSoon")}</div>
+            <div className="dropzone">{t("hosts.dropFiles")}</div>
           </aside>
         )}
       </div>
@@ -755,7 +757,7 @@ export default function HostsView({ workspaceId, snippets, themeId, isPro, isAct
             ctxMenu.target.kind === "host"
               ? [
                   {
-                    label: "Edit",
+                    label: t("common.edit"),
                     icon: "edit",
                     onClick: () => {
                       const h = (ctxMenu.target as { kind: "host"; host: Host }).host;
@@ -763,7 +765,7 @@ export default function HostsView({ workspaceId, snippets, themeId, isPro, isAct
                     },
                   },
                   {
-                    label: "Delete",
+                    label: t("common.delete"),
                     icon: "trash",
                     danger: true,
                     separatorBefore: true,
@@ -775,7 +777,7 @@ export default function HostsView({ workspaceId, snippets, themeId, isPro, isAct
                 ]
               : [
                   {
-                    label: "Edit",
+                    label: t("common.edit"),
                     icon: "edit",
                     onClick: () => {
                       const g = (ctxMenu.target as { kind: "folder"; folder: Folder }).folder;
@@ -783,7 +785,7 @@ export default function HostsView({ workspaceId, snippets, themeId, isPro, isAct
                     },
                   },
                   {
-                    label: "Delete",
+                    label: t("common.delete"),
                     icon: "trash",
                     danger: true,
                     separatorBefore: true,
@@ -798,11 +800,11 @@ export default function HostsView({ workspaceId, snippets, themeId, isPro, isAct
       )}
       {confirm && (
         <ConfirmModal
-          title={`Delete ${confirm.kind === "folder" ? "group" : "host"}`}
+          title={confirm.kind === "folder" ? t("hosts.deleteGroup") : t("hosts.deleteHost")}
           message={
             confirm.kind === "host"
-              ? `Delete "${confirm.host.name}"?`
-              : `Delete group "${confirm.folder.name}" and everything inside it?`
+              ? t("hosts.confirmDeleteHost", { name: confirm.host.name })
+              : t("hosts.confirmDeleteGroup", { name: confirm.folder.name })
           }
           onClose={() => setConfirm(null)}
           onConfirm={doDelete}
