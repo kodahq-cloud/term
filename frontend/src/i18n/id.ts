@@ -81,7 +81,7 @@ export const id: Record<string, string> = {
   "settings.tab.appearance": "Tampilan",
   "settings.tab.sessions": "Sesi",
   "settings.tab.users": "Pengguna",
-  "settings.tab.about": "Tentang",
+  "settings.tab.about": "Versi",
 
   // Settings: Appearance & Language
   "settings.language.title": "Bahasa",
@@ -171,8 +171,8 @@ export const id: Record<string, string> = {
   "settings.users.connectGoogle": "Hubungkan Google",
   "settings.users.connectGithub": "Hubungkan GitHub",
 
-  // Settings: About
-  "settings.about.title": "Tentang Koda Term",
+  // Settings: Version
+  "settings.about.title": "Versi & Pembaruan",
   "settings.about.desc": "Klien terminal SSH yang cepat dan minimalis",
   "settings.about.checkUpdates": "Periksa Pembaruan",
   "settings.about.checking": "Memeriksa...",
@@ -181,6 +181,13 @@ export const id: Record<string, string> = {
   "settings.about.released": "Dirilis: {date}",
   "settings.about.downloadUpdate": "Unduh Pembaruan",
   "settings.about.opening": "Membuka...",
+  "settings.about.startupTitle": "Periksa pembaruan secara otomatis saat startup",
+  "settings.about.startupDesc": "Saat diaktifkan, Koda Term otomatis memeriksa versi terbaru ketika dibuka dan menampilkan modal pembaruan jika ditemukan.",
+  "settings.about.periodicTitle": "Periksa pembaruan secara berkala (setiap 10 menit)",
+  "settings.about.periodicDesc": "Saat diaktifkan, Koda Term memeriksa versi terbaru setiap 10 menit selama aplikasi terbuka.",
+  "settings.about.enabled": "Aktif",
+  "settings.about.disabled": "Nonaktif",
+  "settings.about.later": "Nanti",
 
   // Hosts View
   "hosts.searchPlaceholder": "Cari host atau ketik \"ssh user@hostname -p port\" untuk terhubung...",

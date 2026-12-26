@@ -81,7 +81,7 @@ export const en: Record<string, string> = {
   "settings.tab.appearance": "Appearance",
   "settings.tab.sessions": "Sessions",
   "settings.tab.users": "Users",
-  "settings.tab.about": "About",
+  "settings.tab.about": "Version",
 
   // Settings: Appearance & Language
   "settings.language.title": "Language",
@@ -171,8 +171,8 @@ export const en: Record<string, string> = {
   "settings.users.connectGoogle": "Connect Google",
   "settings.users.connectGithub": "Connect GitHub",
 
-  // Settings: About
-  "settings.about.title": "About Koda Term",
+  // Settings: Version
+  "settings.about.title": "Version & Updates",
   "settings.about.desc": "Fast, minimal SSH terminal client",
   "settings.about.checkUpdates": "Check for Updates",
   "settings.about.checking": "Checking...",
@@ -181,6 +181,13 @@ export const en: Record<string, string> = {
   "settings.about.released": "Released: {date}",
   "settings.about.downloadUpdate": "Download Update",
   "settings.about.opening": "Opening...",
+  "settings.about.startupTitle": "Check for updates automatically on startup",
+  "settings.about.startupDesc": "When enabled, Koda Term automatically checks for a newer version when opened and displays an update prompt modal if one is found.",
+  "settings.about.periodicTitle": "Check for updates periodically (every 10 minutes)",
+  "settings.about.periodicDesc": "When enabled, Koda Term checks for a newer version every 10 minutes while the app is open.",
+  "settings.about.enabled": "Enabled",
+  "settings.about.disabled": "Disabled",
+  "settings.about.later": "Later",
 
   // Hosts View
   "hosts.searchPlaceholder": "Find a host or type \"ssh user@hostname -p port\" to connect...",

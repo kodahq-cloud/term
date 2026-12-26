@@ -21,7 +21,11 @@ import type { User } from "../types";
 import {
   checkForUpdate,
   getAppInfo,
+  getCheckUpdatesOnStartup,
+  getCheckUpdatesPeriodically,
   openDownloadURL,
+  setCheckUpdatesOnStartup,
+  setCheckUpdatesPeriodically,
   type AppInfo,
   type UpdateInfo,
 } from "../update";
@@ -151,6 +155,9 @@ export default function SettingsView({
   const [sessionsError, setSessionsError] = useState("");
   const [revokingId, setRevokingId] = useState<string | null>(null);
   const [revokingAll, setRevokingAll] = useState(false);
+
+  const [checkStartup, setCheckStartup] = useState<boolean>(() => getCheckUpdatesOnStartup());
+  const [checkPeriodic, setCheckPeriodic] = useState<boolean>(() => getCheckUpdatesPeriodically());
 
   // User profile state
   const [name, setName] = useState(user.name ?? "");
@@ -1278,6 +1285,44 @@ export default function SettingsView({
                     </div>
                   </div>
                 )}
+
+                <div className="about-divider" />
+
+                <div className="about-pref-card">
+                  <div>
+                    <div className="about-pref-title">{t("settings.about.startupTitle")}</div>
+                    <div className="about-pref-desc">{t("settings.about.startupDesc")}</div>
+                  </div>
+                  <button
+                    type="button"
+                    className={`about-toggle-btn ${checkStartup ? "enabled" : ""}`}
+                    onClick={() => {
+                      const next = !checkStartup;
+                      setCheckStartup(next);
+                      setCheckUpdatesOnStartup(next);
+                    }}
+                  >
+                    {checkStartup ? t("settings.about.enabled") : t("settings.about.disabled")}
+                  </button>
+                </div>
+
+                <div className="about-pref-card">
+                  <div>
+                    <div className="about-pref-title">{t("settings.about.periodicTitle")}</div>
+                    <div className="about-pref-desc">{t("settings.about.periodicDesc")}</div>
+                  </div>
+                  <button
+                    type="button"
+                    className={`about-toggle-btn ${checkPeriodic ? "enabled" : ""}`}
+                    onClick={() => {
+                      const next = !checkPeriodic;
+                      setCheckPeriodic(next);
+                      setCheckUpdatesPeriodically(next);
+                    }}
+                  >
+                    {checkPeriodic ? t("settings.about.enabled") : t("settings.about.disabled")}
+                  </button>
+                </div>
               </div>
             )}
           </div>

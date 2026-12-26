@@ -549,7 +549,38 @@ kbd { font-family: var(--font-mono); background: var(--koda-surface); border: 1p
 .theme-sub { font-size: 11.5px; color: var(--koda-muted); }
 
 /* About & Update panel */
-.about-panel { display: flex; flex-direction: column; gap: 12px; max-width: 560px; }
+.about-panel { display: flex; flex-direction: column; gap: 12px; }
+.about-divider { height: 1px; background: var(--koda-border); margin: 4px 0; }
+.about-pref-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 16px;
+  border: 1px solid var(--koda-border);
+  border-radius: 12px;
+  background: var(--koda-bg);
+}
+.about-pref-title { font-size: 13px; font-weight: 600; color: var(--koda-text); }
+.about-pref-desc { font-size: 11.5px; color: var(--koda-muted); margin-top: 2px; line-height: 1.45; }
+.about-toggle-btn {
+  flex-shrink: 0;
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--koda-border);
+  background: var(--koda-surface);
+  color: var(--koda-muted);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+.about-toggle-btn:hover { color: var(--koda-text); }
+.about-toggle-btn.enabled {
+  background: rgba(16, 185, 129, 0.16);
+  border-color: #10b981;
+  color: #6ee7b7;
+}
 .about-card,
 .about-update-card {
   border: 1px solid var(--koda-border);
@@ -594,7 +625,7 @@ kbd { font-family: var(--font-mono); background: var(--koda-surface); border: 1p
 }
 
 /* Sessions panel inside Settings */
-.sessions-panel { display: flex; flex-direction: column; gap: 14px; max-width: 640px; }
+.sessions-panel { display: flex; flex-direction: column; gap: 14px; }
 .sessions-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .sessions-sub { font-size: 12.5px; color: var(--koda-muted); }
 .sessions-refresh-btn { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; }

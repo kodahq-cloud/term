@@ -15,6 +15,14 @@ import { LANGUAGE_STORAGE_KEY, normalizeLanguage, useI18n } from "./i18n";
 import { isProActive, pullWorkspace, pushWorkspace, syncWorkspaces } from "./sync";
 import { DEFAULT_THEME_ID, THEME_STORAGE_KEY } from "./themes";
 import { DEFAULT_SNIPPETS, Nav, Session, Snippet, Workspace, uid } from "./types";
+import {
+  checkForUpdate,
+  getCheckUpdatesOnStartup,
+  getCheckUpdatesPeriodically,
+  openDownloadURL,
+  UPDATE_PREFS_EVENT,
+  type UpdateInfo,
+} from "./update";
 
 const ACTIVE_WS_KEY = "koda-term.active-workspace";
 const PLAN_PROMPT_SEEN_KEY = "koda-term.plan-prompt-seen";
@@ -22,7 +30,7 @@ const AUTO_PUSH_DEBOUNCE_MS = 2000;
 const AUTO_PULL_INTERVAL_MS = 60_000;
 
 export default function App() {
-  const { setLanguage } = useI18n();
+  const { t, setLanguage } = useI18n();
   const [session, setSession] = useState<Session | null | undefined>(undefined); // undefined = restoring
   const [nav, setNav] = useState<Nav>("hosts");
   const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
@@ -31,6 +39,10 @@ export default function App() {
   const [palette, setPalette] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [upgradeOpen, setUpgradeOpen] = useState(false);
+  const [availableUpdate, setAvailableUpdate] = useState<UpdateInfo | null>(null);
+  const [updateModalOpen, setUpdateModalOpen] = useState(false);
+  const [downloadingUpdate, setDownloadingUpdate] = useState(false);
+  const [checkUpdatesPeriodically, setCheckUpdatesPeriodicallyState] = useState<boolean>(() => getCheckUpdatesPeriodically());
   const [invoiceRefreshKey, setInvoiceRefreshKey] = useState(0);
   const [themeId, setThemeId] = useState<string>(() => localStorage.getItem(THEME_STORAGE_KEY) ?? DEFAULT_THEME_ID);
 
@@ -42,6 +54,44 @@ export default function App() {
 
   workspacesRef.current = workspaces;
   activeWsRef.current = activeWs;
+
+  useEffect(() => {
+    const onPrefsChanged = () => setCheckUpdatesPeriodicallyState(getCheckUpdatesPeriodically());
+    window.addEventListener(UPDATE_PREFS_EVENT, onPrefsChanged);
+    return () => window.removeEventListener(UPDATE_PREFS_EVENT, onPrefsChanged);
+  }, []);
+
+  useEffect(() => {
+    const timer = setTimeout(async () => {
+      if (!getCheckUpdatesOnStartup()) return;
+      try {
+        const info = await checkForUpdate();
+        if (info?.hasUpdate) {
+          setAvailableUpdate(info);
+          setUpdateModalOpen(true);
+        }
+      } catch {
+        // ignore offline/background errors
+      }
+    }, 1500);
+    return () => clearTimeout(timer);
+  }, []);
+
+  useEffect(() => {
+    if (!checkUpdatesPeriodically) return;
+    const interval = setInterval(async () => {
+      try {
+        const info = await checkForUpdate();
+        if (info?.hasUpdate) {
+          setAvailableUpdate(info);
+          setUpdateModalOpen(true);
+        }
+      } catch {
+        // ignore offline/background errors
+      }
+    }, 10 * 60 * 1000);
+    return () => clearInterval(interval);
+  }, [checkUpdatesPeriodically]);
 
   const refreshWorkspaces = useCallback(async () => {
     const ws = await listWorkspaces();
@@ -312,6 +362,57 @@ export default function App() {
             setInvoiceRefreshKey((k) => k + 1);
           }}
         />
+      )}
+      {updateModalOpen && availableUpdate && (
+        <div
+          className="overlay"
+          style={{ alignItems: "center", paddingTop: 0 }}
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setUpdateModalOpen(false);
+          }}
+        >
+          <div className="modal" role="dialog" aria-modal="true" style={{ width: "min(520px, calc(100vw - 32px))" }}>
+            <h2>
+              {t("settings.about.updateAvailable", {
+                version: availableUpdate.latestVersion.startsWith("v")
+                  ? availableUpdate.latestVersion
+                  : `v${availableUpdate.latestVersion}`,
+              })}
+            </h2>
+            {availableUpdate.releaseTitle && (
+              <div className="about-update-sub" style={{ marginBottom: 10 }}>
+                {availableUpdate.releaseTitle}
+              </div>
+            )}
+            {availableUpdate.releaseNotes && (
+              <pre className="about-changelog" style={{ maxHeight: 240, overflowY: "auto", marginBottom: 12 }}>
+                {availableUpdate.releaseNotes}
+              </pre>
+            )}
+            <div className="footer">
+              <button type="button" className="btn" onClick={() => setUpdateModalOpen(false)}>
+                {t("settings.about.later")}
+              </button>
+              {availableUpdate.downloadUrl && (
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  disabled={downloadingUpdate}
+                  onClick={async () => {
+                    setDownloadingUpdate(true);
+                    try {
+                      await openDownloadURL(availableUpdate.downloadId, availableUpdate.downloadUrl);
+                    } finally {
+                      setDownloadingUpdate(false);
+                    }
+                  }}
+                >
+                  {downloadingUpdate ? t("settings.about.opening") : t("settings.about.downloadUpdate")}
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );
