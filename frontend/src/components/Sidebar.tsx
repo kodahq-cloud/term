@@ -13,7 +13,7 @@ interface Props {
   onCreateWorkspace: (name: string) => void;
 }
 
-const ITEMS: { id: Nav; labelKey: string; icon: IconName }[] = [
+export const NAV_ITEMS: { id: Nav; labelKey: string; icon: IconName }[] = [
   { id: "hosts", labelKey: "nav.hosts", icon: "server" },
   { id: "sftp", labelKey: "nav.sftp", icon: "sftp" },
   { id: "keychain", labelKey: "nav.keychain", icon: "key" },
@@ -136,7 +136,7 @@ export default function Sidebar({ nav, onNav, workspaces, activeId, onSelectWork
       </div>
 
       <nav className="nav">
-        {ITEMS.map((i) => (
+        {NAV_ITEMS.map((i) => (
           <button key={i.id} className={`nav-item ${nav === i.id ? "active" : ""}`} onClick={() => onNav(i.id)}>
             <Icon name={i.icon} size={18} />
             <span>{t(i.labelKey)}</span>

@@ -5,6 +5,7 @@ import { useI18n } from "../i18n";
 import type { Session } from "../types";
 import RecoveryCodeModal from "./RecoveryCodeModal";
 import TopBar from "./TopBar";
+import { isMobile } from "./WindowControls";
 
 interface Props {
   onSuccess: (s: Session) => void;
@@ -199,8 +200,8 @@ export default function Login({ onSuccess }: Props) {
   };
 
   return (
-    <div className="shell">
-      <TopBar session={null} onSearch={() => {}} onLogout={() => {}} />
+    <div className={isMobile ? "shell mobile" : "shell"}>
+      {!isMobile && <TopBar session={null} onSearch={() => {}} onLogout={() => {}} />}
       <div className="ka-login-page">
         <div className="ka-login-glow" />
         {view === "register" ? (

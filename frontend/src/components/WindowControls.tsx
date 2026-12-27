@@ -5,7 +5,19 @@ import { System, Window } from "@wailsio/runtime";
 export const dragStyle = { "--wails-draggable": "drag" } as CSSProperties;
 export const noDragStyle = { "--wails-draggable": "no-drag" } as CSSProperties;
 
+export const isMobile = (() => {
+  try {
+    if (System?.IsMobile?.() || System?.IsAndroid?.() || System?.IsIOS?.()) return true;
+    if (System?.IsMac?.() || System?.IsLinux?.() || System?.IsWindows?.()) return false;
+  } catch {
+    // fallback to navigator
+  }
+  const ua = `${navigator.userAgent} ${navigator.platform}`;
+  return /Android|iPhone|iPad|iPod/i.test(ua);
+})();
+
 export const isMac = (() => {
+  if (isMobile) return false;
   try {
     if (System?.IsMac?.()) return true;
     if (System?.IsLinux?.() || System?.IsWindows?.()) return false;
@@ -17,6 +29,7 @@ export const isMac = (() => {
 })();
 
 export const controlsOnLeft = (() => {
+  if (isMobile) return false;
   try {
     if (System?.IsMac?.() || System?.IsLinux?.()) return true;
     if (System?.IsWindows?.()) return false;

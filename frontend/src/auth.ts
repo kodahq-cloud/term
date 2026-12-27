@@ -43,7 +43,65 @@ export async function resendOTP(email: string): Promise<string> {
   return callService<string>(`${AUTH}.ResendOTP`, email);
 }
 
+type NativeGoogleWindow = Window & {
+  wails?: {
+    googleSignIn?: (callbackId: string, serverClientId: string) => void;
+  };
+  _kodaGoogleSignInCallback?: (callbackId: string, idToken: string | null, error: string | null) => void;
+};
+
+function requestNativeGoogleIdToken(serverClientId: string): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const win = window as NativeGoogleWindow;
+    const bridge = win.wails?.googleSignIn;
+    if (!bridge) {
+      reject(new Error("Native Google Sign-In bridge is unavailable."));
+      return;
+    }
+    const callbackId = `gsignin_${Date.now()}_${Math.random().toString(36).slice(2)}`;
+    const prev = win._kodaGoogleSignInCallback;
+    const timer = window.setTimeout(() => {
+      win._kodaGoogleSignInCallback = prev;
+      reject(new Error("Google sign-in timed out."));
+    }, 120_000);
+
+    win._kodaGoogleSignInCallback = (id, idToken, error) => {
+      if (id !== callbackId) {
+        prev?.(id, idToken, error);
+        return;
+      }
+      window.clearTimeout(timer);
+      win._kodaGoogleSignInCallback = prev;
+      if (error === "CANCELLED") {
+        reject(new Error("Google sign-in cancelled."));
+        return;
+      }
+      if (error || !idToken) {
+        reject(new Error(error || "Failed to obtain Google ID token."));
+        return;
+      }
+      resolve(idToken);
+    };
+
+    try {
+      bridge.call(win.wails, callbackId, serverClientId);
+    } catch (err) {
+      window.clearTimeout(timer);
+      win._kodaGoogleSignInCallback = prev;
+      reject(err instanceof Error ? err : new Error(String(err)));
+    }
+  });
+}
+
 export async function oauthLogin(provider: "google" | "github"): Promise<Session> {
+  const win = window as NativeGoogleWindow;
+  if (provider === "google" && typeof win.wails?.googleSignIn === "function") {
+    const serverClientId = await callService<string>(`${AUTH}.GetGoogleWebClientID`);
+    const idToken = await requestNativeGoogleIdToken(serverClientId);
+    const user = await callService<User>(`${AUTH}.OAuthLoginWithIDToken`, "google", idToken);
+    localStorage.setItem(EMAIL_KEY, user.email);
+    return { user };
+  }
   const user = await callService<User>(`${AUTH}.OAuthLogin`, provider);
   localStorage.setItem(EMAIL_KEY, user.email);
   return { user };

@@ -10,10 +10,11 @@ import SnippetsView from "./components/SnippetsView";
 import Login from "./components/Login";
 import { HelpPage, InvoicesPage, WorkspacePage } from "./components/Pages";
 import SettingsView from "./components/SettingsView";
+import BottomNav from "./components/BottomNav";
 import Sidebar from "./components/Sidebar";
 import TopBar from "./components/TopBar";
 import UpgradeModal from "./components/UpgradeModal";
-import { isMac } from "./components/WindowControls";
+import { isMac, isMobile } from "./components/WindowControls";
 import { FORCE_LOGOUT_EVENT } from "./lib/wails";
 import { LANGUAGE_STORAGE_KEY, normalizeLanguage, useI18n } from "./i18n";
 import { isProActive, pullWorkspace, pushWorkspace, syncWorkspaces } from "./sync";
@@ -291,24 +292,28 @@ export default function App() {
   const active = workspaces.find((w) => w.id === activeWs);
 
   return (
-    <div className="shell">
-      <TopBar
-        session={session}
-        onSearch={() => { setNav("hosts"); setPalette(true); }}
-        onOpenSettings={() => setSettingsOpen(true)}
-        onOpenHelp={() => setNav("help")}
-        onOpenUpgrade={() => setUpgradeOpen(true)}
-        onLogout={logout}
-      />
-      <div className="body">
-        <Sidebar
-          nav={nav}
-          onNav={setNav}
-          workspaces={workspaces}
-          activeId={activeWs}
-          onSelectWorkspace={(id) => { setActiveWs(id); setNav("hosts"); }}
-          onCreateWorkspace={createWorkspace}
+    <div className={isMobile ? "shell mobile" : "shell"}>
+      {!isMobile && (
+        <TopBar
+          session={session}
+          onSearch={() => { setNav("hosts"); setPalette(true); }}
+          onOpenSettings={() => setSettingsOpen(true)}
+          onOpenHelp={() => setNav("help")}
+          onOpenUpgrade={() => setUpgradeOpen(true)}
+          onLogout={logout}
         />
+      )}
+      <div className="body">
+        {!isMobile && (
+          <Sidebar
+            nav={nav}
+            onNav={setNav}
+            workspaces={workspaces}
+            activeId={activeWs}
+            onSelectWorkspace={(id) => { setActiveWs(id); setNav("hosts"); }}
+            onCreateWorkspace={createWorkspace}
+          />
+        )}
         <main className="content">
           {/* Kept mounted so open terminals survive switching menus */}
           <div className="view" style={{ display: nav === "hosts" ? "flex" : "none" }}>
@@ -360,6 +365,21 @@ export default function App() {
           {nav === "help" && <HelpPage />}
         </main>
       </div>
+      {isMobile && (
+        <BottomNav
+          nav={nav}
+          onNav={setNav}
+          session={session}
+          workspaces={workspaces}
+          activeId={activeWs}
+          onSelectWorkspace={(id) => { setActiveWs(id); setNav("hosts"); }}
+          onCreateWorkspace={createWorkspace}
+          onSearch={() => { setNav("hosts"); setPalette(true); }}
+          onOpenSettings={() => setSettingsOpen(true)}
+          onOpenUpgrade={() => setUpgradeOpen(true)}
+          onLogout={logout}
+        />
+      )}
       {settingsOpen && (
         <SettingsView
           user={session.user}

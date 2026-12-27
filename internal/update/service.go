@@ -17,6 +17,7 @@ import (
 	platformv1 "github.com/kodahq-cloud/proto/gen/go/platform/v1"
 	"github.com/kodahq-cloud/term/internal/auth"
 	"github.com/kodahq-cloud/term/internal/version"
+	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
 const productCode = "term"
@@ -218,6 +219,9 @@ func generateRandomHexID() string {
 func openBrowser(rawURL string) error {
 	var cmd *exec.Cmd
 	switch runtime.GOOS {
+	case "android", "ios":
+		application.Mobile.OpenURL(rawURL)
+		return nil
 	case "windows":
 		cmd = exec.Command("rundll32", "url.dll,FileProtocolHandler", rawURL)
 	case "darwin":

@@ -52,9 +52,21 @@ import androidx.biometric.BiometricManager;
 import androidx.biometric.BiometricPrompt;
 import androidx.core.app.NotificationCompat;
 import androidx.core.content.ContextCompat;
+import androidx.credentials.Credential;
+import androidx.credentials.CredentialManager;
+import androidx.credentials.CredentialManagerCallback;
+import androidx.credentials.CustomCredential;
+import androidx.credentials.GetCredentialRequest;
+import androidx.credentials.GetCredentialResponse;
+import androidx.credentials.exceptions.GetCredentialCancellationException;
+import androidx.credentials.exceptions.GetCredentialException;
+import androidx.credentials.exceptions.NoCredentialException;
 import androidx.fragment.app.FragmentActivity;
 import androidx.security.crypto.EncryptedSharedPreferences;
 import androidx.security.crypto.MasterKey;
+
+import com.google.android.libraries.identity.googleid.GetGoogleIdOption;
+import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -1416,5 +1428,79 @@ public class WailsBridge {
     /** Dialog button callback that no-ops once the Go side is gone. */
     private void dialogCallback(int callbackID, int buttonIndex) {
         if (initialized) nativeDialogCallback(callbackID, buttonIndex);
+    }
+
+    /** Callback for native in-app Google Sign-In (Credential Manager). */
+    public interface GoogleSignInCallback {
+        void onResult(String idToken, String error);
+    }
+
+    /**
+     * Launch native Google Sign-In bottom sheet inside the app (no external browser).
+     * Returns the Google ID token on success via callback.
+     */
+    public void googleSignIn(final String serverClientId, final GoogleSignInCallback callback) {
+        if (serverClientId == null || serverClientId.trim().isEmpty()) {
+            callback.onResult(null, "Google Web Client ID is not configured.");
+            return;
+        }
+        mainHandler.post(() -> {
+            try {
+                CredentialManager credentialManager = CredentialManager.create(activity);
+                GetGoogleIdOption googleIdOption = new GetGoogleIdOption.Builder()
+                        .setFilterByAuthorizedAccounts(false)
+                        .setServerClientId(serverClientId.trim())
+                        .setAutoSelectEnabled(false)
+                        .build();
+                GetCredentialRequest request = new GetCredentialRequest.Builder()
+                        .addCredentialOption(googleIdOption)
+                        .build();
+
+                credentialManager.getCredentialAsync(
+                        activity,
+                        request,
+                        null,
+                        ContextCompat.getMainExecutor(activity),
+                        new CredentialManagerCallback<GetCredentialResponse, GetCredentialException>() {
+                            @Override
+                            public void onResult(GetCredentialResponse response) {
+                                Credential credential = response.getCredential();
+                                if (credential instanceof CustomCredential
+                                        && GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL.equals(credential.getType())) {
+                                    try {
+                                        GoogleIdTokenCredential googleCred = GoogleIdTokenCredential.createFrom(credential.getData());
+                                        callback.onResult(googleCred.getIdToken(), null);
+                                    } catch (Exception e) {
+                                        Log.e(TAG, "Failed to parse Google ID token credential", e);
+                                        callback.onResult(null, "Invalid Google sign-in response.");
+                                    }
+                                } else {
+                                    callback.onResult(null, "Unexpected credential type returned by Google.");
+                                }
+                            }
+
+                            @Override
+                            public void onError(GetCredentialException e) {
+                                if (e instanceof GetCredentialCancellationException) {
+                                    callback.onResult(null, "CANCELLED");
+                                    return;
+                                }
+                                if (e instanceof NoCredentialException) {
+                                    callback.onResult(null, "No Google account available on this device.");
+                                    return;
+                                }
+                                Log.e(TAG, "Google Credential Manager sign-in failed", e);
+                                String msg = e.getMessage() != null && !e.getMessage().isEmpty()
+                                        ? e.getMessage()
+                                        : "Google sign-in failed.";
+                                callback.onResult(null, msg);
+                            }
+                        }
+                );
+            } catch (Exception e) {
+                Log.e(TAG, "googleSignIn launch failed", e);
+                callback.onResult(null, e.getMessage() != null ? e.getMessage() : "Google sign-in failed.");
+            }
+        });
     }
 }

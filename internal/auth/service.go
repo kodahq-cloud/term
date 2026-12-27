@@ -23,6 +23,7 @@ import (
 
 	platformv1 "github.com/kodahq-cloud/proto/gen/go/platform/v1"
 	"github.com/kodahq-cloud/term/internal/crypto"
+	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/zalando/go-keyring"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
@@ -663,6 +664,9 @@ func pkceChallenge(verifier string) string {
 func openBrowser(rawURL string) error {
 	var cmd *exec.Cmd
 	switch runtime.GOOS {
+	case "android", "ios":
+		application.Mobile.OpenURL(rawURL)
+		return nil
 	case "darwin":
 		cmd = exec.Command("open", rawURL)
 	case "windows":
@@ -751,7 +755,11 @@ func runOAuthPKCE(client platformv1.AuthServiceClient, provider string) (code, v
 			return
 		}
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		_, _ = fmt.Fprint(w, `<html><body style="font-family:sans-serif;background:#0A0F1D;color:#F9FAFB;display:flex;align-items:center;justify-content:center;height:100vh;margin:0"><div style="text-align:center"><h2 style="color:#F59E0B">Koda Term Sign-In Successful</h2><p>You can close this browser tab and return to Koda Term.</p></div></body></html>`)
+		if runtime.GOOS == "android" {
+			_, _ = fmt.Fprint(w, `<html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="font-family:sans-serif;background:#0A0F1D;color:#F9FAFB;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;padding:24px;box-sizing:border-box"><div style="text-align:center"><h2 style="color:#F59E0B">Koda Term Sign-In Successful</h2><p style="color:#94A3B8;margin-bottom:20px">You can close this browser tab and return to Koda Term.</p><a href="intent://callback#Intent;package=cloud.kodahq.term;end" style="display:inline-block;padding:12px 20px;border-radius:10px;background:#1B91FF;color:#fff;text-decoration:none;font-weight:600">Return to Koda Term</a></div></body></html>`)
+		} else {
+			_, _ = fmt.Fprint(w, `<html><body style="font-family:sans-serif;background:#0A0F1D;color:#F9FAFB;display:flex;align-items:center;justify-content:center;height:100vh;margin:0"><div style="text-align:center"><h2 style="color:#F59E0B">Koda Term Sign-In Successful</h2><p>You can close this browser tab and return to Koda Term.</p></div></body></html>`)
+		}
 		resCh <- cbResult{code: c}
 	})
 
@@ -762,6 +770,9 @@ func runOAuthPKCE(client platformv1.AuthServiceClient, provider string) (code, v
 	defer func() {
 		_ = srv.Close()
 	}()
+
+	stopKeepAlive := startOAuthKeepAlive()
+	defer stopKeepAlive()
 
 	if err := openBrowser(fullURL); err != nil {
 		return "", "", "", fmt.Errorf("Failed to open browser: %w", err)
@@ -778,31 +789,7 @@ func runOAuthPKCE(client platformv1.AuthServiceClient, provider string) (code, v
 	}
 }
 
-func (s *Service) OAuthLogin(provider string) (*User, error) {
-	provider = strings.ToLower(strings.TrimSpace(provider))
-	client, conn, err := dialAuth()
-	if err != nil {
-		return nil, err
-	}
-	defer conn.Close()
-
-	code, verifier, redirectURI, err := runOAuthPKCE(client, provider)
-	if err != nil {
-		return nil, err
-	}
-
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-	defer cancel()
-	resp, err := client.OAuthLogin(ctx, &platformv1.OAuthLoginRequest{
-		Provider:     provider,
-		Code:         code,
-		CodeVerifier: verifier,
-		RedirectUri:  redirectURI,
-		DeviceName:   defaultDeviceName(),
-	})
-	if err != nil {
-		return nil, cleanError(err)
-	}
+func finishOAuthLogin(client platformv1.AuthServiceClient, resp *platformv1.OAuthLoginResponse) (*User, error) {
 	if resp.GetUser() == nil {
 		return nil, errors.New("Unexpected response from server.")
 	}
@@ -834,6 +821,87 @@ func (s *Service) OAuthLogin(provider string) (*User, error) {
 		}
 	}
 	return u, nil
+}
+
+// GetGoogleWebClientID returns GOOGLE_WEB_CLIENT_ID from the environment if set,
+// otherwise fetches the configured Google client ID from the API server.
+func (s *Service) GetGoogleWebClientID() (string, error) {
+	if v := strings.TrimSpace(os.Getenv("GOOGLE_WEB_CLIENT_ID")); v != "" {
+		return v, nil
+	}
+	client, conn, err := dialAuth()
+	if err != nil {
+		return "", err
+	}
+	defer conn.Close()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	cfg, err := client.GetOAuthConfig(ctx, &platformv1.GetOAuthConfigRequest{Provider: "google"})
+	if err != nil {
+		return "", cleanError(err)
+	}
+	id := strings.TrimSpace(cfg.GetClientId())
+	if id == "" {
+		return "", errors.New("Google OAuth client ID is not configured on the server.")
+	}
+	return id, nil
+}
+
+// OAuthLoginWithIDToken completes login using a native mobile Google/OAuth ID token
+// without opening an external browser or loopback callback server.
+func (s *Service) OAuthLoginWithIDToken(provider, idToken string) (*User, error) {
+	provider = strings.ToLower(strings.TrimSpace(provider))
+	idToken = strings.TrimSpace(idToken)
+	if idToken == "" {
+		return nil, errors.New("Missing OAuth ID token.")
+	}
+	client, conn, err := dialAuth()
+	if err != nil {
+		return nil, err
+	}
+	defer conn.Close()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	resp, err := client.OAuthLogin(ctx, &platformv1.OAuthLoginRequest{
+		Provider:    provider,
+		Code:        idToken,
+		RedirectUri: "id_token",
+		DeviceName:  defaultDeviceName(),
+	})
+	if err != nil {
+		return nil, cleanError(err)
+	}
+	return finishOAuthLogin(client, resp)
+}
+
+func (s *Service) OAuthLogin(provider string) (*User, error) {
+	provider = strings.ToLower(strings.TrimSpace(provider))
+	client, conn, err := dialAuth()
+	if err != nil {
+		return nil, err
+	}
+	defer conn.Close()
+
+	code, verifier, redirectURI, err := runOAuthPKCE(client, provider)
+	if err != nil {
+		return nil, err
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	resp, err := client.OAuthLogin(ctx, &platformv1.OAuthLoginRequest{
+		Provider:     provider,
+		Code:         code,
+		CodeVerifier: verifier,
+		RedirectUri:  redirectURI,
+		DeviceName:   defaultDeviceName(),
+	})
+	if err != nil {
+		return nil, cleanError(err)
+	}
+	return finishOAuthLogin(client, resp)
 }
 
 type UserSession struct {

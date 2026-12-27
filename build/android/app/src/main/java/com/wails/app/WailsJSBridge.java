@@ -116,6 +116,31 @@ public class WailsJSBridge {
     }
 
     /**
+     * Launch native in-app Google Sign-In via Android Credential Manager.
+     * Result is delivered to window._kodaGoogleSignInCallback(callbackId, idToken, error).
+     */
+    @JavascriptInterface
+    public void googleSignIn(final String callbackId, final String serverClientId) {
+        bridge.googleSignIn(serverClientId, (idToken, error) -> {
+            final String js;
+            if (error != null) {
+                js = String.format(
+                        "window._kodaGoogleSignInCallback && window._kodaGoogleSignInCallback('%s', null, '%s');",
+                        escapeJsString(callbackId),
+                        escapeJsString(error)
+                );
+            } else {
+                js = String.format(
+                        "window._kodaGoogleSignInCallback && window._kodaGoogleSignInCallback('%s', '%s', null);",
+                        escapeJsString(callbackId),
+                        escapeJsString(idToken != null ? idToken : "")
+                );
+            }
+            webView.post(() -> webView.evaluateJavascript(js, null));
+        });
+    }
+
+    /**
      * Send a callback response to JavaScript
      */
     private void sendCallback(String callbackId, String result, String error) {
