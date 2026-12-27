@@ -13,6 +13,14 @@ export function ChangePassword(oldPassword: string, newPassword: string): $Cance
     return $Call.ByID(3360741748, oldPassword, newPassword);
 }
 
+/**
+ * GetGoogleWebClientID returns GOOGLE_WEB_CLIENT_ID from the environment if set,
+ * otherwise fetches the configured Google client ID from the API server.
+ */
+export function GetGoogleWebClientID(): $CancellablePromise<string> {
+    return $Call.ByID(1137270556);
+}
+
 export function LinkOAuthIdentity(provider: string): $CancellablePromise<void> {
     return $Call.ByID(3502292214, provider);
 }
@@ -35,6 +43,14 @@ export function Logout(): $CancellablePromise<void> {
 
 export function OAuthLogin(provider: string): $CancellablePromise<$models.User | null> {
     return $Call.ByID(1096981557, provider);
+}
+
+/**
+ * OAuthLoginWithIDToken completes login using a native mobile Google/OAuth ID token
+ * without opening an external browser or loopback callback server.
+ */
+export function OAuthLoginWithIDToken(provider: string, idToken: string): $CancellablePromise<$models.User | null> {
+    return $Call.ByID(838710105, provider, idToken);
 }
 
 export function Register(name: string, email: string, password: string): $CancellablePromise<$models.User | null> {
