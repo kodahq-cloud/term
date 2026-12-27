@@ -11,6 +11,8 @@ export type {
     GeneratedKeyPair,
     Host,
     KeychainItem,
+    KnownHost,
+    PortForward,
     Snippet,
     TabState,
     Workspace

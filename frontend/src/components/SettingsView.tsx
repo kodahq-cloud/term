@@ -7,17 +7,40 @@ import {
   requestChangeEmail,
   revokeAllOtherSessions,
   revokeSession,
+  rotateRecoveryCode,
   setPassword,
   unlinkOAuthIdentity,
   updateProfile,
   verifyChangeEmail,
+  viewRecoveryCode,
+  viewRecoveryCodeViaOAuth,
   type OAuthIdentity,
   type UserSession,
 } from "../auth";
+import { Dialogs } from "@wailsio/runtime";
+import {
+  insertFolder,
+  insertHost,
+  insertKeychainItem,
+  insertPortForward,
+  insertSnippet,
+  listFolders,
+  listHosts,
+  listKeychainItems,
+  listPortForwards,
+  listSnippets,
+  readImportFile,
+  updateFolder,
+  updateHost,
+  updateKeychainItem,
+  updatePortForward,
+  updateSnippet,
+  writeExportFile,
+} from "../db";
 import { isProActive } from "../sync";
 import { SUPPORTED_LANGUAGES, useI18n, type Language } from "../i18n";
 import { TERMINAL_THEMES, type TerminalTheme } from "../themes";
-import type { User } from "../types";
+import type { User, Workspace } from "../types";
 import {
   checkForUpdate,
   getAppInfo,
@@ -34,13 +57,15 @@ import { Icon } from "./Icon";
 interface Props {
   user: User;
   themeId: string;
+  workspaceId: string;
+  workspaces: Workspace[];
   onSelectTheme: (id: string) => void;
   onUserUpdated: (user: User) => void;
   onUpgradeToPro?: () => void;
   onClose: () => void;
 }
 
-type SettingsTab = "themes" | "sessions" | "users" | "about";
+type SettingsTab = "themes" | "sessions" | "users" | "export" | "about";
 
 interface StatusMessage {
   type: "success" | "error";
@@ -137,6 +162,8 @@ function ThemeThumb({ theme }: { theme: TerminalTheme }) {
 export default function SettingsView({
   user,
   themeId,
+  workspaceId,
+  workspaces,
   onSelectTheme,
   onUserUpdated,
   onUpgradeToPro,
@@ -192,6 +219,212 @@ export default function SettingsView({
   const [showSetPassword, setShowSetPassword] = useState(false);
   const [setPwdValue, setSetPwdValue] = useState("");
   const [settingPwd, setSettingPwd] = useState(false);
+
+  // Recovery code (E2EE key) state
+  const [recoveryCode, setRecoveryCode] = useState<string | null>(null);
+  const [recoveryMode, setRecoveryMode] = useState<"idle" | "verify" | "rotate">("idle");
+  const [recoveryPassword, setRecoveryPassword] = useState("");
+  const [showRecoveryPass, setShowRecoveryPass] = useState(false);
+  const [recoveryBusy, setRecoveryBusy] = useState(false);
+  const [recoveryMessage, setRecoveryMessage] = useState<StatusMessage | null>(null);
+  const [recoveryCopied, setRecoveryCopied] = useState(false);
+
+  // Export state
+  const [exportScope, setExportScope] = useState<"current" | "all">("current");
+  const [exportHosts, setExportHosts] = useState(true);
+  const [exportIdentities, setExportIdentities] = useState(true);
+  const [exportKeys, setExportKeys] = useState(true);
+  const [exportPortForwards, setExportPortForwards] = useState(true);
+  const [exportSnippets, setExportSnippets] = useState(true);
+  const [exportIncludeSecrets, setExportIncludeSecrets] = useState(false);
+  const [exportBusy, setExportBusy] = useState(false);
+  const [exportMessage, setExportMessage] = useState<StatusMessage | null>(null);
+  const [exportCounts, setExportCounts] = useState({ hosts: 0, identities: 0, keys: 0, portForwards: 0, snippets: 0 });
+  const [exportRefreshTick, setExportRefreshTick] = useState(0);
+
+  // Import state
+  const [importFileName, setImportFileName] = useState("");
+  const [importData, setImportData] = useState<{
+    folders: Record<string, unknown>[];
+    hosts: Record<string, unknown>[];
+    identities: Record<string, unknown>[];
+    keys: Record<string, unknown>[];
+    portForwards: Record<string, unknown>[];
+    snippets: Record<string, unknown>[];
+  } | null>(null);
+  const [importHosts, setImportHosts] = useState(true);
+  const [importIdentities, setImportIdentities] = useState(true);
+  const [importKeys, setImportKeys] = useState(true);
+  const [importPortForwards, setImportPortForwards] = useState(true);
+  const [importSnippets, setImportSnippets] = useState(true);
+  const [importMode, setImportMode] = useState<"skip" | "overwrite" | "duplicate">("overwrite");
+  const [importBusy, setImportBusy] = useState(false);
+  const [importMessage, setImportMessage] = useState<StatusMessage | null>(null);
+
+  const activeWorkspaceName = workspaces.find((w) => w.id === workspaceId)?.name || workspaceId;
+
+  const buildExportPayload = useCallback(async () => {
+    const targets = exportScope === "all"
+      ? workspaces
+      : workspaces.filter((w) => w.id === workspaceId);
+    const wsIds = targets.length > 0 ? targets : [{ id: workspaceId, name: activeWorkspaceName }];
+
+    const hostOut: Record<string, unknown>[] = [];
+    const identityOut: Record<string, unknown>[] = [];
+    const keyOut: Record<string, unknown>[] = [];
+    const portForwardOut: Record<string, unknown>[] = [];
+    const folderOut: Record<string, unknown>[] = [];
+    const snippetOut: Record<string, unknown>[] = [];
+
+    for (const ws of wsIds) {
+      const [folders, hosts, kc, pfs] = await Promise.all([
+        listFolders(ws.id),
+        listHosts(ws.id),
+        listKeychainItems(ws.id),
+        listPortForwards(ws.id),
+      ]);
+      if (exportHosts) {
+        folders.forEach((f) => {
+          folderOut.push({
+            id: f.id,
+            workspaceId: ws.id,
+            workspaceName: ws.name,
+            parentId: f.parentId,
+            name: f.name,
+          });
+        });
+        hosts.forEach((h) => {
+          hostOut.push({
+            id: h.id,
+            workspaceId: ws.id,
+            workspaceName: ws.name,
+            folderId: h.folderId,
+            name: h.name,
+            host: h.host,
+            user: h.user,
+            port: h.port,
+            authType: h.authType,
+            identity: h.identity,
+            keychainId: h.keychainId,
+            ...(exportIncludeSecrets
+              ? {
+                  password: h.password || undefined,
+                  privateKey: h.privateKey || undefined,
+                  passphrase: h.passphrase || undefined,
+                }
+              : {}),
+          });
+        });
+      }
+      if (exportIdentities) {
+        kc.filter((i) => i.kind === "credentials").forEach((i) => {
+          identityOut.push({
+            id: i.id,
+            workspaceId: ws.id,
+            workspaceName: ws.name,
+            name: i.name,
+            username: i.username,
+            linkedKeyId: i.linkedKeyId,
+            ...(exportIncludeSecrets ? { password: i.password || undefined } : {}),
+          });
+        });
+      }
+      if (exportKeys) {
+        kc.filter((i) => i.kind === "private_key").forEach((i) => {
+          keyOut.push({
+            id: i.id,
+            workspaceId: ws.id,
+            workspaceName: ws.name,
+            name: i.name,
+            keyType: i.keyType,
+            publicKey: i.publicKey,
+            ...(exportIncludeSecrets
+              ? {
+                  privateKey: i.privateKey || undefined,
+                  passphrase: i.passphrase || undefined,
+                }
+              : {}),
+          });
+        });
+      }
+      if (exportPortForwards) {
+        pfs.forEach((pf) => {
+          portForwardOut.push({
+            id: pf.id,
+            workspaceId: ws.id,
+            workspaceName: ws.name,
+            name: pf.name,
+            kind: pf.kind,
+            hostId: pf.hostId,
+            bindAddress: pf.bindAddress,
+            localPort: pf.localPort,
+            remoteHost: pf.remoteHost,
+            remotePort: pf.remotePort,
+          });
+        });
+      }
+    }
+
+    if (exportSnippets) {
+      const snList = await listSnippets();
+      snList.forEach((sn) => {
+        snippetOut.push({
+          id: sn.id,
+          label: sn.label,
+          cmd: sn.cmd,
+        });
+      });
+    }
+
+    return {
+      payload: {
+        version: 1,
+        app: "koda-term",
+        exportedAt: new Date().toISOString(),
+        includesSecrets: exportIncludeSecrets,
+        scope: exportScope,
+        ...(exportHosts ? { folders: folderOut, hosts: hostOut } : {}),
+        ...(exportIdentities ? { identities: identityOut } : {}),
+        ...(exportKeys ? { keys: keyOut } : {}),
+        ...(exportPortForwards ? { portForwards: portForwardOut } : {}),
+        ...(exportSnippets ? { snippets: snippetOut } : {}),
+      },
+      counts: {
+        hosts: hostOut.length,
+        identities: identityOut.length,
+        keys: keyOut.length,
+        portForwards: portForwardOut.length,
+        snippets: snippetOut.length,
+      },
+    };
+  }, [activeWorkspaceName, exportHosts, exportIdentities, exportIncludeSecrets, exportKeys, exportPortForwards, exportScope, exportSnippets, workspaceId, workspaces]);
+
+  useEffect(() => {
+    if (tab !== "export") return;
+    let cancelled = false;
+    (async () => {
+      const targets = exportScope === "all" ? workspaces : workspaces.filter((w) => w.id === workspaceId);
+      const wsIds = targets.length > 0 ? targets : [{ id: workspaceId, name: activeWorkspaceName }];
+      let hostsTotal = 0;
+      let idsTotal = 0;
+      let keysTotal = 0;
+      let pfTotal = 0;
+      for (const ws of wsIds) {
+        const [hs, kc, pfs] = await Promise.all([listHosts(ws.id), listKeychainItems(ws.id), listPortForwards(ws.id)]);
+        hostsTotal += hs.length;
+        idsTotal += kc.filter((i) => i.kind === "credentials").length;
+        keysTotal += kc.filter((i) => i.kind === "private_key").length;
+        pfTotal += pfs.length;
+      }
+      const snList = await listSnippets();
+      if (!cancelled) {
+        setExportCounts({ hosts: hostsTotal, identities: idsTotal, keys: keysTotal, portForwards: pfTotal, snippets: snList.length });
+      }
+    })().catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [tab, exportScope, workspaceId, workspaces, activeWorkspaceName, exportRefreshTick]);
 
   useEffect(() => {
     setName(user.name ?? "");
@@ -546,6 +779,14 @@ export default function SettingsView({
             >
               <Icon name="user" size={15} />
               <span>{t("settings.tab.users")}</span>
+            </button>
+            <button
+              type="button"
+              className={`settings-nav-item ${tab === "export" ? "active" : ""}`}
+              onClick={() => setTab("export")}
+            >
+              <Icon name="sftp" size={15} />
+              <span>{t("settings.tab.export")}</span>
             </button>
             <button
               type="button"
@@ -1196,6 +1437,987 @@ export default function SettingsView({
                       )}
                     </div>
                   </div>
+                </div>
+
+                {/* Recovery Code (E2EE Key) Card */}
+                <div className="user-card">
+                  <div className="user-card-head" style={{ flexDirection: "column", alignItems: "flex-start" }}>
+                    <div className="user-card-title">{t("settings.users.recoveryTitle")}</div>
+                    <div className="user-card-sub">{t("settings.users.recoverySub")}</div>
+                  </div>
+
+                  <div className="rc-actions">
+                    <button
+                      type="button"
+                      className="btn"
+                      disabled={recoveryBusy}
+                      onClick={() => {
+                        setRecoveryMessage(null);
+                        if (recoveryCode) {
+                          setRecoveryCode(null);
+                          setRecoveryMode("idle");
+                        } else {
+                          setRecoveryMode((m) => (m === "verify" ? "idle" : "verify"));
+                          setRecoveryPassword("");
+                        }
+                      }}
+                    >
+                      {recoveryCode ? t("settings.users.hideRecovery") : t("settings.users.viewRecovery")}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-primary"
+                      disabled={recoveryBusy}
+                      onClick={() => {
+                        setRecoveryMessage(null);
+                        setRecoveryMode((m) => (m === "rotate" ? "idle" : "rotate"));
+                      }}
+                    >
+                      {t("settings.users.rotateRecovery")}
+                    </button>
+                  </div>
+
+                  {recoveryMessage && (
+                    <div className={`user-inline-msg ${recoveryMessage.type}`} style={{ marginTop: 10 }}>
+                      {recoveryMessage.text}
+                    </div>
+                  )}
+
+                  {recoveryMode === "verify" && !recoveryCode && (
+                    <div className="rc-panel">
+                      {hasPassword ? (
+                        <form
+                          className="rc-verify-form"
+                          onSubmit={async (e) => {
+                            e.preventDefault();
+                            if (!recoveryPassword.trim()) return;
+                            setRecoveryBusy(true);
+                            setRecoveryMessage(null);
+                            try {
+                              const code = await viewRecoveryCode(recoveryPassword);
+                              setRecoveryCode(code);
+                              setRecoveryMode("idle");
+                              setRecoveryPassword("");
+                            } catch (err) {
+                              setRecoveryMessage({
+                                type: "error",
+                                text: err instanceof Error ? err.message : String(err),
+                              });
+                            } finally {
+                              setRecoveryBusy(false);
+                            }
+                          }}
+                        >
+                          <div className="user-card-sub" style={{ marginBottom: 8 }}>
+                            {t("settings.users.verifyPasswordPrompt")}
+                          </div>
+                          <div className="rc-verify-row">
+                            <div className="user-password-wrap" style={{ flex: 1 }}>
+                              <input
+                                type={showRecoveryPass ? "text" : "password"}
+                                className="user-input"
+                                placeholder={t("auth.password")}
+                                value={recoveryPassword}
+                                onChange={(e) => setRecoveryPassword(e.target.value)}
+                                autoFocus
+                              />
+                              <button
+                                type="button"
+                                className="user-password-toggle"
+                                onClick={() => setShowRecoveryPass((v) => !v)}
+                                aria-label={t("auth.togglePassword")}
+                              >
+                                <Icon name={showRecoveryPass ? "eyeOff" : "eye"} size={14} />
+                              </button>
+                            </div>
+                            <button
+                              type="submit"
+                              className="btn btn-primary"
+                              disabled={recoveryBusy || !recoveryPassword.trim()}
+                            >
+                              {recoveryBusy ? t("auth.verifying") : t("settings.users.verifyAndView")}
+                            </button>
+                            <button
+                              type="button"
+                              className="btn"
+                              disabled={recoveryBusy}
+                              onClick={() => setRecoveryMode("idle")}
+                            >
+                              {t("common.cancel")}
+                            </button>
+                          </div>
+                        </form>
+                      ) : (
+                        <div>
+                          <div className="user-card-sub" style={{ marginBottom: 8 }}>
+                            {t("settings.users.verifyOAuthPrompt")}
+                          </div>
+                          <div className="rc-actions">
+                            {googleIdentity && (
+                              <button
+                                type="button"
+                                className="btn"
+                                disabled={recoveryBusy}
+                                onClick={async () => {
+                                  setRecoveryBusy(true);
+                                  setRecoveryMessage(null);
+                                  try {
+                                    const code = await viewRecoveryCodeViaOAuth("google");
+                                    setRecoveryCode(code);
+                                    setRecoveryMode("idle");
+                                  } catch (err) {
+                                    setRecoveryMessage({
+                                      type: "error",
+                                      text: err instanceof Error ? err.message : String(err),
+                                    });
+                                  } finally {
+                                    setRecoveryBusy(false);
+                                  }
+                                }}
+                              >
+                                {t("settings.users.verifyWith", { provider: "Google" })}
+                              </button>
+                            )}
+                            {githubIdentity && (
+                              <button
+                                type="button"
+                                className="btn"
+                                disabled={recoveryBusy}
+                                onClick={async () => {
+                                  setRecoveryBusy(true);
+                                  setRecoveryMessage(null);
+                                  try {
+                                    const code = await viewRecoveryCodeViaOAuth("github");
+                                    setRecoveryCode(code);
+                                    setRecoveryMode("idle");
+                                  } catch (err) {
+                                    setRecoveryMessage({
+                                      type: "error",
+                                      text: err instanceof Error ? err.message : String(err),
+                                    });
+                                  } finally {
+                                    setRecoveryBusy(false);
+                                  }
+                                }}
+                              >
+                                {t("settings.users.verifyWith", { provider: "GitHub" })}
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              className="btn"
+                              disabled={recoveryBusy}
+                              onClick={() => setRecoveryMode("idle")}
+                            >
+                              {t("common.cancel")}
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {recoveryMode === "rotate" && (
+                    <div className="rc-panel warn">
+                      <div className="user-card-sub" style={{ marginBottom: 10, color: "#fbbf24" }}>
+                        {t("settings.users.rotateConfirm")}
+                      </div>
+                      <div className="rc-actions">
+                        <button
+                          type="button"
+                          className="btn btn-primary"
+                          disabled={recoveryBusy}
+                          onClick={async () => {
+                            setRecoveryBusy(true);
+                            setRecoveryMessage(null);
+                            try {
+                              const newCode = await rotateRecoveryCode();
+                              setRecoveryCode(newCode);
+                              setRecoveryMode("idle");
+                              setRecoveryMessage({
+                                type: "success",
+                                text: t("settings.users.rotatedSuccess"),
+                              });
+                            } catch (err) {
+                              setRecoveryMessage({
+                                type: "error",
+                                text: err instanceof Error ? err.message : String(err),
+                              });
+                            } finally {
+                              setRecoveryBusy(false);
+                            }
+                          }}
+                        >
+                          {recoveryBusy ? t("settings.users.rotating") : t("settings.users.confirmRotate")}
+                        </button>
+                        <button
+                          type="button"
+                          className="btn"
+                          disabled={recoveryBusy}
+                          onClick={() => setRecoveryMode("idle")}
+                        >
+                          {t("common.cancel")}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {recoveryCode && (
+                    <div className="rc-code-box">
+                      <code className="mono rc-code-text">{recoveryCode}</code>
+                      <button
+                        type="button"
+                        className="btn sm"
+                        onClick={() => {
+                          navigator.clipboard.writeText(recoveryCode).catch(() => {});
+                          setRecoveryCopied(true);
+                          window.setTimeout(() => setRecoveryCopied(false), 1600);
+                        }}
+                      >
+                        <Icon name="copy" size={12} /> {recoveryCopied ? t("common.copied") : t("common.copy")}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </div>
+            ) : tab === "export" ? (
+              <div className="export-panel">
+                <div className="settings-section-title">{t("settings.export.title")}</div>
+                <div className="user-card">
+                  <div className="user-card-head" style={{ flexDirection: "column", alignItems: "flex-start" }}>
+                    <div className="user-card-title">{t("settings.export.scope")}</div>
+                    <div className="user-card-sub">{t("settings.export.sub")}</div>
+                  </div>
+                  <div className="export-scope-row" style={{ marginTop: 10 }}>
+                    <button
+                      type="button"
+                      className={`btn sm ${exportScope === "current" ? "btn-primary" : ""}`}
+                      onClick={() => setExportScope("current")}
+                    >
+                      {t("settings.export.currentWorkspace", { name: activeWorkspaceName })}
+                    </button>
+                    {workspaces.length > 1 && (
+                      <button
+                        type="button"
+                        className={`btn sm ${exportScope === "all" ? "btn-primary" : ""}`}
+                        onClick={() => setExportScope("all")}
+                      >
+                        {t("settings.export.allWorkspaces", { count: String(workspaces.length) })}
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                <div className="user-card">
+                  <div className="user-card-head" style={{ flexDirection: "column", alignItems: "flex-start", marginBottom: 10 }}>
+                    <div className="user-card-title">{t("settings.export.itemsTitle")}</div>
+                  </div>
+                  <div className="export-check-list">
+                    <label className="export-check-item">
+                      <input
+                        type="checkbox"
+                        checked={exportHosts}
+                        onChange={(e) => setExportHosts(e.target.checked)}
+                      />
+                      <div className="export-check-meta">
+                        <div className="export-check-head">
+                          <span>{t("settings.export.hosts")}</span>
+                          <span className="export-count-pill">
+                            {t("settings.export.count", { count: String(exportCounts.hosts) })}
+                          </span>
+                        </div>
+                        <div className="user-card-sub">{t("settings.export.hostsDesc")}</div>
+                      </div>
+                    </label>
+
+                    <label className="export-check-item">
+                      <input
+                        type="checkbox"
+                        checked={exportIdentities}
+                        onChange={(e) => setExportIdentities(e.target.checked)}
+                      />
+                      <div className="export-check-meta">
+                        <div className="export-check-head">
+                          <span>{t("settings.export.identities")}</span>
+                          <span className="export-count-pill">
+                            {t("settings.export.count", { count: String(exportCounts.identities) })}
+                          </span>
+                        </div>
+                        <div className="user-card-sub">{t("settings.export.identitiesDesc")}</div>
+                      </div>
+                    </label>
+
+                    <label className="export-check-item">
+                      <input
+                        type="checkbox"
+                        checked={exportKeys}
+                        onChange={(e) => setExportKeys(e.target.checked)}
+                      />
+                      <div className="export-check-meta">
+                        <div className="export-check-head">
+                          <span>{t("settings.export.keys")}</span>
+                          <span className="export-count-pill">
+                            {t("settings.export.count", { count: String(exportCounts.keys) })}
+                          </span>
+                        </div>
+                        <div className="user-card-sub">{t("settings.export.keysDesc")}</div>
+                      </div>
+                    </label>
+
+                    <label className="export-check-item">
+                      <input
+                        type="checkbox"
+                        checked={exportPortForwards}
+                        onChange={(e) => setExportPortForwards(e.target.checked)}
+                      />
+                      <div className="export-check-meta">
+                        <div className="export-check-head">
+                          <span>{t("settings.export.portForwards")}</span>
+                          <span className="export-count-pill">
+                            {t("settings.export.count", { count: String(exportCounts.portForwards) })}
+                          </span>
+                        </div>
+                        <div className="user-card-sub">{t("settings.export.portForwardsDesc")}</div>
+                      </div>
+                    </label>
+
+                    <label className="export-check-item">
+                      <input
+                        type="checkbox"
+                        checked={exportSnippets}
+                        onChange={(e) => setExportSnippets(e.target.checked)}
+                      />
+                      <div className="export-check-meta">
+                        <div className="export-check-head">
+                          <span>{t("settings.export.snippets")}</span>
+                          <span className="export-count-pill">
+                            {t("settings.export.count", { count: String(exportCounts.snippets) })}
+                          </span>
+                        </div>
+                        <div className="user-card-sub">{t("settings.export.snippetsDesc")}</div>
+                      </div>
+                    </label>
+                  </div>
+
+                  <div style={{ marginTop: 14, paddingTop: 12, borderTop: "1px solid var(--koda-border)" }}>
+                    <label className="export-secret-row">
+                      <input
+                        type="checkbox"
+                        checked={exportIncludeSecrets}
+                        onChange={(e) => setExportIncludeSecrets(e.target.checked)}
+                      />
+                      <span>{t("settings.export.includeSecrets")}</span>
+                    </label>
+                    {exportIncludeSecrets && (
+                      <div className="export-warn">{t("settings.export.includeSecretsWarn")}</div>
+                    )}
+                  </div>
+
+                  {exportMessage && (
+                    <div className={`user-inline-msg ${exportMessage.type}`} style={{ marginTop: 12 }}>
+                      {exportMessage.text}
+                    </div>
+                  )}
+
+                  <div className="rc-actions" style={{ marginTop: 14 }}>
+                    <button
+                      type="button"
+                      className="btn btn-primary"
+                      disabled={exportBusy || (!exportHosts && !exportIdentities && !exportKeys && !exportPortForwards && !exportSnippets)}
+                      onClick={async () => {
+                        if (!exportHosts && !exportIdentities && !exportKeys && !exportPortForwards && !exportSnippets) {
+                          setExportMessage({ type: "error", text: t("settings.export.selectAtLeastOne") });
+                          return;
+                        }
+                        setExportBusy(true);
+                        setExportMessage(null);
+                        try {
+                          const { payload, counts } = await buildExportPayload();
+                          const json = JSON.stringify(payload, null, 2);
+                          const date = new Date().toISOString().slice(0, 10);
+                          const defaultName = `koda-term-export-${date}.json`;
+                          const targetPath = await Dialogs.SaveFile({
+                            Title: t("settings.export.title"),
+                            Filename: defaultName,
+                            CanCreateDirectories: true,
+                            Filters: [{ DisplayName: "JSON Files (*.json)", Pattern: "*.json" }],
+                          });
+                          if (!targetPath) {
+                            return; // user cancelled
+                          }
+                          await writeExportFile(targetPath, json);
+                          setExportMessage({
+                            type: "success",
+                            text: t("settings.export.success", {
+                              hosts: String(counts.hosts),
+                              identities: String(counts.identities),
+                              keys: String(counts.keys),
+                              portForwards: String(counts.portForwards),
+                              snippets: String(counts.snippets),
+                              file: targetPath,
+                            }),
+                          });
+                        } catch (err) {
+                          setExportMessage({
+                            type: "error",
+                            text: err instanceof Error ? err.message : String(err),
+                          });
+                        } finally {
+                          setExportBusy(false);
+                        }
+                      }}
+                    >
+                      <Icon name="sftp" size={14} />
+                      <span>{exportBusy ? t("settings.export.exporting") : t("settings.export.downloadBtn")}</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="btn"
+                      disabled={exportBusy || (!exportHosts && !exportIdentities && !exportKeys && !exportPortForwards && !exportSnippets)}
+                      onClick={async () => {
+                        setExportBusy(true);
+                        setExportMessage(null);
+                        try {
+                          const { payload } = await buildExportPayload();
+                          await navigator.clipboard.writeText(JSON.stringify(payload, null, 2));
+                          setExportMessage({ type: "success", text: t("settings.export.copiedSuccess") });
+                        } catch (err) {
+                          setExportMessage({
+                            type: "error",
+                            text: err instanceof Error ? err.message : String(err),
+                          });
+                        } finally {
+                          setExportBusy(false);
+                        }
+                      }}
+                    >
+                      <Icon name="copy" size={14} />
+                      <span>{t("settings.export.copyBtn")}</span>
+                    </button>
+                  </div>
+                </div>
+
+                {/* Import Data Card */}
+                <div className="user-card">
+                  <div className="user-card-head" style={{ flexDirection: "column", alignItems: "flex-start" }}>
+                    <div className="user-card-title">{t("settings.import.title")}</div>
+                    <div className="user-card-sub">
+                      {t("settings.import.sub", { name: activeWorkspaceName })}
+                    </div>
+                  </div>
+
+                  <div className="rc-actions">
+                    <button
+                      type="button"
+                      className="btn"
+                      disabled={importBusy}
+                      onClick={async () => {
+                        setImportMessage(null);
+                        try {
+                          const picked = await Dialogs.OpenFile({
+                            Title: t("settings.import.title"),
+                            CanChooseFiles: true,
+                            CanChooseDirectories: false,
+                            AllowsMultipleSelection: false,
+                            Filters: [{ DisplayName: "JSON Files (*.json)", Pattern: "*.json" }],
+                          });
+                          const filePath = Array.isArray(picked) ? picked[0] : picked;
+                          if (!filePath) return;
+                          const raw = await readImportFile(filePath);
+                          const parsed = JSON.parse(raw) as Record<string, unknown>;
+                          const asArr = (v: unknown): Record<string, unknown>[] =>
+                            Array.isArray(v) ? (v.filter((x) => x && typeof x === "object") as Record<string, unknown>[]) : [];
+                          const next = {
+                            folders: asArr(parsed.folders),
+                            hosts: asArr(parsed.hosts),
+                            identities: asArr(parsed.identities),
+                            keys: asArr(parsed.keys),
+                            portForwards: asArr(parsed.portForwards),
+                            snippets: asArr(parsed.snippets),
+                          };
+                          const total =
+                            next.hosts.length +
+                            next.identities.length +
+                            next.keys.length +
+                            next.portForwards.length +
+                            next.snippets.length;
+                          if (total === 0) {
+                            setImportData(null);
+                            setImportFileName("");
+                            setImportMessage({ type: "error", text: t("settings.import.emptyFile") });
+                            return;
+                          }
+                          setImportData(next);
+                          setImportFileName(filePath.split(/[\\/]/).pop() || filePath);
+                          setImportHosts(next.hosts.length > 0);
+                          setImportIdentities(next.identities.length > 0);
+                          setImportKeys(next.keys.length > 0);
+                          setImportPortForwards(next.portForwards.length > 0);
+                          setImportSnippets(next.snippets.length > 0);
+                        } catch (err) {
+                          setImportData(null);
+                          setImportFileName("");
+                          setImportMessage({
+                            type: "error",
+                            text: err instanceof Error ? err.message : t("settings.import.invalidFile"),
+                          });
+                        }
+                      }}
+                    >
+                      <Icon name="upload" size={14} />
+                      <span>{t("settings.import.pickBtn")}</span>
+                    </button>
+                    {importData && (
+                      <button
+                        type="button"
+                        className="btn"
+                        disabled={importBusy}
+                        onClick={() => {
+                          setImportData(null);
+                          setImportFileName("");
+                          setImportMessage(null);
+                        }}
+                      >
+                        {t("settings.import.clear")}
+                      </button>
+                    )}
+                  </div>
+
+                  {importData && (
+                    <div className="rc-panel">
+                      <div className="user-card-sub mono" style={{ marginBottom: 10 }}>
+                        {importFileName}
+                      </div>
+                      <div className="export-check-list">
+                        {importData.hosts.length > 0 && (
+                          <label className="export-check-item">
+                            <input
+                              type="checkbox"
+                              checked={importHosts}
+                              onChange={(e) => setImportHosts(e.target.checked)}
+                            />
+                            <div className="export-check-meta">
+                              <div className="export-check-head">
+                                <span>{t("settings.export.hosts")}</span>
+                                <span className="export-count-pill">
+                                  {t("settings.export.count", { count: String(importData.hosts.length) })}
+                                </span>
+                              </div>
+                            </div>
+                          </label>
+                        )}
+                        {importData.identities.length > 0 && (
+                          <label className="export-check-item">
+                            <input
+                              type="checkbox"
+                              checked={importIdentities}
+                              onChange={(e) => setImportIdentities(e.target.checked)}
+                            />
+                            <div className="export-check-meta">
+                              <div className="export-check-head">
+                                <span>{t("settings.export.identities")}</span>
+                                <span className="export-count-pill">
+                                  {t("settings.export.count", { count: String(importData.identities.length) })}
+                                </span>
+                              </div>
+                            </div>
+                          </label>
+                        )}
+                        {importData.keys.length > 0 && (
+                          <label className="export-check-item">
+                            <input
+                              type="checkbox"
+                              checked={importKeys}
+                              onChange={(e) => setImportKeys(e.target.checked)}
+                            />
+                            <div className="export-check-meta">
+                              <div className="export-check-head">
+                                <span>{t("settings.export.keys")}</span>
+                                <span className="export-count-pill">
+                                  {t("settings.export.count", { count: String(importData.keys.length) })}
+                                </span>
+                              </div>
+                            </div>
+                          </label>
+                        )}
+                        {importData.portForwards.length > 0 && (
+                          <label className="export-check-item">
+                            <input
+                              type="checkbox"
+                              checked={importPortForwards}
+                              onChange={(e) => setImportPortForwards(e.target.checked)}
+                            />
+                            <div className="export-check-meta">
+                              <div className="export-check-head">
+                                <span>{t("settings.export.portForwards")}</span>
+                                <span className="export-count-pill">
+                                  {t("settings.export.count", { count: String(importData.portForwards.length) })}
+                                </span>
+                              </div>
+                            </div>
+                          </label>
+                        )}
+                        {importData.snippets.length > 0 && (
+                          <label className="export-check-item">
+                            <input
+                              type="checkbox"
+                              checked={importSnippets}
+                              onChange={(e) => setImportSnippets(e.target.checked)}
+                            />
+                            <div className="export-check-meta">
+                              <div className="export-check-head">
+                                <span>{t("settings.export.snippets")}</span>
+                                <span className="export-count-pill">
+                                  {t("settings.export.count", { count: String(importData.snippets.length) })}
+                                </span>
+                              </div>
+                            </div>
+                          </label>
+                        )}
+                      </div>
+
+                      <div style={{ marginTop: 12 }}>
+                        <div className="user-card-sub" style={{ marginBottom: 6, fontWeight: 600 }}>
+                          {t("settings.import.mode")}
+                        </div>
+                        <div className="kc-seg">
+                          {(["skip", "overwrite", "duplicate"] as const).map((m) => (
+                            <button
+                              key={m}
+                              type="button"
+                              className={`kc-seg-btn ${importMode === m ? "active" : ""}`}
+                              onClick={() => setImportMode(m)}
+                            >
+                              {t(`settings.import.mode.${m}`)}
+                            </button>
+                          ))}
+                        </div>
+                        <div className="user-card-sub" style={{ marginTop: 6 }}>
+                          {t(`settings.import.modeDesc.${importMode}`)}
+                        </div>
+                      </div>
+
+                      <div className="rc-actions">
+                        <button
+                          type="button"
+                          className="btn btn-primary"
+                          disabled={
+                            importBusy ||
+                            (!(importHosts && importData.hosts.length > 0) &&
+                              !(importIdentities && importData.identities.length > 0) &&
+                              !(importKeys && importData.keys.length > 0) &&
+                              !(importPortForwards && importData.portForwards.length > 0) &&
+                              !(importSnippets && importData.snippets.length > 0))
+                          }
+                          onClick={async () => {
+                            setImportBusy(true);
+                            setImportMessage(null);
+                            try {
+                              const [existingFolders, existingHosts, existingKc, existingPfs] = await Promise.all([
+                                listFolders(workspaceId),
+                                listHosts(workspaceId),
+                                listKeychainItems(workspaceId),
+                                listPortForwards(workspaceId),
+                              ]);
+                              const folderIds = new Set(existingFolders.map((f) => f.id));
+                              const hostIds = new Set(existingHosts.map((h) => h.id));
+                              const kcIds = new Set(existingKc.map((k) => k.id));
+                              const pfIds = new Set(existingPfs.map((p) => p.id));
+
+                              const folderMap = new Map<string, string>();
+                              const kcMap = new Map<string, string>();
+                              const hostMap = new Map<string, string>();
+
+                              let addedKeys = 0;
+                              let addedIds = 0;
+                              let addedHosts = 0;
+                              let addedPfs = 0;
+                              let addedSnippets = 0;
+                              let updated = 0;
+                              let skipped = 0;
+
+                              const str = (v: unknown, fb = "") => (typeof v === "string" ? v : fb);
+                              const num = (v: unknown, fb = 0) => (typeof v === "number" && Number.isFinite(v) ? v : fb);
+
+                              // 1. Folders (if importing hosts)
+                              if (importHosts) {
+                                const pending = [...importData.folders];
+                                for (let pass = 0; pass < 5 && pending.length > 0; pass++) {
+                                  const nextPending: Record<string, unknown>[] = [];
+                                  for (const f of pending) {
+                                    const origId = str(f.id) || crypto.randomUUID();
+                                    const rawParent = typeof f.parentId === "string" && f.parentId ? f.parentId : null;
+                                    const mappedParent = rawParent ? (folderMap.get(rawParent) ?? (folderIds.has(rawParent) ? rawParent : null)) : null;
+                                    if (rawParent && !mappedParent && pass < 4) {
+                                      nextPending.push(f);
+                                      continue;
+                                    }
+
+                                    if (importMode === "duplicate") {
+                                      const newId = crypto.randomUUID();
+                                      await insertFolder({
+                                        id: newId,
+                                        workspaceId,
+                                        parentId: mappedParent,
+                                        name: str(f.name, "Folder"),
+                                      });
+                                      folderMap.set(origId, newId);
+                                      folderIds.add(newId);
+                                    } else if (folderIds.has(origId)) {
+                                      if (importMode === "overwrite") {
+                                        await updateFolder({
+                                          id: origId,
+                                          workspaceId,
+                                          parentId: mappedParent,
+                                          name: str(f.name, "Folder"),
+                                        });
+                                      }
+                                      folderMap.set(origId, origId);
+                                    } else {
+                                      await insertFolder({
+                                        id: origId,
+                                        workspaceId,
+                                        parentId: mappedParent,
+                                        name: str(f.name, "Folder"),
+                                      });
+                                      folderMap.set(origId, origId);
+                                      folderIds.add(origId);
+                                    }
+                                  }
+                                  pending.length = 0;
+                                  pending.push(...nextPending);
+                                }
+                              }
+
+                              // 2. Keys
+                              if (importKeys) {
+                                for (const k of importData.keys) {
+                                  const origId = str(k.id) || crypto.randomUUID();
+                                  const baseItem = {
+                                    workspaceId,
+                                    kind: "private_key" as const,
+                                    name: str(k.name, "Key"),
+                                    keyType: str(k.keyType),
+                                    publicKey: str(k.publicKey),
+                                    privateKey: str(k.privateKey),
+                                    passphrase: str(k.passphrase),
+                                  };
+                                  if (importMode === "duplicate") {
+                                    const newId = crypto.randomUUID();
+                                    await insertKeychainItem({ id: newId, ...baseItem });
+                                    kcMap.set(origId, newId);
+                                    kcIds.add(newId);
+                                    addedKeys++;
+                                  } else if (kcIds.has(origId)) {
+                                    if (importMode === "overwrite") {
+                                      await updateKeychainItem({ id: origId, ...baseItem });
+                                      updated++;
+                                    } else {
+                                      skipped++;
+                                    }
+                                    kcMap.set(origId, origId);
+                                  } else {
+                                    await insertKeychainItem({ id: origId, ...baseItem });
+                                    kcMap.set(origId, origId);
+                                    kcIds.add(origId);
+                                    addedKeys++;
+                                  }
+                                }
+                              }
+
+                              // 3. Identities
+                              if (importIdentities) {
+                                for (const it of importData.identities) {
+                                  const origId = str(it.id) || crypto.randomUUID();
+                                  const rawLinked = typeof it.linkedKeyId === "string" && it.linkedKeyId ? it.linkedKeyId : null;
+                                  const mappedLinked = rawLinked ? (kcMap.get(rawLinked) ?? (kcIds.has(rawLinked) ? rawLinked : null)) : null;
+                                  const baseItem = {
+                                    workspaceId,
+                                    kind: "credentials" as const,
+                                    name: str(it.name, "Identity"),
+                                    username: str(it.username),
+                                    password: str(it.password),
+                                    linkedKeyId: mappedLinked,
+                                  };
+                                  if (importMode === "duplicate") {
+                                    const newId = crypto.randomUUID();
+                                    await insertKeychainItem({ id: newId, ...baseItem });
+                                    kcMap.set(origId, newId);
+                                    kcIds.add(newId);
+                                    addedIds++;
+                                  } else if (kcIds.has(origId)) {
+                                    if (importMode === "overwrite") {
+                                      await updateKeychainItem({ id: origId, ...baseItem });
+                                      updated++;
+                                    } else {
+                                      skipped++;
+                                    }
+                                    kcMap.set(origId, origId);
+                                  } else {
+                                    await insertKeychainItem({ id: origId, ...baseItem });
+                                    kcMap.set(origId, origId);
+                                    kcIds.add(origId);
+                                    addedIds++;
+                                  }
+                                }
+                              }
+
+                              // 4. Hosts
+                              if (importHosts) {
+                                for (const h of importData.hosts) {
+                                  const origId = str(h.id) || crypto.randomUUID();
+                                  const rawFolder = typeof h.folderId === "string" && h.folderId ? h.folderId : null;
+                                  const mappedFolder = rawFolder ? (folderMap.get(rawFolder) ?? (folderIds.has(rawFolder) ? rawFolder : null)) : null;
+                                  const rawKc = typeof h.keychainId === "string" && h.keychainId ? h.keychainId : null;
+                                  const mappedKc = rawKc ? (kcMap.get(rawKc) ?? (kcIds.has(rawKc) ? rawKc : null)) : null;
+                                  const authRaw = str(h.authType, "keychain");
+                                  const authType: "keychain" | "password" | "private_key" | "identity_file" =
+                                    authRaw === "password" || authRaw === "private_key" || authRaw === "identity_file"
+                                      ? authRaw
+                                      : "keychain";
+                                  const baseHost = {
+                                    workspaceId,
+                                    folderId: mappedFolder,
+                                    name: str(h.name, str(h.host, "Host")),
+                                    host: str(h.host),
+                                    user: str(h.user, "root"),
+                                    port: num(h.port, 22),
+                                    authType,
+                                    identity: str(h.identity) || undefined,
+                                    keychainId: mappedKc,
+                                    password: str(h.password) || undefined,
+                                    privateKey: str(h.privateKey) || undefined,
+                                    passphrase: str(h.passphrase) || undefined,
+                                  };
+                                  if (importMode === "duplicate") {
+                                    const newId = crypto.randomUUID();
+                                    await insertHost({ id: newId, ...baseHost });
+                                    hostMap.set(origId, newId);
+                                    hostIds.add(newId);
+                                    addedHosts++;
+                                  } else if (hostIds.has(origId)) {
+                                    if (importMode === "overwrite") {
+                                      await updateHost({ id: origId, ...baseHost });
+                                      updated++;
+                                    } else {
+                                      skipped++;
+                                    }
+                                    hostMap.set(origId, origId);
+                                  } else {
+                                    await insertHost({ id: origId, ...baseHost });
+                                    hostMap.set(origId, origId);
+                                    hostIds.add(origId);
+                                    addedHosts++;
+                                  }
+                                }
+                              }
+
+                              // 5. Port Forwarding
+                              if (importPortForwards) {
+                                for (const pf of importData.portForwards) {
+                                  const origId = str(pf.id) || crypto.randomUUID();
+                                  const rawHost = str(pf.hostId);
+                                  const mappedHost = hostMap.get(rawHost) ?? rawHost;
+                                  const kindRaw = str(pf.kind, "local");
+                                  const kind: "local" | "remote" | "dynamic" =
+                                    kindRaw === "remote" || kindRaw === "dynamic" ? kindRaw : "local";
+                                  const basePf = {
+                                    workspaceId,
+                                    name: str(pf.name, "Tunnel"),
+                                    kind,
+                                    hostId: mappedHost,
+                                    bindAddress: str(pf.bindAddress, "127.0.0.1"),
+                                    localPort: num(pf.localPort, 0),
+                                    remoteHost: str(pf.remoteHost, "127.0.0.1"),
+                                    remotePort: num(pf.remotePort, 0),
+                                  };
+                                  if (importMode === "duplicate") {
+                                    const newId = crypto.randomUUID();
+                                    await insertPortForward({ id: newId, ...basePf });
+                                    pfIds.add(newId);
+                                    addedPfs++;
+                                  } else if (pfIds.has(origId)) {
+                                    if (importMode === "overwrite") {
+                                      await updatePortForward({ id: origId, ...basePf });
+                                      updated++;
+                                    } else {
+                                      skipped++;
+                                    }
+                                  } else {
+                                    await insertPortForward({ id: origId, ...basePf });
+                                    pfIds.add(origId);
+                                    addedPfs++;
+                                  }
+                                }
+                              }
+
+                              // 6. Snippets
+                              if (importSnippets) {
+                                const existingSnippets = await listSnippets();
+                                const snByLabel = new Map<string, number>();
+                                existingSnippets.forEach((s) => {
+                                  if (s.id) snByLabel.set(s.label.toLowerCase(), s.id);
+                                });
+                                for (const sn of importData.snippets) {
+                                  const label = str(sn.label).trim();
+                                  const cmd = str(sn.cmd).trim();
+                                  if (!label || !cmd) continue;
+                                  const existingId = snByLabel.get(label.toLowerCase());
+                                  if (importMode === "duplicate") {
+                                    await insertSnippet({ label, cmd });
+                                    addedSnippets++;
+                                  } else if (existingId) {
+                                    if (importMode === "overwrite") {
+                                      await updateSnippet({ id: existingId, label, cmd });
+                                      updated++;
+                                    } else {
+                                      skipped++;
+                                    }
+                                  } else {
+                                    const created = await insertSnippet({ label, cmd });
+                                    if (created?.id) snByLabel.set(label.toLowerCase(), created.id);
+                                    addedSnippets++;
+                                  }
+                                }
+                              }
+
+                              setImportMessage({
+                                type: "success",
+                                text: t("settings.import.success", {
+                                  hosts: String(addedHosts),
+                                  identities: String(addedIds),
+                                  keys: String(addedKeys),
+                                  portForwards: String(addedPfs),
+                                  snippets: String(addedSnippets),
+                                  updated: String(updated),
+                                  skipped: String(skipped),
+                                }),
+                              });
+                              setImportData(null);
+                              setImportFileName("");
+                              setExportRefreshTick((n) => n + 1);
+                            } catch (err) {
+                              setImportMessage({
+                                type: "error",
+                                text: err instanceof Error ? err.message : String(err),
+                              });
+                            } finally {
+                              setImportBusy(false);
+                            }
+                          }}
+                        >
+                          <Icon name="upload" size={14} />
+                          <span>{importBusy ? t("settings.import.importing") : t("settings.import.importBtn")}</span>
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {importMessage && (
+                    <div className={`user-inline-msg ${importMessage.type}`} style={{ marginTop: 12 }}>
+                      {importMessage.text}
+                    </div>
+                  )}
                 </div>
               </div>
             ) : (

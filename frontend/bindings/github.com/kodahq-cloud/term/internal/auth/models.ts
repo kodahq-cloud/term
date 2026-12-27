@@ -23,6 +23,7 @@ export interface User {
     "theme"?: string;
     "plan"?: string;
     "subscription_end_at"?: string;
+    "recovery_code"?: string;
 }
 
 export interface UserSession {

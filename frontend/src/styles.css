@@ -2179,3 +2179,249 @@ kbd { font-family: var(--font-mono); background: var(--koda-surface); border: 1p
     scrollbar-color: rgba(148, 163, 184, 0.24) transparent;
   }
 }
+
+/* ---- Port Forwarding ---- */
+.pf-active-pill { display: inline-flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 600; color: #34d399; background: rgba(16, 185, 129, 0.12); border: 1px solid rgba(16, 185, 129, 0.28); padding: 4px 10px; border-radius: 999px; }
+.pf-grid { display: flex; flex-direction: column; gap: 10px; max-width: 960px; }
+.pf-card { margin-bottom: 0; padding: 14px 16px; background: var(--koda-elevated); border: 1px solid var(--koda-border); border-radius: 14px; transition: border-color 0.12s, background 0.12s; }
+.pf-card:hover { border-color: var(--term-primary); }
+.pf-card.running { border-color: rgba(16, 185, 129, 0.45); }
+.pf-card.has-error { border-color: rgba(239, 68, 68, 0.45); }
+.pf-card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.pf-icon.local { background: #1477d2; color: #ffffff; }
+.pf-icon.remote { background: #7c3aed; color: #ffffff; }
+.pf-icon.dynamic { background: #0d9488; color: #ffffff; }
+.pf-title-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.pf-kind-badge { font-size: 10.5px; font-weight: 600; padding: 1px 7px; border-radius: 999px; background: rgba(255, 255, 255, 0.08); color: var(--koda-muted); flex-shrink: 0; }
+.pf-card-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.pf-btn-stop { background: rgba(239, 68, 68, 0.14); border: 1px solid rgba(239, 68, 68, 0.35); color: #f87171; }
+.pf-btn-stop:hover { background: rgba(239, 68, 68, 0.24); }
+.pf-card-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--koda-border); font-size: 12px; color: var(--koda-muted); }
+.pf-host-info { display: flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pf-sub-tag { font-size: 10.5px; padding: 1px 6px; border-radius: 6px; background: rgba(13, 148, 136, 0.16); color: #2dd4bf; }
+.pf-copied-tag { font-size: 10.5px; padding: 1px 6px; border-radius: 6px; background: rgba(27, 145, 255, 0.18); color: #60a5fa; }
+.pf-status { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 600; flex-shrink: 0; }
+.pf-status.active { color: #34d399; }
+.pf-status.connecting { color: #fbbf24; }
+.pf-status.error { color: #f87171; }
+.pf-status.idle { color: var(--koda-muted); }
+.pf-dot { width: 8px; height: 8px; border-radius: 999px; background: #64748b; display: inline-block; }
+.pf-dot.active { background: #10b981; box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.18); }
+.pf-dot.connecting { background: #f59e0b; }
+.pf-dot.error { background: #ef4444; }
+.pf-error-box { margin-top: 10px; padding: 7px 10px; border-radius: 8px; background: rgba(239, 68, 68, 0.1); border: 1px solid rgba(239, 68, 68, 0.25); color: #fca5a5; font-size: 11.5px; word-break: break-word; }
+.modal.pf-modal { width: 480px; max-width: calc(100vw - 32px); }
+.pf-form-row { display: grid; grid-template-columns: 1.4fr 1fr; gap: 10px; }
+
+/* ---- Recovery Code (E2EE Key) ---- */
+.rc-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+.rc-panel { margin-top: 12px; padding: 12px; border-radius: 10px; background: var(--koda-bg); border: 1px solid var(--koda-border); }
+.rc-panel.warn { border-color: rgba(245, 158, 11, 0.35); background: rgba(245, 158, 11, 0.06); }
+.rc-verify-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.rc-code-box { margin-top: 12px; padding: 10px 12px; border-radius: 10px; background: var(--koda-bg); border: 1px solid rgba(27, 145, 255, 0.35); display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.rc-code-text { font-size: 13px; letter-spacing: 0.04em; color: var(--koda-text); user-select: text; word-break: break-all; }
+
+/* ---- Settings Export ---- */
+.export-panel { display: flex; flex-direction: column; gap: 14px; }
+.export-scope-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.export-check-list { display: flex; flex-direction: column; gap: 8px; }
+.export-check-item { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 10px; background: var(--koda-bg); border: 1px solid var(--koda-border); cursor: pointer; transition: border-color 0.12s, background 0.12s; }
+.export-check-item:hover { border-color: var(--term-primary); }
+.export-check-item input[type="checkbox"],
+.export-secret-row input[type="checkbox"] {
+  appearance: none;
+  -webkit-appearance: none;
+  position: relative;
+  width: 18px;
+  height: 18px;
+  min-width: 18px;
+  padding: 0;
+  margin: 0;
+  flex-shrink: 0;
+  border-radius: 5px;
+  border: 1.5px solid #475569;
+  background: var(--koda-elevated);
+  cursor: pointer;
+  transition: background 0.12s, border-color 0.12s, box-shadow 0.12s;
+}
+.export-check-item input[type="checkbox"]:hover,
+.export-secret-row input[type="checkbox"]:hover {
+  border-color: #64748b;
+}
+.export-check-item input[type="checkbox"]:checked {
+  background: #1b91ff;
+  border-color: #1b91ff;
+}
+.export-secret-row input[type="checkbox"]:checked {
+  background: #f59e0b;
+  border-color: #f59e0b;
+}
+.export-check-item input[type="checkbox"]:checked::after,
+.export-secret-row input[type="checkbox"]:checked::after {
+  content: "";
+  position: absolute;
+  left: 5px;
+  top: 2px;
+  width: 5px;
+  height: 9px;
+  border: solid #ffffff;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+.export-check-item input[type="checkbox"]:focus-visible,
+.export-secret-row input[type="checkbox"]:focus-visible {
+  box-shadow: 0 0 0 3px rgba(27, 145, 255, 0.25);
+  outline: none;
+}
+.export-check-meta { flex: 1; min-width: 0; }
+.export-check-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; font-weight: 600; color: var(--koda-text); }
+.export-count-pill { font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 999px; background: rgba(255, 255, 255, 0.07); color: var(--koda-muted); flex-shrink: 0; }
+.export-secret-row { display: flex; align-items: center; gap: 12px; padding: 2px 14px; cursor: pointer; font-size: 12.5px; color: var(--koda-text); }
+.export-warn { margin-top: 8px; padding: 8px 10px; border-radius: 8px; background: rgba(245, 158, 11, 0.08); border: 1px solid rgba(245, 158, 11, 0.3); color: #fbbf24; font-size: 11.5px; }
+
+/* ---- Recovery Code Backup Modal (after Register) ---- */
+.rcm-overlay { align-items: center; padding-top: 0; }
+.modal.rcm-modal { width: min(500px, calc(100vw - 32px)); display: flex; flex-direction: column; gap: 14px; }
+.rcm-head { display: flex; align-items: flex-start; gap: 12px; }
+.rcm-head h2 { margin: 0 0 4px; font-size: 17px; }
+.rcm-sub { margin: 0; font-size: 12.5px; color: var(--koda-muted); line-height: 1.45; }
+.rcm-icon { width: 40px; height: 40px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; background: rgba(27, 145, 255, 0.16); color: #3da0ff; }
+.rcm-code-card { padding: 12px 14px; border-radius: 10px; background: var(--koda-bg); border: 1px solid rgba(27, 145, 255, 0.35); display: flex; flex-direction: column; gap: 8px; }
+.rcm-label-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.rcm-label { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--koda-muted); }
+.rcm-code { font-size: 13.5px; letter-spacing: 0.04em; color: var(--koda-text); word-break: break-all; user-select: text; }
+.rcm-download-btn { width: 100%; justify-content: center; gap: 8px; }
+.rcm-msg { font-size: 11.5px; margin: 0; word-break: break-word; }
+.rcm-ack { display: flex; align-items: flex-start; gap: 10px; font-size: 12.5px; color: var(--koda-muted); line-height: 1.4; cursor: pointer; }
+.rcm-ack input[type="checkbox"] {
+  appearance: none;
+  -webkit-appearance: none;
+  position: relative;
+  width: 18px;
+  height: 18px;
+  min-width: 18px;
+  padding: 0;
+  margin: 1px 0 0;
+  flex-shrink: 0;
+  border-radius: 5px;
+  border: 1.5px solid #475569;
+  background: var(--koda-elevated);
+  cursor: pointer;
+}
+.rcm-ack input[type="checkbox"]:checked { background: #1b91ff; border-color: #1b91ff; }
+.rcm-ack input[type="checkbox"]:checked::after {
+  content: "";
+  position: absolute;
+  left: 5px;
+  top: 2px;
+  width: 5px;
+  height: 9px;
+  border: solid #ffffff;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+/* ---- Snippets & Known Hosts ---- */
+.sn-search {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 34px;
+  padding: 0 10px;
+  min-width: 220px;
+  border-radius: 8px;
+  border: 1px solid var(--koda-border);
+  background: var(--koda-elevated);
+  color: var(--koda-muted);
+}
+.sn-search input {
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+  border: none;
+  outline: none;
+  color: var(--koda-text);
+  font-size: 12.5px;
+}
+.sn-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 10px;
+  max-width: 1120px;
+}
+.sn-card {
+  margin-bottom: 0;
+  padding: 12px 14px;
+  background: var(--koda-elevated);
+  border: 1px solid var(--koda-border);
+  border-radius: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  cursor: pointer;
+  transition: border-color 0.12s, background 0.12s;
+}
+.sn-card:hover {
+  border-color: var(--term-primary);
+}
+.sn-card-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  flex: 1;
+}
+.sn-icon {
+  background: #1477d2;
+  color: #ffffff;
+}
+.sn-card-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+.sn-name-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.sn-cmd {
+  font-size: 11.5px;
+  color: var(--koda-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sn-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+.kh-icon {
+  background: #0d9488;
+  color: #ffffff;
+}
+.kh-source-badge {
+  font-size: 10px;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(13, 148, 136, 0.16);
+  color: #2dd4bf;
+  flex-shrink: 0;
+}
+.kh-hashed-badge {
+  font-size: 10px;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(245, 158, 11, 0.16);
+  color: #fbbf24;
+  flex-shrink: 0;
+}
+

@@ -83,6 +83,7 @@ export interface User {
   theme?: string;
   plan?: string;
   subscription_end_at?: string;
+  recovery_code?: string;
 }
 
 export interface Session {
@@ -114,8 +115,31 @@ export interface GeneratedKeyPair {
   publicKey: string;
 }
 
+export type PortForwardKind = "local" | "remote" | "dynamic";
+export type PortForwardState = "idle" | "connecting" | "active" | "error";
+
+export interface PortForward {
+  id: string;
+  workspaceId: string;
+  name: string;
+  kind: PortForwardKind;
+  hostId: string;
+  bindAddress: string;
+  localPort: number;
+  remoteHost: string;
+  remotePort: number;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface PortForwardStatus {
+  id: string;
+  status: PortForwardState;
+  error?: string;
+}
+
 export type Status = "connecting" | "connected" | "error" | "idle";
-export type Nav = "hosts" | "keychain" | "sftp" | "workspace" | "invoices" | "help";
+export type Nav = "hosts" | "keychain" | "port-forwarding" | "snippets" | "known-hosts" | "sftp" | "workspace" | "invoices" | "help";
 
 export interface Pane {
   id: string;
@@ -131,8 +155,22 @@ export interface Tab {
 }
 
 export interface Snippet {
+  id?: number;
   label: string;
   cmd: string;
+  createdAt?: string;
+}
+
+export interface KnownHost {
+  id: string;
+  host: string;
+  port: number;
+  keyType: string;
+  fingerprint: string;
+  publicKey: string;
+  source: string;
+  createdAt?: string;
+  updatedAt?: string;
 }
 
 export const DEFAULT_SNIPPETS: Snippet[] = [

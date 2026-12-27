@@ -3,7 +3,8 @@
 	build\:all build-all build\:windows build-windows build\:macos build-macos build\:mac build-mac build\:mac\:dmg build-mac-dmg \
 	build\:deb build-deb build\:rpm build-rpm build\:appimage build-appimage \
 	build\:android build-android build\:android\:apk build-android-apk build\:android\:aab build-android-aab build\:ios build-ios \
-	tidy bindings update-assets update-asset reset\:sqlite reset-sqlite db\:reset reset-db clean
+	tidy bindings update-assets update-asset reset\:sqlite reset-sqlite db\:reset reset-db \
+	migrate migrate\:up migrate-up migrate\:down migrate-down migrate\:reset migrate-reset reset\:migration reset-migration migrate\:force migrate-force clean
 
 WAILS ?= wails3
 BUN ?= bun
@@ -43,7 +44,11 @@ help:
 	@echo "  make tidy                - Run go mod tidy"
 	@echo "  make bindings            - Generate Go-TypeScript bindings (wails3 task common:generate:bindings)"
 	@echo "  make update-assets       - Update build assets from build/config.yml"
-	@echo "  make reset:sqlite        - Reset local SQLite database"
+	@echo "  make migrate:up          - Run SQLite database migrations (up)"
+	@echo "  make migrate:down        - Rollback SQLite database migrations (STEPS=1)"
+	@echo "  make migrate:reset       - Reset SQLite database migrations (down all -> up)"
+	@echo "  make migrate:force       - Force SQLite migration version (VERSION=2026122701)"
+	@echo "  make reset:sqlite        - Reset local SQLite database file"
 	@echo "  make clean               - Remove temporary build files"
 
 ## Development
@@ -214,6 +219,32 @@ update-assets:
 update-asset: update-assets
 
 ## Utilities
+STEPS ?= 1
+
+migrate: migrate\:up
+migrate-up: migrate\:up
+migrate\:up:
+	@echo "==> Running SQLite database migrations (UP)..."
+	@go run ./cmd/migrate up
+
+migrate-down: migrate\:down
+migrate\:down:
+	@echo "==> Rolling back SQLite database migrations (steps=$(STEPS))..."
+	@go run ./cmd/migrate -steps=$(STEPS) down
+
+migrate-reset: migrate\:reset
+reset-migration: migrate\:reset
+reset\:migration: migrate\:reset
+migrate\:reset:
+	@echo "==> Resetting SQLite database migrations (DOWN all -> UP)..."
+	@go run ./cmd/migrate reset
+
+migrate-force: migrate\:force
+migrate\:force:
+	@if [ -z "$(VERSION)" ]; then echo "Usage: make migrate:force VERSION=<version>"; exit 1; fi
+	@echo "==> Forcing SQLite migration version to $(VERSION)..."
+	@go run ./cmd/migrate -version=$(VERSION) force
+
 reset\:sqlite:
 	@echo "==> Resetting local SQLite database..."
 	@rm -f "$(DB_FILE)" "$(DB_FILE)-wal" "$(DB_FILE)-shm"

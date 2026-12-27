@@ -66,6 +66,14 @@ export function RevokeSession(sessionID: string): $CancellablePromise<void> {
     return $Call.ByID(2885584225, sessionID);
 }
 
+/**
+ * RotateRecoveryCode generates a new E2EE recovery code, re-encrypts the local private key,
+ * uploads the updated key bundle to the server, and stores the new recovery code locally.
+ */
+export function RotateRecoveryCode(): $CancellablePromise<string> {
+    return $Call.ByID(3828095568);
+}
+
 export function SetPassword(newPassword: string): $CancellablePromise<void> {
     return $Call.ByID(3206637878, newPassword);
 }
@@ -84,4 +92,18 @@ export function VerifyChangeEmail(newEmail: string, otp: string): $CancellablePr
 
 export function VerifyOTP(email: string, otp: string): $CancellablePromise<string> {
     return $Call.ByID(3540946673, email, otp);
+}
+
+/**
+ * ViewRecoveryCode verifies the user's password via gRPC and returns the stored E2EE recovery code.
+ */
+export function ViewRecoveryCode(password: string): $CancellablePromise<string> {
+    return $Call.ByID(2424550002, password);
+}
+
+/**
+ * ViewRecoveryCodeViaOAuth verifies the user via a connected OAuth provider and returns the stored recovery code.
+ */
+export function ViewRecoveryCodeViaOAuth(provider: string): $CancellablePromise<string> {
+    return $Call.ByID(2957474441, provider);
 }

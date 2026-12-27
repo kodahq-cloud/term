@@ -18,9 +18,11 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync"
 	"time"
 
 	platformv1 "github.com/kodahq-cloud/proto/gen/go/platform/v1"
+	"github.com/kodahq-cloud/term/internal/crypto"
 	"github.com/zalando/go-keyring"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
@@ -35,6 +37,102 @@ const (
 	currentUserKey  = "session:current_user"
 	defaultGRPCAddr = "217.216.146.113:443"
 )
+
+var (
+	refreshMu         sync.Mutex
+	ErrSessionExpired = errors.New("SESSION_EXPIRED: Your session has expired, please sign in again.")
+)
+
+func isAuthError(err error) bool {
+	if err == nil {
+		return false
+	}
+	if st, ok := status.FromError(err); ok {
+		if st.Code() == codes.Unauthenticated || st.Code() == codes.PermissionDenied {
+			return true
+		}
+	}
+	lower := strings.ToLower(err.Error())
+	return strings.Contains(lower, "invalid or expired token") ||
+		strings.Contains(lower, "unauthorized") ||
+		strings.Contains(lower, "invalid token") ||
+		strings.Contains(lower, "session expired") ||
+		strings.Contains(lower, "session not found")
+}
+
+// refreshAccessToken exchanges the stored refresh token for a fresh access token.
+// Concurrent callers serialize on refreshMu so a rotated refresh token is not reused.
+// If refresh fails (non-network error), the local session is cleared and ErrSessionExpired is returned.
+func refreshAccessToken(staleAccessToken string) (string, error) {
+	refreshMu.Lock()
+	defer refreshMu.Unlock()
+
+	_, currentAccess, refresh, profile, ok := loadSession()
+	if !ok {
+		clearLocalSession()
+		return "", ErrSessionExpired
+	}
+	// Another goroutine already refreshed the token while we were waiting.
+	if currentAccess != "" && currentAccess != staleAccessToken {
+		return currentAccess, nil
+	}
+	if refresh == "" {
+		clearLocalSession()
+		return "", ErrSessionExpired
+	}
+
+	client, conn, err := dialAuth()
+	if err != nil {
+		return "", err
+	}
+	defer func() { _ = conn.Close() }()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+
+	rRes, rErr := client.RefreshToken(ctx, &platformv1.RefreshTokenRequest{RefreshToken: refresh})
+	if rErr != nil {
+		if rst, ok := status.FromError(rErr); ok && (rst.Code() == codes.Unavailable || rst.Code() == codes.DeadlineExceeded) {
+			return "", cleanError(rErr)
+		}
+		clearLocalSession()
+		return "", ErrSessionExpired
+	}
+	tokens := rRes.GetTokens()
+	if tokens == nil || tokens.GetAccessToken() == "" {
+		clearLocalSession()
+		return "", ErrSessionExpired
+	}
+	if err := saveSession(profile, tokens.GetAccessToken(), tokens.GetRefreshToken()); err != nil {
+		return "", err
+	}
+	return tokens.GetAccessToken(), nil
+}
+
+// WithAuthRetry executes fn with the current access token. On an auth error it refreshes
+// the access token once and retries; if refreshing fails, the local session is cleared
+// and ErrSessionExpired is returned so the UI forces logout.
+func WithAuthRetry(fn func(accessToken string) error) error {
+	_, accessToken, _, _, ok := loadSession()
+	if !ok || accessToken == "" {
+		clearLocalSession()
+		return ErrSessionExpired
+	}
+	err := fn(accessToken)
+	if err == nil || !isAuthError(err) {
+		return err
+	}
+	newToken, rErr := refreshAccessToken(accessToken)
+	if rErr != nil {
+		return rErr
+	}
+	retryErr := fn(newToken)
+	if retryErr != nil && isAuthError(retryErr) {
+		clearLocalSession()
+		return ErrSessionExpired
+	}
+	return retryErr
+}
 
 func defaultDeviceName() string {
 	hostname, _ := os.Hostname()
@@ -54,6 +152,7 @@ type User struct {
 	Theme             string `json:"theme,omitempty"`
 	Plan              string `json:"plan,omitempty"`
 	SubscriptionEndAt string `json:"subscription_end_at,omitempty"`
+	RecoveryCode      string `json:"recovery_code,omitempty"`
 }
 
 type Service struct{}
@@ -372,10 +471,45 @@ func (s *Service) Login(email, password string) (*User, error) {
 	if err := saveSession(profile, tokens.GetAccessToken(), tokens.GetRefreshToken()); err != nil {
 		return nil, err
 	}
-	return userFromProfile(profile), nil
+	u := userFromProfile(profile)
+
+	// If this OAuth user has no E2EE encrypted private key yet (new registration / first-time setup),
+	// generate a keypair + recovery code, upload to server, and return the recovery code to show once.
+	if resp.GetUser().GetEncryptedPrivateKey() == "" && tokens.GetAccessToken() != "" {
+		if pubPEM, privPEM, kErr := crypto.GetOrCreateUserKeyPair(u.Email); kErr == nil {
+			if rc, rcErr := crypto.GenerateRecoveryCode(); rcErr == nil {
+				if encPriv, eErr := crypto.EncryptPrivateKeyWithRecoveryCode(privPEM, rc); eErr == nil {
+					setupCtx, setupCancel := context.WithTimeout(withAuth(context.Background(), tokens.GetAccessToken()), 15*time.Second)
+					_, sErr := client.SetupEncryptionKeys(setupCtx, &platformv1.SetupEncryptionKeysRequest{
+						PublicKey:           pubPEM,
+						EncryptedPrivateKey: encPriv,
+					})
+					setupCancel()
+					if sErr == nil {
+						_ = crypto.SaveRecoveryCode(u.Email, rc)
+						u.RecoveryCode = rc
+					}
+				}
+			}
+		}
+	}
+	return u, nil
 }
 
 func (s *Service) Register(name, email, password string) (*User, error) {
+	pubPEM, privPEM, err := crypto.GetOrCreateUserKeyPair(email)
+	if err != nil {
+		return nil, fmt.Errorf("failed to generate encryption keypair: %w", err)
+	}
+	recoveryCode, err := crypto.GenerateRecoveryCode()
+	if err != nil {
+		return nil, fmt.Errorf("failed to generate recovery code: %w", err)
+	}
+	encPriv, err := crypto.EncryptPrivateKeyWithRecoveryCode(privPEM, recoveryCode)
+	if err != nil {
+		return nil, fmt.Errorf("failed to encrypt private key: %w", err)
+	}
+
 	client, conn, err := dialAuth()
 	if err != nil {
 		return nil, err
@@ -386,9 +520,11 @@ func (s *Service) Register(name, email, password string) (*User, error) {
 	defer cancel()
 
 	resp, err := client.Register(ctx, &platformv1.RegisterRequest{
-		Name:     name,
-		Email:    email,
-		Password: password,
+		Name:                name,
+		Email:               email,
+		Password:            password,
+		PublicKey:           pubPEM,
+		EncryptedPrivateKey: encPriv,
 	})
 	if err != nil {
 		return nil, cleanError(err)
@@ -402,7 +538,10 @@ func (s *Service) Register(name, email, password string) (*User, error) {
 			return nil, err
 		}
 	}
-	return userFromProfile(profile), nil
+	_ = crypto.SaveRecoveryCode(email, recoveryCode)
+	u := userFromProfile(profile)
+	u.RecoveryCode = recoveryCode
+	return u, nil
 }
 
 func (s *Service) VerifyOTP(email, otp string) (string, error) {
@@ -448,7 +587,7 @@ func (s *Service) ResendOTP(email string) (string, error) {
 // refreshing expired access tokens when possible. Falls back to the cached profile
 // when the server is unreachable.
 func (s *Service) RestoreSession() (*User, error) {
-	_, access, refresh, profile, ok := loadSession()
+	_, access, _, profile, ok := loadSession()
 	if !ok {
 		return nil, nil
 	}
@@ -473,24 +612,12 @@ func (s *Service) RestoreSession() (*User, error) {
 
 	st, ok := status.FromError(err)
 	if ok && (st.Code() == codes.Unauthenticated || st.Code() == codes.PermissionDenied) {
-		if refresh == "" {
-			clearLocalSession()
-			return nil, nil
-		}
-		rRes, rErr := client.RefreshToken(ctx, &platformv1.RefreshTokenRequest{RefreshToken: refresh})
-		if rErr != nil {
-			if rst, ok := status.FromError(rErr); ok && (rst.Code() == codes.Unavailable || rst.Code() == codes.DeadlineExceeded) {
-				return userFromProfile(profile), nil
+		if _, rErr := refreshAccessToken(access); rErr != nil {
+			if errors.Is(rErr, ErrSessionExpired) {
+				return nil, nil
 			}
-			clearLocalSession()
-			return nil, nil
+			return userFromProfile(profile), nil
 		}
-		tokens := rRes.GetTokens()
-		if tokens == nil || tokens.GetAccessToken() == "" {
-			clearLocalSession()
-			return nil, nil
-		}
-		_ = saveSession(profile, tokens.GetAccessToken(), tokens.GetRefreshToken())
 		return userFromProfile(profile), nil
 	}
 
@@ -684,7 +811,29 @@ func (s *Service) OAuthLogin(provider string) (*User, error) {
 	if err := saveSession(profile, tokens.GetAccessToken(), tokens.GetRefreshToken()); err != nil {
 		return nil, err
 	}
-	return userFromProfile(profile), nil
+	u := userFromProfile(profile)
+
+	// If this OAuth user has no E2EE encrypted private key yet (new registration / first-time setup),
+	// generate a keypair + recovery code, upload to server, and return the recovery code to show once.
+	if resp.GetUser().GetEncryptedPrivateKey() == "" && tokens.GetAccessToken() != "" {
+		if pubPEM, privPEM, kErr := crypto.GetOrCreateUserKeyPair(u.Email); kErr == nil {
+			if rc, rcErr := crypto.GenerateRecoveryCode(); rcErr == nil {
+				if encPriv, eErr := crypto.EncryptPrivateKeyWithRecoveryCode(privPEM, rc); eErr == nil {
+					setupCtx, setupCancel := context.WithTimeout(withAuth(context.Background(), tokens.GetAccessToken()), 15*time.Second)
+					_, sErr := client.SetupEncryptionKeys(setupCtx, &platformv1.SetupEncryptionKeysRequest{
+						PublicKey:           pubPEM,
+						EncryptedPrivateKey: encPriv,
+					})
+					setupCancel()
+					if sErr == nil {
+						_ = crypto.SaveRecoveryCode(u.Email, rc)
+						u.RecoveryCode = rc
+					}
+				}
+			}
+		}
+	}
+	return u, nil
 }
 
 type UserSession struct {
@@ -698,20 +847,24 @@ type UserSession struct {
 }
 
 func (s *Service) ListSessions() ([]UserSession, error) {
-	_, accessToken, _, ok := CurrentSession()
-	if !ok || accessToken == "" {
-		return nil, errors.New("Not signed in.")
-	}
 	conn, err := DialGRPC()
 	if err != nil {
 		return nil, err
 	}
 	defer func() { _ = conn.Close() }()
 
-	ctx, cancel := context.WithTimeout(withAuth(context.Background(), accessToken), 15*time.Second)
-	defer cancel()
-	res, err := platformv1.NewAuthServiceClient(conn).ListSessions(ctx, &platformv1.ListSessionsRequest{})
+	var res *platformv1.ListSessionsResponse
+	err = WithAuthRetry(func(accessToken string) error {
+		ctx, cancel := context.WithTimeout(withAuth(context.Background(), accessToken), 15*time.Second)
+		defer cancel()
+		var callErr error
+		res, callErr = platformv1.NewAuthServiceClient(conn).ListSessions(ctx, &platformv1.ListSessionsRequest{})
+		return callErr
+	})
 	if err != nil {
+		if errors.Is(err, ErrSessionExpired) {
+			return nil, err
+		}
 		return nil, cleanError(err)
 	}
 
@@ -731,149 +884,171 @@ func (s *Service) ListSessions() ([]UserSession, error) {
 }
 
 func (s *Service) RevokeSession(sessionID string) error {
-	_, accessToken, _, ok := CurrentSession()
-	if !ok || accessToken == "" {
-		return errors.New("Not signed in.")
-	}
 	conn, err := DialGRPC()
 	if err != nil {
 		return err
 	}
 	defer func() { _ = conn.Close() }()
 
-	ctx, cancel := context.WithTimeout(withAuth(context.Background(), accessToken), 15*time.Second)
-	defer cancel()
-	_, err = platformv1.NewAuthServiceClient(conn).RevokeSession(ctx, &platformv1.RevokeSessionRequest{
-		SessionId: strings.TrimSpace(sessionID),
+	err = WithAuthRetry(func(accessToken string) error {
+		ctx, cancel := context.WithTimeout(withAuth(context.Background(), accessToken), 15*time.Second)
+		defer cancel()
+		_, callErr := platformv1.NewAuthServiceClient(conn).RevokeSession(ctx, &platformv1.RevokeSessionRequest{
+			SessionId: strings.TrimSpace(sessionID),
+		})
+		return callErr
 	})
 	if err != nil {
+		if errors.Is(err, ErrSessionExpired) {
+			return err
+		}
 		return cleanError(err)
 	}
 	return nil
 }
 
 func (s *Service) RevokeAllOtherSessions() error {
-	_, accessToken, _, ok := CurrentSession()
-	if !ok || accessToken == "" {
-		return errors.New("Not signed in.")
-	}
 	conn, err := DialGRPC()
 	if err != nil {
 		return err
 	}
 	defer func() { _ = conn.Close() }()
 
-	ctx, cancel := context.WithTimeout(withAuth(context.Background(), accessToken), 15*time.Second)
-	defer cancel()
-	_, err = platformv1.NewAuthServiceClient(conn).RevokeAllOtherSessions(ctx, &platformv1.RevokeAllOtherSessionsRequest{})
+	err = WithAuthRetry(func(accessToken string) error {
+		ctx, cancel := context.WithTimeout(withAuth(context.Background(), accessToken), 15*time.Second)
+		defer cancel()
+		_, callErr := platformv1.NewAuthServiceClient(conn).RevokeAllOtherSessions(ctx, &platformv1.RevokeAllOtherSessionsRequest{})
+		return callErr
+	})
 	if err != nil {
+		if errors.Is(err, ErrSessionExpired) {
+			return err
+		}
 		return cleanError(err)
 	}
 	return nil
 }
 
 func (s *Service) UpdateProfile(name, timezone, language, theme string) (*User, error) {
-	_, accessToken, refreshToken, _, ok := loadSession()
-	if !ok || accessToken == "" {
-		return nil, errors.New("Not signed in.")
-	}
 	conn, err := DialGRPC()
 	if err != nil {
 		return nil, err
 	}
 	defer func() { _ = conn.Close() }()
 
-	ctx, cancel := context.WithTimeout(withAuth(context.Background(), accessToken), 15*time.Second)
-	defer cancel()
-	res, err := platformv1.NewAuthServiceClient(conn).UpdateProfile(ctx, &platformv1.UpdateProfileRequest{
-		Name:     strings.TrimSpace(name),
-		Timezone: strings.TrimSpace(timezone),
-		Language: strings.TrimSpace(language),
-		Theme:    strings.TrimSpace(theme),
+	var res *platformv1.UpdateProfileResponse
+	var usedToken string
+	err = WithAuthRetry(func(accessToken string) error {
+		usedToken = accessToken
+		ctx, cancel := context.WithTimeout(withAuth(context.Background(), accessToken), 15*time.Second)
+		defer cancel()
+		var callErr error
+		res, callErr = platformv1.NewAuthServiceClient(conn).UpdateProfile(ctx, &platformv1.UpdateProfileRequest{
+			Name:     strings.TrimSpace(name),
+			Timezone: strings.TrimSpace(timezone),
+			Language: strings.TrimSpace(language),
+			Theme:    strings.TrimSpace(theme),
+		})
+		return callErr
 	})
 	if err != nil {
+		if errors.Is(err, ErrSessionExpired) {
+			return nil, err
+		}
 		return nil, cleanError(err)
 	}
 	if res.GetUser() == nil {
 		return nil, errors.New("Unexpected response from server.")
 	}
+	_, _, refreshToken, _, _ := loadSession()
 	profile := pbUserToProfile(res.GetUser())
-	if err := saveSession(profile, accessToken, refreshToken); err != nil {
+	if err := saveSession(profile, usedToken, refreshToken); err != nil {
 		return nil, err
 	}
 	return userFromProfile(profile), nil
 }
 
 func (s *Service) RequestChangeEmail(newEmail string) error {
-	_, accessToken, _, ok := CurrentSession()
-	if !ok || accessToken == "" {
-		return errors.New("Not signed in.")
-	}
 	conn, err := DialGRPC()
 	if err != nil {
 		return err
 	}
 	defer func() { _ = conn.Close() }()
 
-	ctx, cancel := context.WithTimeout(withAuth(context.Background(), accessToken), 15*time.Second)
-	defer cancel()
-	_, err = platformv1.NewAuthServiceClient(conn).RequestChangeEmail(ctx, &platformv1.RequestChangeEmailRequest{
-		NewEmail: strings.TrimSpace(newEmail),
+	err = WithAuthRetry(func(accessToken string) error {
+		ctx, cancel := context.WithTimeout(withAuth(context.Background(), accessToken), 15*time.Second)
+		defer cancel()
+		_, callErr := platformv1.NewAuthServiceClient(conn).RequestChangeEmail(ctx, &platformv1.RequestChangeEmailRequest{
+			NewEmail: strings.TrimSpace(newEmail),
+		})
+		return callErr
 	})
 	if err != nil {
+		if errors.Is(err, ErrSessionExpired) {
+			return err
+		}
 		return cleanError(err)
 	}
 	return nil
 }
 
 func (s *Service) VerifyChangeEmail(newEmail, otp string) (*User, error) {
-	_, accessToken, refreshToken, _, ok := loadSession()
-	if !ok || accessToken == "" {
-		return nil, errors.New("Not signed in.")
-	}
 	conn, err := DialGRPC()
 	if err != nil {
 		return nil, err
 	}
 	defer func() { _ = conn.Close() }()
 
-	ctx, cancel := context.WithTimeout(withAuth(context.Background(), accessToken), 15*time.Second)
-	defer cancel()
-	res, err := platformv1.NewAuthServiceClient(conn).VerifyChangeEmail(ctx, &platformv1.VerifyChangeEmailRequest{
-		NewEmail: strings.TrimSpace(newEmail),
-		Otp:      strings.TrimSpace(otp),
+	var res *platformv1.VerifyChangeEmailResponse
+	var usedToken string
+	err = WithAuthRetry(func(accessToken string) error {
+		usedToken = accessToken
+		ctx, cancel := context.WithTimeout(withAuth(context.Background(), accessToken), 15*time.Second)
+		defer cancel()
+		var callErr error
+		res, callErr = platformv1.NewAuthServiceClient(conn).VerifyChangeEmail(ctx, &platformv1.VerifyChangeEmailRequest{
+			NewEmail: strings.TrimSpace(newEmail),
+			Otp:      strings.TrimSpace(otp),
+		})
+		return callErr
 	})
 	if err != nil {
+		if errors.Is(err, ErrSessionExpired) {
+			return nil, err
+		}
 		return nil, cleanError(err)
 	}
 	if res.GetUser() == nil {
 		return nil, errors.New("Unexpected response from server.")
 	}
+	_, _, refreshToken, _, _ := loadSession()
 	profile := pbUserToProfile(res.GetUser())
-	if err := saveSession(profile, accessToken, refreshToken); err != nil {
+	if err := saveSession(profile, usedToken, refreshToken); err != nil {
 		return nil, err
 	}
 	return userFromProfile(profile), nil
 }
 
 func (s *Service) ChangePassword(oldPassword, newPassword string) error {
-	_, accessToken, _, ok := CurrentSession()
-	if !ok || accessToken == "" {
-		return errors.New("Not signed in.")
-	}
 	conn, err := DialGRPC()
 	if err != nil {
 		return err
 	}
 	defer func() { _ = conn.Close() }()
 
-	ctx, cancel := context.WithTimeout(withAuth(context.Background(), accessToken), 15*time.Second)
-	defer cancel()
-	_, err = platformv1.NewAuthServiceClient(conn).ChangePassword(ctx, &platformv1.ChangePasswordRequest{
-		OldPassword: oldPassword,
-		NewPassword: newPassword,
+	err = WithAuthRetry(func(accessToken string) error {
+		ctx, cancel := context.WithTimeout(withAuth(context.Background(), accessToken), 15*time.Second)
+		defer cancel()
+		_, callErr := platformv1.NewAuthServiceClient(conn).ChangePassword(ctx, &platformv1.ChangePasswordRequest{
+			OldPassword: oldPassword,
+			NewPassword: newPassword,
+		})
+		return callErr
 	})
 	if err != nil {
+		if errors.Is(err, ErrSessionExpired) {
+			return err
+		}
 		return cleanError(err)
 	}
 	return nil
@@ -892,20 +1067,24 @@ type LinkedIdentities struct {
 }
 
 func (s *Service) ListLinkedIdentities() (*LinkedIdentities, error) {
-	_, accessToken, _, ok := CurrentSession()
-	if !ok || accessToken == "" {
-		return nil, errors.New("Not signed in.")
-	}
 	conn, err := DialGRPC()
 	if err != nil {
 		return nil, err
 	}
 	defer func() { _ = conn.Close() }()
 
-	ctx, cancel := context.WithTimeout(withAuth(context.Background(), accessToken), 15*time.Second)
-	defer cancel()
-	res, err := platformv1.NewAuthServiceClient(conn).ListLinkedIdentities(ctx, &platformv1.ListLinkedIdentitiesRequest{})
+	var res *platformv1.ListLinkedIdentitiesResponse
+	err = WithAuthRetry(func(accessToken string) error {
+		ctx, cancel := context.WithTimeout(withAuth(context.Background(), accessToken), 15*time.Second)
+		defer cancel()
+		var callErr error
+		res, callErr = platformv1.NewAuthServiceClient(conn).ListLinkedIdentities(ctx, &platformv1.ListLinkedIdentitiesRequest{})
+		return callErr
+	})
 	if err != nil {
+		if errors.Is(err, ErrSessionExpired) {
+			return nil, err
+		}
 		return nil, cleanError(err)
 	}
 
@@ -925,10 +1104,6 @@ func (s *Service) ListLinkedIdentities() (*LinkedIdentities, error) {
 }
 
 func (s *Service) LinkOAuthIdentity(provider string) error {
-	_, accessToken, _, ok := CurrentSession()
-	if !ok || accessToken == "" {
-		return errors.New("Not signed in.")
-	}
 	provider = strings.ToLower(strings.TrimSpace(provider))
 	client, conn, err := dialAuth()
 	if err != nil {
@@ -941,60 +1116,207 @@ func (s *Service) LinkOAuthIdentity(provider string) error {
 		return err
 	}
 
-	ctx, cancel := context.WithTimeout(withAuth(context.Background(), accessToken), 15*time.Second)
-	defer cancel()
-	_, err = client.LinkOAuthIdentity(ctx, &platformv1.LinkOAuthIdentityRequest{
-		Provider:     provider,
-		Code:         code,
-		CodeVerifier: verifier,
-		RedirectUri:  redirectURI,
+	err = WithAuthRetry(func(accessToken string) error {
+		ctx, cancel := context.WithTimeout(withAuth(context.Background(), accessToken), 15*time.Second)
+		defer cancel()
+		_, callErr := client.LinkOAuthIdentity(ctx, &platformv1.LinkOAuthIdentityRequest{
+			Provider:     provider,
+			Code:         code,
+			CodeVerifier: verifier,
+			RedirectUri:  redirectURI,
+		})
+		return callErr
 	})
 	if err != nil {
+		if errors.Is(err, ErrSessionExpired) {
+			return err
+		}
 		return cleanError(err)
 	}
 	return nil
 }
 
 func (s *Service) UnlinkOAuthIdentity(provider string) error {
-	_, accessToken, _, ok := CurrentSession()
-	if !ok || accessToken == "" {
-		return errors.New("Not signed in.")
-	}
 	conn, err := DialGRPC()
 	if err != nil {
 		return err
 	}
 	defer func() { _ = conn.Close() }()
 
-	ctx, cancel := context.WithTimeout(withAuth(context.Background(), accessToken), 15*time.Second)
-	defer cancel()
-	_, err = platformv1.NewAuthServiceClient(conn).UnlinkOAuthIdentity(ctx, &platformv1.UnlinkOAuthIdentityRequest{
-		Provider: strings.ToLower(strings.TrimSpace(provider)),
+	err = WithAuthRetry(func(accessToken string) error {
+		ctx, cancel := context.WithTimeout(withAuth(context.Background(), accessToken), 15*time.Second)
+		defer cancel()
+		_, callErr := platformv1.NewAuthServiceClient(conn).UnlinkOAuthIdentity(ctx, &platformv1.UnlinkOAuthIdentityRequest{
+			Provider: strings.ToLower(strings.TrimSpace(provider)),
+		})
+		return callErr
 	})
 	if err != nil {
+		if errors.Is(err, ErrSessionExpired) {
+			return err
+		}
 		return cleanError(err)
 	}
 	return nil
 }
 
 func (s *Service) SetPassword(newPassword string) error {
-	_, accessToken, _, ok := CurrentSession()
-	if !ok || accessToken == "" {
-		return errors.New("Not signed in.")
-	}
 	conn, err := DialGRPC()
 	if err != nil {
 		return err
 	}
 	defer func() { _ = conn.Close() }()
 
-	ctx, cancel := context.WithTimeout(withAuth(context.Background(), accessToken), 15*time.Second)
-	defer cancel()
-	_, err = platformv1.NewAuthServiceClient(conn).SetPassword(ctx, &platformv1.SetPasswordRequest{
-		NewPassword: newPassword,
+	err = WithAuthRetry(func(accessToken string) error {
+		ctx, cancel := context.WithTimeout(withAuth(context.Background(), accessToken), 15*time.Second)
+		defer cancel()
+		_, callErr := platformv1.NewAuthServiceClient(conn).SetPassword(ctx, &platformv1.SetPasswordRequest{
+			NewPassword: newPassword,
+		})
+		return callErr
 	})
 	if err != nil {
+		if errors.Is(err, ErrSessionExpired) {
+			return err
+		}
 		return cleanError(err)
 	}
 	return nil
+}
+
+// ViewRecoveryCode verifies the user's password via gRPC and returns the stored E2EE recovery code.
+func (s *Service) ViewRecoveryCode(password string) (string, error) {
+	if strings.TrimSpace(password) == "" {
+		return "", errors.New("password is required to view recovery code")
+	}
+	email, _, _, _, ok := loadSession()
+	if !ok || strings.TrimSpace(email) == "" {
+		return "", errors.New("must be signed in")
+	}
+
+	conn, err := DialGRPC()
+	if err != nil {
+		return "", err
+	}
+	defer func() { _ = conn.Close() }()
+
+	var valid bool
+	err = WithAuthRetry(func(accessToken string) error {
+		ctx, cancel := context.WithTimeout(withAuth(context.Background(), accessToken), 15*time.Second)
+		defer cancel()
+		resp, callErr := platformv1.NewAuthServiceClient(conn).VerifyPassword(ctx, &platformv1.VerifyPasswordRequest{
+			Password: password,
+		})
+		if callErr != nil {
+			return callErr
+		}
+		valid = resp.GetValid()
+		return nil
+	})
+	if err != nil {
+		if errors.Is(err, ErrSessionExpired) {
+			return "", err
+		}
+		return "", cleanError(err)
+	}
+	if !valid {
+		return "", errors.New("invalid password")
+	}
+
+	code, err := crypto.GetRecoveryCode(email)
+	if err != nil || strings.TrimSpace(code) == "" {
+		return "", errors.New("recovery code is not stored on this device; you can rotate to generate a new recovery code")
+	}
+	return code, nil
+}
+
+// ViewRecoveryCodeViaOAuth verifies the user via a connected OAuth provider and returns the stored recovery code.
+func (s *Service) ViewRecoveryCodeViaOAuth(provider string) (string, error) {
+	email, _, _, profile, ok := loadSession()
+	if !ok || strings.TrimSpace(email) == "" {
+		return "", errors.New("must be signed in")
+	}
+
+	client, conn, err := dialAuth()
+	if err != nil {
+		return "", err
+	}
+	defer func() { _ = conn.Close() }()
+
+	code, verifier, redirectURI, err := runOAuthPKCE(client, strings.ToLower(strings.TrimSpace(provider)))
+	if err != nil {
+		return "", err
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	resp, err := client.OAuthLogin(ctx, &platformv1.OAuthLoginRequest{
+		Provider:     strings.ToLower(strings.TrimSpace(provider)),
+		Code:         code,
+		CodeVerifier: verifier,
+		RedirectUri:  redirectURI,
+	})
+	if err != nil {
+		return "", cleanError(err)
+	}
+	profileID, _ := profile["id"].(string)
+	if resp.GetUser() == nil || (profileID != "" && resp.GetUser().GetId() != profileID) || !strings.EqualFold(resp.GetUser().GetEmail(), email) {
+		return "", errors.New("OAuth account does not match the currently signed-in user")
+	}
+
+	rc, err := crypto.GetRecoveryCode(email)
+	if err != nil || strings.TrimSpace(rc) == "" {
+		return "", errors.New("recovery code is not stored on this device; you can rotate to generate a new recovery code")
+	}
+	return rc, nil
+}
+
+// RotateRecoveryCode generates a new E2EE recovery code, re-encrypts the local private key,
+// uploads the updated key bundle to the server, and stores the new recovery code locally.
+func (s *Service) RotateRecoveryCode() (string, error) {
+	email, _, _, _, ok := loadSession()
+	if !ok || strings.TrimSpace(email) == "" {
+		return "", errors.New("must be signed in")
+	}
+
+	pubPEM, privPEM, err := crypto.GetOrCreateUserKeyPair(email)
+	if err != nil {
+		return "", err
+	}
+
+	newCode, err := crypto.GenerateRecoveryCode()
+	if err != nil {
+		return "", err
+	}
+	encryptedPrivKey, err := crypto.EncryptPrivateKeyWithRecoveryCode(privPEM, newCode)
+	if err != nil {
+		return "", err
+	}
+
+	conn, err := DialGRPC()
+	if err != nil {
+		return "", err
+	}
+	defer func() { _ = conn.Close() }()
+
+	err = WithAuthRetry(func(accessToken string) error {
+		ctx, cancel := context.WithTimeout(withAuth(context.Background(), accessToken), 15*time.Second)
+		defer cancel()
+		_, callErr := platformv1.NewAuthServiceClient(conn).SetupEncryptionKeys(ctx, &platformv1.SetupEncryptionKeysRequest{
+			PublicKey:           pubPEM,
+			EncryptedPrivateKey: encryptedPrivKey,
+		})
+		return callErr
+	})
+	if err != nil {
+		if errors.Is(err, ErrSessionExpired) {
+			return "", err
+		}
+		return "", cleanError(err)
+	}
+
+	if err := crypto.SaveRecoveryCode(email, newCode); err != nil {
+		return newCode, nil
+	}
+	return newCode, nil
 }

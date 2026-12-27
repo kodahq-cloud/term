@@ -9,6 +9,10 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 // @ts-ignore: Unused imports
 import * as $models from "./models.js";
 
+export function ClearKnownHosts(): $CancellablePromise<void> {
+    return $Call.ByID(1107622159);
+}
+
 export function Close(): $CancellablePromise<void> {
     return $Call.ByID(46191924);
 }
@@ -23,6 +27,18 @@ export function DeleteHost(id: string): $CancellablePromise<void> {
 
 export function DeleteKeychainItem(id: string): $CancellablePromise<void> {
     return $Call.ByID(2915470792, id);
+}
+
+export function DeleteKnownHost(id: string): $CancellablePromise<void> {
+    return $Call.ByID(2892249196, id);
+}
+
+export function DeletePortForward(id: string): $CancellablePromise<void> {
+    return $Call.ByID(3326894521, id);
+}
+
+export function DeleteSnippet(id: number): $CancellablePromise<void> {
+    return $Call.ByID(2843954736, id);
 }
 
 export function DeleteWorkspace(id: string): $CancellablePromise<void> {
@@ -57,8 +73,20 @@ export function GetOpenTabs(workspaceID: string): $CancellablePromise<$models.Ta
     return $Call.ByID(3069780296, workspaceID);
 }
 
+export function GetPortForwardByID(id: string): $CancellablePromise<$models.PortForward | null> {
+    return $Call.ByID(87385332, id);
+}
+
 export function GetWorkspaceByID(id: string): $CancellablePromise<$models.Workspace | null> {
     return $Call.ByID(3841053765, id);
+}
+
+/**
+ * ImportSystemKnownHosts reads ~/.ssh/known_hosts and inserts any new host key entries into SQLite.
+ * Hashed entries (|1|salt|hash from OpenSSH HashKnownHosts) are matched against saved hosts when possible.
+ */
+export function ImportSystemKnownHosts(): $CancellablePromise<number> {
+    return $Call.ByID(247469146);
 }
 
 export function InsertFolder(f: $models.Folder): $CancellablePromise<void> {
@@ -71,6 +99,18 @@ export function InsertHost(h: $models.Host): $CancellablePromise<void> {
 
 export function InsertKeychainItem(item: $models.KeychainItem): $CancellablePromise<void> {
     return $Call.ByID(3241916326, item);
+}
+
+export function InsertKnownHost(kh: $models.KnownHost): $CancellablePromise<void> {
+    return $Call.ByID(1803184334, kh);
+}
+
+export function InsertPortForward(pf: $models.PortForward): $CancellablePromise<void> {
+    return $Call.ByID(1008359227, pf);
+}
+
+export function InsertSnippet(sn: $models.Snippet): $CancellablePromise<$models.Snippet | null> {
+    return $Call.ByID(4016305902, sn);
 }
 
 export function InsertWorkspace(w: $models.Workspace): $CancellablePromise<void> {
@@ -89,12 +129,27 @@ export function ListKeychainItems(workspaceID: string): $CancellablePromise<$mod
     return $Call.ByID(2226379328, workspaceID);
 }
 
+export function ListKnownHosts(): $CancellablePromise<$models.KnownHost[] | null> {
+    return $Call.ByID(387598510);
+}
+
+export function ListPortForwards(workspaceID: string): $CancellablePromise<$models.PortForward[] | null> {
+    return $Call.ByID(3178485697, workspaceID);
+}
+
 export function ListSnippets(): $CancellablePromise<$models.Snippet[] | null> {
     return $Call.ByID(2398666010);
 }
 
 export function ListWorkspaces(): $CancellablePromise<$models.Workspace[] | null> {
     return $Call.ByID(1846832258);
+}
+
+/**
+ * ReadImportFile reads a user-selected JSON export file from disk.
+ */
+export function ReadImportFile(sourcePath: string): $CancellablePromise<string> {
+    return $Call.ByID(1967516015, sourcePath);
 }
 
 export function RenameWorkspace(id: string, name: string): $CancellablePromise<void> {
@@ -128,10 +183,29 @@ export function UpdateKeychainItem(item: $models.KeychainItem): $CancellableProm
     return $Call.ByID(1785113850, item);
 }
 
+export function UpdateKnownHost(kh: $models.KnownHost): $CancellablePromise<void> {
+    return $Call.ByID(1156872610, kh);
+}
+
+export function UpdatePortForward(pf: $models.PortForward): $CancellablePromise<void> {
+    return $Call.ByID(134980559, pf);
+}
+
+export function UpdateSnippet(sn: $models.Snippet): $CancellablePromise<void> {
+    return $Call.ByID(2179426634, sn);
+}
+
 export function UpdateWorkspaceSyncState(id: string, isSynced: boolean, revision: number, updatedAt: string, dekEncrypted: string): $CancellablePromise<void> {
     return $Call.ByID(2695151722, id, isSynced, revision, updatedAt, dekEncrypted);
 }
 
 export function UpsertWorkspace(w: $models.Workspace): $CancellablePromise<void> {
     return $Call.ByID(4014153248, w);
+}
+
+/**
+ * WriteExportFile writes exported JSON content to the user-selected file path with owner-only permissions.
+ */
+export function WriteExportFile(targetPath: string, content: string): $CancellablePromise<void> {
+    return $Call.ByID(3228853099, targetPath, content);
 }

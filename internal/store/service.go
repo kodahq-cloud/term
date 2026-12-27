@@ -1,15 +1,23 @@
 package store
 
 import (
+	"bufio"
+	"crypto/hmac"
+	"crypto/rand"
+	"crypto/sha1"
 	"database/sql"
+	"encoding/base64"
+	"encoding/hex"
 	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"github.com/kodahq-cloud/term/internal/crypto"
 	"github.com/kodahq-cloud/term/migration"
+	"golang.org/x/crypto/ssh"
 	_ "modernc.org/sqlite"
 )
 
@@ -47,8 +55,22 @@ type Host struct {
 }
 
 type Snippet struct {
-	Label string `json:"label"`
-	Cmd   string `json:"cmd"`
+	ID        int64  `json:"id"`
+	Label     string `json:"label"`
+	Cmd       string `json:"cmd"`
+	CreatedAt string `json:"createdAt,omitempty"`
+}
+
+type KnownHost struct {
+	ID          string `json:"id"`
+	Host        string `json:"host"`
+	Port        int    `json:"port"`
+	KeyType     string `json:"keyType"`
+	Fingerprint string `json:"fingerprint"`
+	PublicKey   string `json:"publicKey"`
+	Source      string `json:"source"`
+	CreatedAt   string `json:"createdAt,omitempty"`
+	UpdatedAt   string `json:"updatedAt,omitempty"`
 }
 
 type KeychainItem struct {
@@ -65,6 +87,20 @@ type KeychainItem struct {
 	LinkedKeyID *string `json:"linkedKeyId,omitempty"`
 	CreatedAt   string  `json:"createdAt,omitempty"`
 	UpdatedAt   string  `json:"updatedAt,omitempty"`
+}
+
+type PortForward struct {
+	ID          string `json:"id"`
+	WorkspaceID string `json:"workspaceId"`
+	Name        string `json:"name"`
+	Kind        string `json:"kind"` // "local" | "remote" | "dynamic"
+	HostID      string `json:"hostId"`
+	BindAddress string `json:"bindAddress"`
+	LocalPort   int    `json:"localPort"`
+	RemoteHost  string `json:"remoteHost"`
+	RemotePort  int    `json:"remotePort"`
+	CreatedAt   string `json:"createdAt,omitempty"`
+	UpdatedAt   string `json:"updatedAt,omitempty"`
 }
 
 type GeneratedKeyPair struct {
@@ -225,6 +261,7 @@ func (s *Service) DeleteWorkspace(id string) error {
 	defer tx.Rollback()
 
 	for _, q := range []string{
+		`DELETE FROM port_forwards WHERE workspace_id = ?`,
 		`DELETE FROM hosts WHERE workspace_id = ?`,
 		`DELETE FROM folders WHERE workspace_id = ?`,
 		`DELETE FROM keychain_items WHERE workspace_id = ?`,
@@ -456,6 +493,7 @@ func (s *Service) UpdateHost(h Host) error {
 }
 
 func (s *Service) DeleteHost(id string) error {
+	_, _ = s.db.Exec(`DELETE FROM port_forwards WHERE host_id = ?`, id)
 	_, err := s.db.Exec(`DELETE FROM hosts WHERE id = ?`, id)
 	return err
 }
@@ -463,7 +501,7 @@ func (s *Service) DeleteHost(id string) error {
 // ---- snippets ----
 
 func (s *Service) ListSnippets() ([]Snippet, error) {
-	rows, err := s.db.Query(`SELECT label, cmd FROM snippets ORDER BY id`)
+	rows, err := s.db.Query(`SELECT id, label, cmd, created_at FROM snippets ORDER BY id`)
 	if err != nil {
 		return nil, err
 	}
@@ -472,12 +510,372 @@ func (s *Service) ListSnippets() ([]Snippet, error) {
 	out := make([]Snippet, 0)
 	for rows.Next() {
 		var sn Snippet
-		if err := rows.Scan(&sn.Label, &sn.Cmd); err != nil {
+		if err := rows.Scan(&sn.ID, &sn.Label, &sn.Cmd, &sn.CreatedAt); err != nil {
 			return nil, err
 		}
 		out = append(out, sn)
 	}
 	return out, rows.Err()
+}
+
+func (s *Service) InsertSnippet(sn Snippet) (*Snippet, error) {
+	label := strings.TrimSpace(sn.Label)
+	cmd := strings.TrimSpace(sn.Cmd)
+	if label == "" {
+		return nil, fmt.Errorf("snippet label is required")
+	}
+	if cmd == "" {
+		return nil, fmt.Errorf("snippet command is required")
+	}
+	res, err := s.db.Exec(`INSERT INTO snippets (label, cmd) VALUES (?, ?)`, label, cmd)
+	if err != nil {
+		return nil, err
+	}
+	id, err := res.LastInsertId()
+	if err != nil {
+		return nil, err
+	}
+	return &Snippet{
+		ID:    id,
+		Label: label,
+		Cmd:   cmd,
+	}, nil
+}
+
+func (s *Service) UpdateSnippet(sn Snippet) error {
+	label := strings.TrimSpace(sn.Label)
+	cmd := strings.TrimSpace(sn.Cmd)
+	if sn.ID <= 0 {
+		return fmt.Errorf("snippet id is required")
+	}
+	if label == "" {
+		return fmt.Errorf("snippet label is required")
+	}
+	if cmd == "" {
+		return fmt.Errorf("snippet command is required")
+	}
+	_, err := s.db.Exec(`UPDATE snippets SET label = ?, cmd = ? WHERE id = ?`, label, cmd, sn.ID)
+	return err
+}
+
+func (s *Service) DeleteSnippet(id int64) error {
+	_, err := s.db.Exec(`DELETE FROM snippets WHERE id = ?`, id)
+	return err
+}
+
+// ---- known hosts ----
+
+func generateID() string {
+	b := make([]byte, 16)
+	_, _ = rand.Read(b)
+	return hex.EncodeToString(b)
+}
+
+func parsePublicKeyMeta(pubKeyText string) (keyType, fingerprint, normalized string) {
+	trimmed := strings.TrimSpace(pubKeyText)
+	if trimmed == "" {
+		return "", "", ""
+	}
+	if pk, _, _, _, err := ssh.ParseAuthorizedKey([]byte(trimmed)); err == nil {
+		return pk.Type(), ssh.FingerprintSHA256(pk), strings.TrimSpace(string(ssh.MarshalAuthorizedKey(pk)))
+	}
+	// If user pasted a full known_hosts line (`host keytype base64 ...`), try stripping the host field.
+	fields := strings.Fields(trimmed)
+	if len(fields) >= 3 {
+		rest := strings.Join(fields[1:], " ")
+		if pk, _, _, _, err := ssh.ParseAuthorizedKey([]byte(rest)); err == nil {
+			return pk.Type(), ssh.FingerprintSHA256(pk), strings.TrimSpace(string(ssh.MarshalAuthorizedKey(pk)))
+		}
+		return fields[1], "", rest
+	}
+	if len(fields) >= 2 {
+		return fields[0], "", trimmed
+	}
+	return "", "", trimmed
+}
+
+func parseKnownHostToken(token string) (host string, port int) {
+	token = strings.TrimSpace(token)
+	port = 22
+	if strings.HasPrefix(token, "[") {
+		if idx := strings.Index(token, "]:"); idx > 1 {
+			host = token[1:idx]
+			if p, err := strconv.Atoi(token[idx+2:]); err == nil && p > 0 && p <= 65535 {
+				port = p
+			}
+			return host, port
+		}
+	}
+	return token, port
+}
+
+func (s *Service) ListKnownHosts() ([]KnownHost, error) {
+	rows, err := s.db.Query(
+		`SELECT id, host, port, key_type, fingerprint, public_key, source, created_at, updated_at
+		 FROM known_hosts
+		 ORDER BY host COLLATE NOCASE, port, key_type`,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	out := make([]KnownHost, 0)
+	for rows.Next() {
+		var kh KnownHost
+		if err := rows.Scan(
+			&kh.ID, &kh.Host, &kh.Port, &kh.KeyType, &kh.Fingerprint,
+			&kh.PublicKey, &kh.Source, &kh.CreatedAt, &kh.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		out = append(out, kh)
+	}
+	return out, rows.Err()
+}
+
+func (s *Service) InsertKnownHost(kh KnownHost) error {
+	kh.Host = strings.TrimSpace(kh.Host)
+	if kh.Host == "" {
+		return fmt.Errorf("host is required")
+	}
+	if kh.Port <= 0 || kh.Port > 65535 {
+		kh.Port = 22
+	}
+	if strings.TrimSpace(kh.PublicKey) == "" {
+		return fmt.Errorf("public key is required")
+	}
+	kt, fp, norm := parsePublicKeyMeta(kh.PublicKey)
+	if kh.KeyType == "" {
+		kh.KeyType = kt
+	}
+	if kh.Fingerprint == "" {
+		kh.Fingerprint = fp
+	}
+	if norm != "" {
+		kh.PublicKey = norm
+	}
+	if kh.ID == "" {
+		kh.ID = generateID()
+	}
+	if kh.Source == "" {
+		kh.Source = "app"
+	}
+	_, err := s.db.Exec(
+		`INSERT INTO known_hosts (id, host, port, key_type, fingerprint, public_key, source)
+		 VALUES (?, ?, ?, ?, ?, ?, ?)`,
+		kh.ID, kh.Host, kh.Port, kh.KeyType, kh.Fingerprint, kh.PublicKey, kh.Source,
+	)
+	return err
+}
+
+func (s *Service) UpdateKnownHost(kh KnownHost) error {
+	kh.Host = strings.TrimSpace(kh.Host)
+	if kh.ID == "" {
+		return fmt.Errorf("known host id is required")
+	}
+	if kh.Host == "" {
+		return fmt.Errorf("host is required")
+	}
+	if kh.Port <= 0 || kh.Port > 65535 {
+		kh.Port = 22
+	}
+	if strings.TrimSpace(kh.PublicKey) == "" {
+		return fmt.Errorf("public key is required")
+	}
+	kt, fp, norm := parsePublicKeyMeta(kh.PublicKey)
+	if kt != "" {
+		kh.KeyType = kt
+	}
+	if fp != "" {
+		kh.Fingerprint = fp
+	}
+	if norm != "" {
+		kh.PublicKey = norm
+	}
+	_, err := s.db.Exec(
+		`UPDATE known_hosts
+		 SET host = ?, port = ?, key_type = ?, fingerprint = ?, public_key = ?, updated_at = datetime('now')
+		 WHERE id = ?`,
+		kh.Host, kh.Port, kh.KeyType, kh.Fingerprint, kh.PublicKey, kh.ID,
+	)
+	return err
+}
+
+func (s *Service) DeleteKnownHost(id string) error {
+	_, err := s.db.Exec(`DELETE FROM known_hosts WHERE id = ?`, id)
+	return err
+}
+
+func (s *Service) ClearKnownHosts() error {
+	_, err := s.db.Exec(`DELETE FROM known_hosts`)
+	return err
+}
+
+func isHashedHost(h string) bool {
+	return strings.HasPrefix(h, "|1|")
+}
+
+func matchHashedHost(hashed string, candidates []string) (matched string, port int, ok bool) {
+	parts := strings.Split(hashed, "|")
+	if len(parts) != 4 || parts[0] != "" || parts[1] != "1" {
+		return "", 22, false
+	}
+	salt, err := base64.StdEncoding.DecodeString(parts[2])
+	if err != nil {
+		return "", 22, false
+	}
+	want, err := base64.StdEncoding.DecodeString(parts[3])
+	if err != nil {
+		return "", 22, false
+	}
+	for _, cand := range candidates {
+		mac := hmac.New(sha1.New, salt)
+		mac.Write([]byte(cand))
+		if hmac.Equal(mac.Sum(nil), want) {
+			h, p := parseKnownHostToken(cand)
+			return h, p, true
+		}
+	}
+	return "", 22, false
+}
+
+func (s *Service) knownHostCandidates() []string {
+	seen := make(map[string]struct{})
+	out := make([]string, 0)
+	add := func(v string) {
+		v = strings.TrimSpace(v)
+		if v == "" {
+			return
+		}
+		if _, ok := seen[v]; ok {
+			return
+		}
+		seen[v] = struct{}{}
+		out = append(out, v)
+	}
+	rows, err := s.db.Query(`SELECT host, port FROM hosts`)
+	if err == nil {
+		for rows.Next() {
+			var h string
+			var p int
+			if scanErr := rows.Scan(&h, &p); scanErr == nil {
+				add(h)
+				if p > 0 && p != 22 {
+					add(fmt.Sprintf("[%s]:%d", h, p))
+				}
+			}
+		}
+		_ = rows.Close()
+	}
+	return out
+}
+
+// ImportSystemKnownHosts reads ~/.ssh/known_hosts and inserts any new host key entries into SQLite.
+// Hashed entries (|1|salt|hash from OpenSSH HashKnownHosts) are matched against saved hosts when possible.
+func (s *Service) ImportSystemKnownHosts() (int, error) {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return 0, fmt.Errorf("resolve home directory: %w", err)
+	}
+	path := filepath.Join(home, ".ssh", "known_hosts")
+	f, err := os.Open(path)
+	if err != nil {
+		return 0, fmt.Errorf("open %s: %w", path, err)
+	}
+	defer f.Close()
+
+	candidates := s.knownHostCandidates()
+
+	// Upgrade any previously imported hashed entries if they now match a saved host.
+	if len(candidates) > 0 {
+		if hRows, qErr := s.db.Query(`SELECT id, host FROM known_hosts WHERE host LIKE '|1|%'`); qErr == nil {
+			type patch struct {
+				id   string
+				host string
+				port int
+			}
+			var patches []patch
+			for hRows.Next() {
+				var id, h string
+				if scanErr := hRows.Scan(&id, &h); scanErr == nil {
+					if mh, mp, ok := matchHashedHost(h, candidates); ok {
+						patches = append(patches, patch{id: id, host: mh, port: mp})
+					}
+				}
+			}
+			_ = hRows.Close()
+			for _, p := range patches {
+				_, _ = s.db.Exec(
+					`UPDATE known_hosts SET host = ?, port = ?, updated_at = datetime('now') WHERE id = ?`,
+					p.host, p.port, p.id,
+				)
+			}
+		}
+	}
+
+	existing := make(map[string]struct{})
+	rows, err := s.db.Query(`SELECT host, port, public_key FROM known_hosts`)
+	if err == nil {
+		for rows.Next() {
+			var h, pk string
+			var p int
+			if scanErr := rows.Scan(&h, &p, &pk); scanErr == nil {
+				existing[fmt.Sprintf("%s:%d:%s", h, p, strings.TrimSpace(pk))] = struct{}{}
+			}
+		}
+		_ = rows.Close()
+	}
+
+	imported := 0
+	scanner := bufio.NewScanner(f)
+	scanner.Buffer(make([]byte, 0, 64*1024), 1024*1024)
+	for scanner.Scan() {
+		line := strings.TrimSpace(scanner.Text())
+		if line == "" || strings.HasPrefix(line, "#") || strings.HasPrefix(line, "@") {
+			continue
+		}
+		fields := strings.Fields(line)
+		if len(fields) < 3 {
+			continue
+		}
+		rawHosts := fields[0]
+		pubKeyRaw := strings.Join(fields[1:3], " ")
+		kt, fp, norm := parsePublicKeyMeta(pubKeyRaw)
+		if norm == "" {
+			continue
+		}
+
+		for _, token := range strings.Split(rawHosts, ",") {
+			host, port := parseKnownHostToken(token)
+			if host == "" {
+				continue
+			}
+			if isHashedHost(host) && len(candidates) > 0 {
+				if mh, mp, ok := matchHashedHost(host, candidates); ok {
+					host = mh
+					port = mp
+				}
+			}
+			dedupKey := fmt.Sprintf("%s:%d:%s", host, port, norm)
+			if _, ok := existing[dedupKey]; ok {
+				continue
+			}
+			if _, insErr := s.db.Exec(
+				`INSERT INTO known_hosts (id, host, port, key_type, fingerprint, public_key, source)
+				 VALUES (?, ?, ?, ?, ?, ?, 'system')`,
+				generateID(), host, port, kt, fp, norm,
+			); insErr != nil {
+				continue
+			}
+			existing[dedupKey] = struct{}{}
+			imported++
+		}
+	}
+	if err := scanner.Err(); err != nil {
+		return imported, fmt.Errorf("read %s: %w", path, err)
+	}
+	return imported, nil
 }
 
 // ---- keychain ----
@@ -829,4 +1227,125 @@ func (s *Service) SaveOpenTabs(workspaceID, tabsJSON, activeTabID string) error 
 		workspaceID, tabsJSON, activeTabID,
 	)
 	return err
+}
+
+// ---- port forwarding ----
+
+func normalizePortForward(pf *PortForward) {
+	switch strings.ToLower(strings.TrimSpace(pf.Kind)) {
+	case "remote":
+		pf.Kind = "remote"
+	case "dynamic":
+		pf.Kind = "dynamic"
+	default:
+		pf.Kind = "local"
+	}
+	if strings.TrimSpace(pf.BindAddress) == "" {
+		pf.BindAddress = "127.0.0.1"
+	} else {
+		pf.BindAddress = strings.TrimSpace(pf.BindAddress)
+	}
+	if strings.TrimSpace(pf.RemoteHost) == "" {
+		pf.RemoteHost = "127.0.0.1"
+	} else {
+		pf.RemoteHost = strings.TrimSpace(pf.RemoteHost)
+	}
+}
+
+func (s *Service) ListPortForwards(workspaceID string) ([]PortForward, error) {
+	rows, err := s.db.Query(
+		`SELECT id, workspace_id, name, kind, host_id, bind_address, local_port, remote_host, remote_port, created_at, updated_at
+		 FROM port_forwards
+		 WHERE workspace_id = ?
+		 ORDER BY name COLLATE NOCASE`,
+		workspaceID,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	out := make([]PortForward, 0)
+	for rows.Next() {
+		var pf PortForward
+		if err := rows.Scan(
+			&pf.ID, &pf.WorkspaceID, &pf.Name, &pf.Kind, &pf.HostID,
+			&pf.BindAddress, &pf.LocalPort, &pf.RemoteHost, &pf.RemotePort,
+			&pf.CreatedAt, &pf.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		out = append(out, pf)
+	}
+	return out, rows.Err()
+}
+
+func (s *Service) GetPortForwardByID(id string) (*PortForward, error) {
+	var pf PortForward
+	err := s.db.QueryRow(
+		`SELECT id, workspace_id, name, kind, host_id, bind_address, local_port, remote_host, remote_port, created_at, updated_at
+		 FROM port_forwards
+		 WHERE id = ?`,
+		id,
+	).Scan(
+		&pf.ID, &pf.WorkspaceID, &pf.Name, &pf.Kind, &pf.HostID,
+		&pf.BindAddress, &pf.LocalPort, &pf.RemoteHost, &pf.RemotePort,
+		&pf.CreatedAt, &pf.UpdatedAt,
+	)
+	if err != nil {
+		return nil, err
+	}
+	return &pf, nil
+}
+
+func (s *Service) InsertPortForward(pf PortForward) error {
+	normalizePortForward(&pf)
+	_, err := s.db.Exec(
+		`INSERT INTO port_forwards (id, workspace_id, name, kind, host_id, bind_address, local_port, remote_host, remote_port)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		pf.ID, pf.WorkspaceID, pf.Name, pf.Kind, pf.HostID,
+		pf.BindAddress, pf.LocalPort, pf.RemoteHost, pf.RemotePort,
+	)
+	return err
+}
+
+func (s *Service) UpdatePortForward(pf PortForward) error {
+	normalizePortForward(&pf)
+	_, err := s.db.Exec(
+		`UPDATE port_forwards
+		 SET name = ?, kind = ?, host_id = ?, bind_address = ?, local_port = ?, remote_host = ?, remote_port = ?, updated_at = datetime('now')
+		 WHERE id = ?`,
+		pf.Name, pf.Kind, pf.HostID, pf.BindAddress, pf.LocalPort, pf.RemoteHost, pf.RemotePort, pf.ID,
+	)
+	return err
+}
+
+func (s *Service) DeletePortForward(id string) error {
+	_, err := s.db.Exec(`DELETE FROM port_forwards WHERE id = ?`, id)
+	return err
+}
+
+// WriteExportFile writes exported JSON content to the user-selected file path with owner-only permissions.
+func (s *Service) WriteExportFile(targetPath, content string) error {
+	p := strings.TrimSpace(targetPath)
+	if p == "" {
+		return fmt.Errorf("file path is required")
+	}
+	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+		return err
+	}
+	return os.WriteFile(p, []byte(content), 0o600)
+}
+
+// ReadImportFile reads a user-selected JSON export file from disk.
+func (s *Service) ReadImportFile(sourcePath string) (string, error) {
+	p := strings.TrimSpace(sourcePath)
+	if p == "" {
+		return "", fmt.Errorf("file path is required")
+	}
+	data, err := os.ReadFile(p)
+	if err != nil {
+		return "", err
+	}
+	return string(data), nil
 }

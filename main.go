@@ -10,6 +10,7 @@ import (
 
 	"github.com/kodahq-cloud/term/internal/auth"
 	"github.com/kodahq-cloud/term/internal/billing"
+	"github.com/kodahq-cloud/term/internal/portfwd"
 	"github.com/kodahq-cloud/term/internal/pty"
 	"github.com/kodahq-cloud/term/internal/sftp"
 	"github.com/kodahq-cloud/term/internal/store"
@@ -58,6 +59,8 @@ func main() {
 	ptySvc := pty.NewService(storeSvc)
 	sftpSvc := sftp.NewService(storeSvc)
 	defer sftpSvc.Close()
+	portfwdSvc := portfwd.NewService(storeSvc)
+	defer portfwdSvc.Close()
 	syncSvc := sync.NewService(storeSvc)
 	updateSvc := update.NewService()
 	billingSvc := billing.NewService()
@@ -75,6 +78,7 @@ func main() {
 			application.NewService(storeSvc),
 			application.NewService(ptySvc),
 			application.NewService(sftpSvc),
+			application.NewService(portfwdSvc),
 			application.NewService(syncSvc),
 			application.NewService(updateSvc),
 			application.NewService(billingSvc),
@@ -88,6 +92,9 @@ func main() {
 	})
 
 	ptySvc.SetEmitter(func(name string, data any) {
+		wailsApp.Event.Emit(name, data)
+	})
+	portfwdSvc.SetEmitter(func(name string, data any) {
 		wailsApp.Event.Emit(name, data)
 	})
 

@@ -50,9 +50,41 @@ export interface KeychainItem {
     "updatedAt"?: string;
 }
 
+export interface KnownHost {
+    "id": string;
+    "host": string;
+    "port": number;
+    "keyType": string;
+    "fingerprint": string;
+    "publicKey": string;
+    "source": string;
+    "createdAt"?: string;
+    "updatedAt"?: string;
+}
+
+export interface PortForward {
+    "id": string;
+    "workspaceId": string;
+    "name": string;
+
+    /**
+     * "local" | "remote" | "dynamic"
+     */
+    "kind": string;
+    "hostId": string;
+    "bindAddress": string;
+    "localPort": number;
+    "remoteHost": string;
+    "remotePort": number;
+    "createdAt"?: string;
+    "updatedAt"?: string;
+}
+
 export interface Snippet {
+    "id": number;
     "label": string;
     "cmd": string;
+    "createdAt"?: string;
 }
 
 export interface TabState {

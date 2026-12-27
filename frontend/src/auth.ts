@@ -127,3 +127,15 @@ export async function unlinkOAuthIdentity(provider: "google" | "github"): Promis
 export async function setPassword(newPassword: string): Promise<void> {
   await callService<void>(`${AUTH}.SetPassword`, newPassword);
 }
+
+export async function viewRecoveryCode(password: string): Promise<string> {
+  return callService<string>(`${AUTH}.ViewRecoveryCode`, password);
+}
+
+export async function viewRecoveryCodeViaOAuth(provider: "google" | "github"): Promise<string> {
+  return callService<string>(`${AUTH}.ViewRecoveryCodeViaOAuth`, provider);
+}
+
+export async function rotateRecoveryCode(): Promise<string> {
+  return callService<string>(`${AUTH}.RotateRecoveryCode`);
+}

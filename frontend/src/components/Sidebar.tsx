@@ -17,6 +17,9 @@ const ITEMS: { id: Nav; labelKey: string; icon: IconName }[] = [
   { id: "hosts", labelKey: "nav.hosts", icon: "server" },
   { id: "sftp", labelKey: "nav.sftp", icon: "sftp" },
   { id: "keychain", labelKey: "nav.keychain", icon: "key" },
+  { id: "port-forwarding", labelKey: "nav.portForwarding", icon: "portfwd" },
+  { id: "snippets", labelKey: "nav.snippets", icon: "braces" },
+  { id: "known-hosts", labelKey: "nav.knownHosts", icon: "fingerprint" },
   { id: "workspace", labelKey: "nav.workspace", icon: "building" },
   { id: "invoices", labelKey: "nav.invoices", icon: "receipt" },
 ];

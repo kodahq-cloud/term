@@ -3,6 +3,7 @@ import appIcon from "../assets/icon.png";
 import { login, lastEmail, oauthLogin, register, resendOTP, verifyOTP } from "../auth";
 import { useI18n } from "../i18n";
 import type { Session } from "../types";
+import RecoveryCodeModal from "./RecoveryCodeModal";
 import TopBar from "./TopBar";
 
 interface Props {
@@ -94,6 +95,9 @@ export default function Login({ onSuccess }: Props) {
   const [oauthLoading, setOauthLoading] = useState<"google" | "github" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
+  const [recoveryCode, setRecoveryCode] = useState("");
+  const [showRecoveryModal, setShowRecoveryModal] = useState(false);
+  const [pendingSession, setPendingSession] = useState<Session | null>(null);
   const busy = loading || oauthLoading !== null;
 
   const submitLogin = async (e: React.FormEvent) => {
@@ -126,9 +130,14 @@ export default function Login({ onSuccess }: Props) {
     setError(null);
     setInfo(null);
     try {
-      await register(name.trim(), email.trim(), password);
-      setView("otp");
-      setInfo(t("auth.accountCreatedInfo"));
+      const user = await register(name.trim(), email.trim(), password);
+      if (user?.recovery_code) {
+        setRecoveryCode(user.recovery_code);
+        setShowRecoveryModal(true);
+      } else {
+        setView("otp");
+        setInfo(t("auth.accountCreatedInfo"));
+      }
     } catch (err) {
       setError(typeof err === "string" ? err : (err as Error).message || t("auth.registrationFailed"));
     } finally {
@@ -173,7 +182,15 @@ export default function Login({ onSuccess }: Props) {
     setError(null);
     setInfo(null);
     try {
-      onSuccess(await oauthLogin(provider));
+      const s = await oauthLogin(provider);
+      if (s.user?.recovery_code) {
+        setEmail(s.user.email || email);
+        setRecoveryCode(s.user.recovery_code);
+        setPendingSession(s);
+        setShowRecoveryModal(true);
+      } else {
+        onSuccess(s);
+      }
     } catch (err) {
       setError(typeof err === "string" ? err : (err as Error).message || t("auth.oauthFailed", { provider }));
     } finally {
@@ -467,6 +484,23 @@ export default function Login({ onSuccess }: Props) {
         </main>
         )}
       </div>
+      <RecoveryCodeModal
+        isOpen={showRecoveryModal}
+        email={pendingSession?.user.email || email.trim()}
+        recoveryCode={recoveryCode}
+        confirmLabel={pendingSession ? "Continue to Koda Term" : "Continue to Verify Email"}
+        onConfirm={() => {
+          setShowRecoveryModal(false);
+          if (pendingSession) {
+            const s = pendingSession;
+            setPendingSession(null);
+            onSuccess(s);
+          } else {
+            setView("otp");
+            setInfo(t("auth.accountCreatedInfo"));
+          }
+        }}
+      />
     </div>
   );
 }

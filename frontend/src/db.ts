@@ -1,5 +1,5 @@
 import { callService } from "./lib/wails";
-import type { Folder, GeneratedKeyPair, Host, KeychainItem, Snippet, SSHKeyType, Workspace } from "./types";
+import type { Folder, GeneratedKeyPair, Host, KeychainItem, KnownHost, PortForward, PortForwardStatus, Snippet, SSHKeyType, Workspace } from "./types";
 
 const STORE = "github.com/kodahq-cloud/term/internal/store.Service";
 
@@ -87,6 +87,51 @@ export async function deleteHost(id: string): Promise<void> {
 // ---- snippets ----
 export async function listSnippets(): Promise<Snippet[]> {
   return (await callService<Snippet[]>(`${STORE}.ListSnippets`)) ?? [];
+}
+
+export async function insertSnippet(sn: Pick<Snippet, "label" | "cmd">): Promise<Snippet> {
+  return await callService<Snippet>(`${STORE}.InsertSnippet`, { id: 0, label: sn.label, cmd: sn.cmd });
+}
+
+export async function updateSnippet(sn: Snippet): Promise<void> {
+  await callService<void>(`${STORE}.UpdateSnippet`, sn);
+}
+
+export async function deleteSnippet(id: number): Promise<void> {
+  await callService<void>(`${STORE}.DeleteSnippet`, id);
+}
+
+// ---- known hosts ----
+export async function listKnownHosts(): Promise<KnownHost[]> {
+  return (await callService<KnownHost[]>(`${STORE}.ListKnownHosts`)) ?? [];
+}
+
+export async function insertKnownHost(kh: Partial<KnownHost> & { host: string; publicKey: string }): Promise<void> {
+  await callService<void>(`${STORE}.InsertKnownHost`, {
+    id: kh.id ?? "",
+    host: kh.host,
+    port: kh.port ?? 22,
+    keyType: kh.keyType ?? "",
+    fingerprint: kh.fingerprint ?? "",
+    publicKey: kh.publicKey,
+    source: kh.source ?? "app",
+  });
+}
+
+export async function updateKnownHost(kh: KnownHost): Promise<void> {
+  await callService<void>(`${STORE}.UpdateKnownHost`, kh);
+}
+
+export async function deleteKnownHost(id: string): Promise<void> {
+  await callService<void>(`${STORE}.DeleteKnownHost`, id);
+}
+
+export async function clearKnownHosts(): Promise<void> {
+  await callService<void>(`${STORE}.ClearKnownHosts`);
+}
+
+export async function importSystemKnownHosts(): Promise<number> {
+  return (await callService<number>(`${STORE}.ImportSystemKnownHosts`)) ?? 0;
 }
 
 // ---- open tabs ----
@@ -219,4 +264,43 @@ export async function sftpTransferFile(
   dstDir: string,
 ): Promise<void> {
   await callService<void>(`${SFTP}.TransferFile`, srcKind, srcSessionId, srcPath, dstKind, dstSessionId, dstDir);
+}
+
+// ---- port forwarding ----
+const PORTFWD = "github.com/kodahq-cloud/term/internal/portfwd.Service";
+
+export async function listPortForwards(workspaceId: string): Promise<PortForward[]> {
+  return (await callService<PortForward[]>(`${STORE}.ListPortForwards`, workspaceId)) ?? [];
+}
+
+export async function insertPortForward(pf: PortForward): Promise<void> {
+  await callService<void>(`${STORE}.InsertPortForward`, pf);
+}
+
+export async function updatePortForward(pf: PortForward): Promise<void> {
+  await callService<void>(`${STORE}.UpdatePortForward`, pf);
+}
+
+export async function deletePortForward(id: string): Promise<void> {
+  await callService<void>(`${STORE}.DeletePortForward`, id);
+}
+
+export async function startPortForward(id: string): Promise<void> {
+  await callService<void>(`${PORTFWD}.Start`, id);
+}
+
+export async function stopPortForward(id: string): Promise<void> {
+  await callService<void>(`${PORTFWD}.Stop`, id);
+}
+
+export async function listPortForwardStatuses(): Promise<Record<string, PortForwardStatus>> {
+  return (await callService<Record<string, PortForwardStatus>>(`${PORTFWD}.ListStatuses`)) ?? {};
+}
+
+export async function writeExportFile(targetPath: string, content: string): Promise<void> {
+  await callService<void>(`${STORE}.WriteExportFile`, targetPath, content);
+}
+
+export async function readImportFile(sourcePath: string): Promise<string> {
+  return await callService<string>(`${STORE}.ReadImportFile`, sourcePath);
 }

@@ -3,7 +3,10 @@ import { logout as authLogout, restoreSession } from "./auth";
 import { insertWorkspace, listSnippets, listWorkspaces, renameWorkspace, subscribeLocalMutation } from "./db";
 import HostsView from "./components/HostsView";
 import KeychainView from "./components/KeychainView";
+import KnownHostsView from "./components/KnownHostsView";
+import PortForwardingView from "./components/PortForwardingView";
 import SftpView from "./components/SftpView";
+import SnippetsView from "./components/SnippetsView";
 import Login from "./components/Login";
 import { HelpPage, InvoicesPage, WorkspacePage } from "./components/Pages";
 import SettingsView from "./components/SettingsView";
@@ -11,6 +14,7 @@ import Sidebar from "./components/Sidebar";
 import TopBar from "./components/TopBar";
 import UpgradeModal from "./components/UpgradeModal";
 import { isMac } from "./components/WindowControls";
+import { FORCE_LOGOUT_EVENT } from "./lib/wails";
 import { LANGUAGE_STORAGE_KEY, normalizeLanguage, useI18n } from "./i18n";
 import { isProActive, pullWorkspace, pushWorkspace, syncWorkspaces } from "./sync";
 import { DEFAULT_THEME_ID, THEME_STORAGE_KEY } from "./themes";
@@ -57,8 +61,17 @@ export default function App() {
 
   useEffect(() => {
     const onPrefsChanged = () => setCheckUpdatesPeriodicallyState(getCheckUpdatesPeriodically());
+    const onForceLogout = () => {
+      setSettingsOpen(false);
+      setUpgradeOpen(false);
+      setSession(null);
+    };
     window.addEventListener(UPDATE_PREFS_EVENT, onPrefsChanged);
-    return () => window.removeEventListener(UPDATE_PREFS_EVENT, onPrefsChanged);
+    window.addEventListener(FORCE_LOGOUT_EVENT, onForceLogout);
+    return () => {
+      window.removeEventListener(UPDATE_PREFS_EVENT, onPrefsChanged);
+      window.removeEventListener(FORCE_LOGOUT_EVENT, onForceLogout);
+    };
   }, []);
 
   useEffect(() => {
@@ -98,6 +111,11 @@ export default function App() {
     setWorkspaces(ws);
     setActiveWs((cur) => (ws.some((w) => w.id === cur) ? cur : ws[0]?.id ?? "default"));
     return ws;
+  }, []);
+
+  const refreshSnippets = useCallback(async () => {
+    const s = await listSnippets();
+    setSnippets(s);
   }, []);
 
   useEffect(() => {
@@ -306,6 +324,11 @@ export default function App() {
             />
           </div>
           {nav === "keychain" && <KeychainView key={activeWs} workspaceId={activeWs} />}
+          <div className="view" style={{ display: nav === "port-forwarding" ? "flex" : "none" }}>
+            <PortForwardingView key={activeWs} workspaceId={activeWs} isActive={nav === "port-forwarding"} />
+          </div>
+          {nav === "snippets" && <SnippetsView snippets={snippets} onReload={refreshSnippets} />}
+          {nav === "known-hosts" && <KnownHostsView />}
           <div className="view" style={{ display: nav === "sftp" ? "flex" : "none" }}>
             <SftpView key={activeWs} workspaceId={activeWs} isActive={nav === "sftp"} />
           </div>
@@ -341,6 +364,8 @@ export default function App() {
         <SettingsView
           user={session.user}
           themeId={themeId}
+          workspaceId={activeWs}
+          workspaces={workspaces}
           onSelectTheme={setThemeId}
           onUserUpdated={(updatedUser) => setSession({ user: updatedUser })}
           onUpgradeToPro={() => setUpgradeOpen(true)}
