@@ -865,10 +865,9 @@ func (s *Service) OAuthLoginWithIDToken(provider, idToken string) (*User, error)
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 	resp, err := client.OAuthLogin(ctx, &platformv1.OAuthLoginRequest{
-		Provider:    provider,
-		Code:        idToken,
-		RedirectUri: "id_token",
-		DeviceName:  defaultDeviceName(),
+		Provider:   provider,
+		IdToken:    idToken,
+		DeviceName: defaultDeviceName(),
 	})
 	if err != nil {
 		return nil, cleanError(err)

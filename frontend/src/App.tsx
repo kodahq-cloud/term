@@ -15,6 +15,7 @@ import Sidebar from "./components/Sidebar";
 import TopBar from "./components/TopBar";
 import UpgradeModal from "./components/UpgradeModal";
 import { isMac, isMobile } from "./components/WindowControls";
+import { Events } from "@wailsio/runtime";
 import { FORCE_LOGOUT_EVENT } from "./lib/wails";
 import { LANGUAGE_STORAGE_KEY, normalizeLanguage, useI18n } from "./i18n";
 import { isProActive, pullWorkspace, pushWorkspace, syncWorkspaces } from "./sync";
@@ -32,7 +33,7 @@ import {
 const ACTIVE_WS_KEY = "koda-term.active-workspace";
 const PLAN_PROMPT_SEEN_KEY = "koda-term.plan-prompt-seen";
 const AUTO_PUSH_DEBOUNCE_MS = 2000;
-const AUTO_PULL_INTERVAL_MS = 60_000;
+const AUTO_PULL_INTERVAL_MS = 5 * 60_000;
 
 export default function App() {
   const { t, setLanguage } = useI18n();
@@ -228,10 +229,20 @@ export default function App() {
     };
     window.addEventListener("focus", onFocus);
 
+    let offSyncEvent: (() => void) | undefined;
+    try {
+      offSyncEvent = Events.On("sync:updated", () => {
+        if (!cancelled) void refreshWorkspaces();
+      });
+    } catch {
+      // ignore outside wails runtime
+    }
+
     const timers = pushTimersRef.current;
     return () => {
       cancelled = true;
       unsubscribe();
+      offSyncEvent?.();
       clearInterval(interval);
       window.removeEventListener("focus", onFocus);
       timers.forEach((t) => clearTimeout(t));

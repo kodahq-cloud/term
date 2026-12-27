@@ -463,11 +463,15 @@ kbd { font-family: var(--font-mono); background: var(--koda-surface); border: 1p
 .palette li.sel { background: var(--term-badge-bg); }
 .palette li code { font-family: var(--font-mono); color: var(--koda-muted); font-size: 12px; }
 
-/* Settings & Themes Modal */
-.settings-overlay { align-items: center; padding: 24px; }
+/* Settings & Themes Modal (fullscreen on desktop and mobile) */
+.settings-overlay { align-items: stretch; justify-content: stretch; padding: 0; }
 .modal.settings-modal {
-  width: 80vw;
-  height: 80vh;
+  width: 100vw;
+  height: 100vh;
+  max-width: none;
+  max-height: none;
+  border: 0;
+  border-radius: 0;
   padding: 0;
   display: flex;
   flex-direction: column;
@@ -2594,5 +2598,79 @@ kbd { font-family: var(--font-mono); background: var(--koda-surface); border: 1p
   color: #f87171;
   border-color: rgba(248, 113, 113, 0.35);
 }
+
+/* Mobile & narrow viewport fixes for HelpPage and Settings modal */
+@media (max-width: 768px) {
+  .settings-modal-head {
+    padding-top: max(12px, env(safe-area-inset-top));
+  }
+  .settings-modal-body {
+    flex-direction: column;
+  }
+  .settings-modal-nav {
+    width: 100%;
+    flex-direction: row;
+    overflow-x: auto;
+    overflow-y: hidden;
+    border-right: 0;
+    border-bottom: 1px solid var(--koda-border);
+    padding: 8px 10px;
+    gap: 6px;
+    -webkit-overflow-scrolling: touch;
+  }
+  .settings-nav-item {
+    width: auto;
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+  .settings-modal-content {
+    padding: 16px;
+    padding-bottom: max(20px, env(safe-area-inset-bottom));
+  }
+
+  .help-header {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    padding: 12px 16px;
+  }
+  .help-search {
+    width: 100% !important;
+    max-width: none !important;
+  }
+  .help-body {
+    flex-direction: column;
+  }
+  .help-sidebar {
+    width: 100%;
+    flex-direction: row;
+    flex-shrink: 0;
+    overflow-x: auto;
+    overflow-y: hidden;
+    border-right: 0;
+    border-bottom: 1px solid var(--koda-border);
+    padding: 8px 12px;
+    gap: 6px;
+    -webkit-overflow-scrolling: touch;
+  }
+  .help-nav-item {
+    width: auto;
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+  .help-content {
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+    padding: 14px 16px 24px;
+  }
+  .help-content-inner {
+    max-width: none;
+  }
+  .help-topic-card {
+    padding: 14px 16px;
+  }
+}
+
 
 

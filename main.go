@@ -97,10 +97,15 @@ func main() {
 	portfwdSvc.SetEmitter(func(name string, data any) {
 		wailsApp.Event.Emit(name, data)
 	})
+	syncSvc.SetEmitter(func(name string, data any) {
+		wailsApp.Event.Emit(name, data)
+	})
 
 	// Periodically report desktop presence for admin active/online analytics
 	heartbeatCtx, stopHeartbeat := context.WithCancel(context.Background())
 	defer stopHeartbeat()
+	syncSvc.StartAutoSync(heartbeatCtx)
+	defer syncSvc.StopAutoSync()
 	go func() {
 		send := func() {
 			ctx, cancel := context.WithTimeout(heartbeatCtx, 10*time.Second)

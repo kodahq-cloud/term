@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	gosync "sync"
 	"time"
 
 	kodaapiv1 "github.com/kodahq-cloud/proto/gen/go/koda-api/v1"
@@ -16,11 +17,20 @@ import (
 )
 
 type Service struct {
-	store *store.Service
+	store      *store.Service
+	emit       func(name string, data any)
+	syncMu     gosync.Mutex
+	syncStopCh chan struct{}
 }
 
 func NewService(storeSvc *store.Service) *Service {
 	return &Service{store: storeSvc}
+}
+
+func (s *Service) SetEmitter(fn func(name string, data any)) {
+	s.syncMu.Lock()
+	s.emit = fn
+	s.syncMu.Unlock()
 }
 
 type SyncResult struct {
