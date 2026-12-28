@@ -304,10 +304,12 @@ jobs:
         env:
           ENV_FILE: ${{ secrets.ENV_FILE }}
         run: |
-          if [ -n "$ENV_FILE" ]; then
-            printf '%s\n' "$ENV_FILE" > .env
-            grep -E '^(GRPC_SERVER_ADDR|GRPC_USE_TLS|APP_ENV)=' .env >> "$GITHUB_ENV" || true
+          if [ -z "$ENV_FILE" ]; then
+            echo "Error: secrets.ENV_FILE is not set" >&2
+            exit 1
           fi
+          printf '%s\n' "$ENV_FILE" > .env
+          grep -E '^(GRPC_SERVER_ADDR|GRPC_USE_TLS|APP_ENV)=' .env >> "$GITHUB_ENV" || true
 
       - name: Build Linux & Package (.deb / .rpm)
         env:
@@ -428,10 +430,12 @@ jobs:
         env:
           ENV_FILE: ${{ secrets.ENV_FILE }}
         run: |
-          if [ -n "$ENV_FILE" ]; then
-            printf '%s\n' "$ENV_FILE" > .env
-            grep -E '^(GRPC_SERVER_ADDR|GRPC_USE_TLS|APP_ENV)=' .env >> "$GITHUB_ENV" || true
+          if [ -z "$ENV_FILE" ]; then
+            echo "Error: secrets.ENV_FILE is not set" >&2
+            exit 1
           fi
+          printf '%s\n' "$ENV_FILE" > .env
+          grep -E '^(GRPC_SERVER_ADDR|GRPC_USE_TLS|APP_ENV)=' .env >> "$GITHUB_ENV" || true
 
       - name: Build Windows Installers (amd64 & arm64)
         env:
@@ -527,10 +531,12 @@ jobs:
         env:
           ENV_FILE: ${{ secrets.ENV_FILE }}
         run: |
-          if [ -n "$ENV_FILE" ]; then
-            printf '%s\n' "$ENV_FILE" > .env
-            grep -E '^(GRPC_SERVER_ADDR|GRPC_USE_TLS|APP_ENV)=' .env >> "$GITHUB_ENV" || true
+          if [ -z "$ENV_FILE" ]; then
+            echo "Error: secrets.ENV_FILE is not set" >&2
+            exit 1
           fi
+          printf '%s\n' "$ENV_FILE" > .env
+          grep -E '^(GRPC_SERVER_ADDR|GRPC_USE_TLS|APP_ENV)=' .env >> "$GITHUB_ENV" || true
 
       - name: Build macOS
         uses: tss182/action-wails3-macos@v1.0.1
@@ -635,7 +641,7 @@ jobs:
           API_BASE_URL: ${{ secrets.API_BASE_URL || vars.API_BASE_URL || 'https://api.kodahq.cloud' }}
           RELEASE_PUBLISH_SECRET: ${{ secrets.RELEASE_PUBLISH_SECRET }}
           R2_PREFIX: ${{ vars.R2_PREFIX || 'term' }}
-          R2_PUBLIC_BASE_URL: ${{ vars.R2_PUBLIC_BASE_URL }}
+          R2_PUBLIC_BASE_URL: ${{ vars.R2_PUBLIC_BASE_URL || 'https://download.kodahq.cloud' }}
           TAG_NAME: ${{ needs.prepare-version.outputs.tag_name }}
           VERSION: ${{ needs.prepare-version.outputs.version }}
           RELEASE_CHANGELOG: ${{ needs.prepare-version.outputs.changelog }}

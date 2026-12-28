@@ -119,6 +119,13 @@ export function RotateRecoveryCode(): $CancellablePromise<string> {
     return $Call.ByID(3828095568);
 }
 
+/**
+ * SetBrowserOpener registers the Wails browser opener used by OAuth flows on desktop.
+ */
+export function SetBrowserOpener(fn: any): $CancellablePromise<void> {
+    return $Call.ByID(255202754, fn);
+}
+
 export function SetPassword(newPassword: string): $CancellablePromise<void> {
     return $Call.ByID(3206637878, newPassword);
 }

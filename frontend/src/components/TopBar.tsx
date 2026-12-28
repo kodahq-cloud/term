@@ -12,11 +12,14 @@ interface Props {
   onOpenSettings?: () => void;
   onOpenHelp?: () => void;
   onOpenUpgrade?: () => void;
+  onOpenUpdate?: () => void;
+  updateInfo?: { hasUpdate?: boolean; latestVersion?: string } | null;
+  isUpdateModalOpen?: boolean;
   onLogout: () => void;
 }
 
-export default function TopBar({ session, onSearch, onOpenSettings, onOpenHelp, onOpenUpgrade, onLogout }: Props) {
-  const { language, setLanguage, t } = useI18n();
+export default function TopBar({ session, onSearch, onOpenSettings, onOpenHelp, onOpenUpgrade, onOpenUpdate, updateInfo, isUpdateModalOpen, onLogout }: Props) {
+  const { t } = useI18n();
   const ctl = useWindowControls();
   const [menu, setMenu] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -63,26 +66,20 @@ export default function TopBar({ session, onSearch, onOpenSettings, onOpenHelp, 
       </div>
 
       <div className="topbar-side right" style={dragStyle}>
-        {!session && (
-          <div className="topbar-lang-toggle" style={noDragStyle} role="group" aria-label={t("settings.language.title")}>
-            <button
-              type="button"
-              className={language === "en" ? "active" : ""}
-              onClick={() => setLanguage("en")}
-            >
-              EN
-            </button>
-            <button
-              type="button"
-              className={language === "id" ? "active" : ""}
-              onClick={() => setLanguage("id")}
-            >
-              ID
-            </button>
-          </div>
-        )}
         {session && (
           <>
+            {updateInfo?.hasUpdate && !isUpdateModalOpen && (
+              <button
+                type="button"
+                className="update-available-btn"
+                style={noDragStyle}
+                onClick={() => onOpenUpdate?.()}
+                title={`Update ${updateInfo.latestVersion || ""} available`}
+              >
+                <Icon name="download" size={13} />
+                <span>Update {updateInfo.latestVersion || ""}</span>
+              </button>
+            )}
             {!isProActive(session.user) && (
               <button
                 type="button"

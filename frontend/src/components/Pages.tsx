@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { listInvoices, type InvoiceItem } from "../billing";
+import { cancelInvoice, checkPaymentStatus, listInvoices, type InvoiceItem } from "../billing";
 import { deleteWorkspaceLocal } from "../db";
 import {
   acceptInvitation,
@@ -939,6 +939,8 @@ export function InvoicesPage({
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(10);
   const [detail, setDetail] = useState<InvoiceItem | null>(null);
+  const [detailBusy, setDetailBusy] = useState(false);
+  const [detailMsg, setDetailMsg] = useState("");
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -1223,8 +1225,68 @@ export function InvoicesPage({
                 </div>
               )}
             </div>
+            {detailMsg && (
+              <div className="inv-error-box" style={{ marginBottom: 12 }}>{detailMsg}</div>
+            )}
             <div className="footer">
-              <button type="button" className="btn" onClick={() => setDetail(null)}>{t("common.close")}</button>
+              <button
+                type="button"
+                className="btn"
+                onClick={() => {
+                  setDetail(null);
+                  setDetailMsg("");
+                }}
+              >
+                {t("common.close")}
+              </button>
+              {detail.status.toLowerCase() === "pending" && (
+                <>
+                  <button
+                    type="button"
+                    className="btn"
+                    disabled={detailBusy}
+                    onClick={async () => {
+                      setDetailBusy(true);
+                      setDetailMsg("");
+                      try {
+                        await cancelInvoice(detail.id);
+                        setDetail(null);
+                        await load();
+                      } catch (e) {
+                        setDetailMsg(e instanceof Error ? e.message : String(e));
+                      } finally {
+                        setDetailBusy(false);
+                      }
+                    }}
+                  >
+                    {t("upg.cancelInvoice") !== "upg.cancelInvoice" ? t("upg.cancelInvoice") : "Cancel Invoice"}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn"
+                    disabled={detailBusy}
+                    onClick={async () => {
+                      setDetailBusy(true);
+                      setDetailMsg("");
+                      try {
+                        const res = await checkPaymentStatus(detail.id);
+                        if (res?.isPaid) {
+                          setDetail(null);
+                          await load();
+                        } else {
+                          setDetailMsg(res?.statusMessage || `Status: ${res?.status || "pending"}`);
+                        }
+                      } catch (e) {
+                        setDetailMsg(e instanceof Error ? e.message : String(e));
+                      } finally {
+                        setDetailBusy(false);
+                      }
+                    }}
+                  >
+                    {t("upg.checkStatus") !== "upg.checkStatus" ? t("upg.checkStatus") : "Check Status"}
+                  </button>
+                </>
+              )}
               {detail.status === "pending" && detail.paymentUrl && (
                 <button
                   type="button"

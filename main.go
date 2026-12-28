@@ -26,6 +26,16 @@ var assets embed.FS
 //go:embed build/appicon.png
 var appIcon []byte
 
+//go:embed .env
+var envFS embed.FS
+
+func getEmbeddedEnv() []byte {
+	if data, err := envFS.ReadFile(".env"); err == nil {
+		return data
+	}
+	return nil
+}
+
 func init() {
 	if runtime.GOOS == "linux" {
 		// Prevent WebKitGTK / Wayland protocol error 71 and EGL/Zink crashes on WSL2.
@@ -47,6 +57,8 @@ func init() {
 }
 
 func main() {
+	auth.LoadEnv(getEmbeddedEnv())
+
 	storeSvc, err := store.NewService()
 	if err != nil {
 		log.Fatalf("failed to initialize database: %v", err)
@@ -91,6 +103,9 @@ func main() {
 		},
 	})
 
+	authSvc.SetBrowserOpener(func(rawURL string) error {
+		return wailsApp.Browser.OpenURL(rawURL)
+	})
 	ptySvc.SetEmitter(func(name string, data any) {
 		wailsApp.Event.Emit(name, data)
 	})

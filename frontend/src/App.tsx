@@ -310,6 +310,9 @@ export default function App() {
           onOpenSettings={() => setSettingsOpen(true)}
           onOpenHelp={() => setNav("help")}
           onOpenUpgrade={() => setUpgradeOpen(true)}
+          onOpenUpdate={() => setUpdateModalOpen(true)}
+          updateInfo={availableUpdate}
+          isUpdateModalOpen={updateModalOpen}
           onLogout={logout}
         />
       )}

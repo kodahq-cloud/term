@@ -105,24 +105,39 @@ func (s *Service) GetAppInfo() AppInfo {
 }
 
 func (s *Service) CheckForUpdate() (*UpdateInfo, error) {
-	conn, err := auth.DialGRPC()
+	conn, err := auth.SharedGRPC()
 	if err != nil {
 		return nil, fmt.Errorf("failed to connect to update server: %w", err)
 	}
-	defer func() { _ = conn.Close() }()
-
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
 
 	targetPlatform, targetArch, pkgType := updater.DetectRuntimeTarget()
 	client := platformv1.NewReleaseServiceClient(conn)
-	res, err := client.CheckUpdate(ctx, &platformv1.CheckUpdateRequest{
+	req := &platformv1.CheckUpdateRequest{
 		CurrentVersion: version.CurrentVersion,
 		Platform:       targetPlatform,
 		Arch:           targetArch,
 		PackageType:    pkgType,
 		Product:        productCode,
-	})
+	}
+
+	var res *platformv1.CheckUpdateResponse
+	for attempt := 0; attempt < 3; attempt++ {
+		if attempt > 0 {
+			time.Sleep(time.Duration(attempt) * 400 * time.Millisecond)
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		res, err = client.CheckUpdate(ctx, req)
+		cancel()
+		if err == nil {
+			break
+		}
+		lower := strings.ToLower(err.Error())
+		if !strings.Contains(lower, "unavailable") &&
+			!strings.Contains(lower, "connection reset") &&
+			!strings.Contains(lower, "eof") {
+			break
+		}
+	}
 	if err != nil {
 		return nil, fmt.Errorf("failed to check for updates: %w", err)
 	}
