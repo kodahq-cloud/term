@@ -77,17 +77,16 @@ func (s *Service) StartAutoSync(ctx context.Context) {
 		},
 		IsProActive: isSessionProActive,
 		OpenStream: func(streamCtx context.Context, token string) (autosync.EventStream, func(), error) {
-			conn, err := auth.DialGRPC()
+			conn, err := auth.SharedGRPC()
 			if err != nil {
 				return nil, nil, err
 			}
 			authStreamCtx := metadata.AppendToOutgoingContext(streamCtx, "authorization", "Bearer "+token)
 			stream, err := kodaapiv1.NewEventServiceClient(conn).StreamEvents(authStreamCtx, &kodaapiv1.StreamEventsRequest{})
 			if err != nil {
-				_ = conn.Close()
 				return nil, nil, err
 			}
-			return stream, func() { _ = conn.Close() }, nil
+			return stream, func() {}, nil
 		},
 		OnCatchUp: func(_ context.Context) {
 			s.triggerPullSync("")

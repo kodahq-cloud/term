@@ -188,9 +188,45 @@ func resolveGRPCEndpoint() (string, bool) {
 	return hostPort, useTLS
 }
 
-// DialGRPC opens a shared gRPC connection using the configured Koda server endpoint.
+var (
+	sharedGRPCMu     sync.Mutex
+	sharedGRPCConn   *grpc.ClientConn
+	sharedGRPCAddr   string
+	sharedGRPCUseTLS bool
+)
+
+// SharedGRPC returns a lazily initialized, reusable gRPC connection for the
+// configured Koda server endpoint. Callers must NOT close the returned conn.
+func SharedGRPC() (*grpc.ClientConn, error) {
+	addr, useTLS := resolveGRPCEndpoint()
+
+	sharedGRPCMu.Lock()
+	defer sharedGRPCMu.Unlock()
+
+	if sharedGRPCConn != nil && sharedGRPCAddr == addr && sharedGRPCUseTLS == useTLS {
+		return sharedGRPCConn, nil
+	}
+
+	conn, err := dialGRPCWithEndpoint(addr, useTLS)
+	if err != nil {
+		return nil, err
+	}
+	if sharedGRPCConn != nil {
+		_ = sharedGRPCConn.Close()
+	}
+	sharedGRPCConn = conn
+	sharedGRPCAddr = addr
+	sharedGRPCUseTLS = useTLS
+	return conn, nil
+}
+
+// DialGRPC opens a new gRPC connection using the configured Koda server endpoint.
 func DialGRPC() (*grpc.ClientConn, error) {
 	addr, useTLS := resolveGRPCEndpoint()
+	return dialGRPCWithEndpoint(addr, useTLS)
+}
+
+func dialGRPCWithEndpoint(addr string, useTLS bool) (*grpc.ClientConn, error) {
 	var creds credentials.TransportCredentials
 	if useTLS {
 		creds = credentials.NewTLS(&tls.Config{MinVersion: tls.VersionTLS12})

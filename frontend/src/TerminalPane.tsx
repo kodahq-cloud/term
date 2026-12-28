@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { Terminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import { WebLinksAddon } from "@xterm/addon-web-links";
@@ -34,7 +34,7 @@ interface Props {
   register: (paneId: string, send: ((data: string) => void) | null) => void;
 }
 
-export default function TerminalPane({ paneId, host, themeId, isPro, snippets, visible, focused, onStatus, onFocus, register }: Props) {
+function TerminalPane({ paneId, host, themeId, isPro, snippets, visible, focused, onStatus, onFocus, register }: Props) {
   const el = useRef<HTMLDivElement>(null);
   const fitRef = useRef<FitAddon | null>(null);
   const termRef = useRef<Terminal | null>(null);
@@ -51,6 +51,8 @@ export default function TerminalPane({ paneId, host, themeId, isPro, snippets, v
   const pathTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pathReqRef = useRef(0);
   const writeRef = useRef<((data: string) => void) | null>(null);
+  const statusRef = useRef<Status>("idle");
+  const lastSizeRef = useRef<{ cols: number; rows: number }>({ cols: 0, rows: 0 });
   const [closed, setClosed] = useState(false);
   const [reconnecting, setReconnecting] = useState(false);
   const [ctxMenu, setCtxMenu] = useState<{ x: number; y: number; text: string } | null>(null);
@@ -218,6 +220,7 @@ export default function TerminalPane({ paneId, host, themeId, isPro, snippets, v
       term.write("\r\n\x1b[33m[reconnecting...]\x1b[0m\r\n");
     }
 
+    statusRef.current = "connecting";
     setClosed(false);
     onStatus(paneId, "connecting");
     try {
@@ -249,6 +252,7 @@ export default function TerminalPane({ paneId, host, themeId, isPro, snippets, v
       if (disposedRef.current) return;
       term.write(`\x1b[31m${String(err)}\x1b[0m\r\n`);
       setClosed(true);
+      statusRef.current = "error";
       setReconnecting(false);
       onStatus(paneId, "error");
     }
@@ -335,13 +339,17 @@ export default function TerminalPane({ paneId, host, themeId, isPro, snippets, v
         if (typeof payload === "string" && payload.length > 0) {
           term.write(decodeBase64(payload));
         }
-        setClosed(false);
-        setReconnecting(false);
-        onStatus(paneId, "connected");
+        if (statusRef.current !== "connected") {
+          statusRef.current = "connected";
+          setClosed(false);
+          setReconnecting(false);
+          onStatus(paneId, "connected");
+        }
       });
       const u2 = eventsOn(`pty-exit-${paneId}`, () => {
         if (disposedRef.current) return;
         term.write("\r\n\x1b[31m[connection closed]\x1b[0m\r\n");
+        statusRef.current = "error";
         setClosed(true);
         setReconnecting(false);
         onStatus(paneId, "error");
@@ -466,18 +474,29 @@ export default function TerminalPane({ paneId, host, themeId, isPro, snippets, v
         /* hidden */
       }
     });
+    let resizeRaf: number | null = null;
     const ro = new ResizeObserver(() => {
-      try {
-        fit.fit();
-        callService<void>(`${PTY}.ResizeSession`, paneId, term.cols, term.rows).catch(() => {});
-      } catch {
-        /* hidden */
-      }
+      if (!visibleRef.current || disposedRef.current) return;
+      if (resizeRaf !== null) return;
+      resizeRaf = requestAnimationFrame(() => {
+        resizeRaf = null;
+        if (!visibleRef.current || disposedRef.current) return;
+        try {
+          fit.fit();
+          if (term.cols !== lastSizeRef.current.cols || term.rows !== lastSizeRef.current.rows) {
+            lastSizeRef.current = { cols: term.cols, rows: term.rows };
+            callService<void>(`${PTY}.ResizeSession`, paneId, term.cols, term.rows).catch(() => {});
+          }
+        } catch {
+          /* hidden */
+        }
+      });
     });
     ro.observe(el.current!);
 
     return () => {
       disposedRef.current = true;
+      if (resizeRaf !== null) cancelAnimationFrame(resizeRaf);
       cancelPendingPath();
       document.removeEventListener("keydown", onKeyDownCapture, true);
       term.textarea?.removeEventListener("blur", onTextareaBlur);
@@ -629,3 +648,5 @@ export default function TerminalPane({ paneId, host, themeId, isPro, snippets, v
     </div>
   );
 }
+
+export default memo(TerminalPane);

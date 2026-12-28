@@ -1,24 +1,17 @@
 :root {
-  color-scheme: dark;
-  /* Termius-inspired Base Palette */
-  --koda-bg: #141926;
-  --koda-surface: #1c2231;
-  --koda-elevated: #252c3f;
-  --koda-hover: #2d364b;
-  --koda-border: #2f384e;
-  --koda-text: #edf2f7;
-  --koda-muted: #8b95ab;
+  /* Derived from shared core/ui/themes.css */
+  --koda-muted: var(--koda-text-muted, #a1a1aa);
 
-  /* Koda Term Accent (Termius Blue) */
-  --term-primary: #1b91ff;
-  --term-hover: #0f7ee6;
-  --term-badge-bg: rgba(27, 145, 255, 0.14);
-  --term-glow: 0 0 0 1px rgba(27, 145, 255, 0.4), 0 0 14px rgba(27, 145, 255, 0.16);
+  /* Koda Term Accent */
+  --term-primary: var(--koda-accent, #2563eb);
+  --term-hover: var(--koda-accent-hover, #3b82f6);
+  --term-badge-bg: color-mix(in srgb, var(--koda-accent, #2563eb) 14%, transparent);
+  --term-glow: 0 0 0 1px color-mix(in srgb, var(--koda-accent, #2563eb) 40%, transparent), 0 0 14px color-mix(in srgb, var(--koda-accent, #2563eb) 16%, transparent);
 
   /* Status */
-  --status-connected: #10b981;
-  --status-connecting: #f59e0b;
-  --status-error: #ef4444;
+  --status-connected: var(--koda-success, #10b981);
+  --status-connecting: var(--koda-warning, #f59e0b);
+  --status-error: var(--koda-danger, #ef4444);
 
   /* Fonts (matched with Koda API) */
   --font-ui: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
@@ -463,15 +456,15 @@ kbd { font-family: var(--font-mono); background: var(--koda-surface); border: 1p
 .palette li.sel { background: var(--term-badge-bg); }
 .palette li code { font-family: var(--font-mono); color: var(--koda-muted); font-size: 12px; }
 
-/* Settings & Themes Modal (fullscreen on desktop and mobile) */
-.settings-overlay { align-items: stretch; justify-content: stretch; padding: 0; }
+/* Settings & Themes Modal (90% viewport) */
+.settings-overlay { align-items: center; justify-content: center; padding: 16px; }
 .modal.settings-modal {
-  width: 100vw;
-  height: 100vh;
-  max-width: none;
-  max-height: none;
-  border: 0;
-  border-radius: 0;
+  width: 90vw;
+  height: 90vh;
+  max-width: 90vw;
+  max-height: 90vh;
+  border: 1px solid var(--koda-border);
+  border-radius: 12px;
   padding: 0;
   display: flex;
   flex-direction: column;

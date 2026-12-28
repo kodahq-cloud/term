@@ -81,10 +81,10 @@ export function SetEmitter(fn: any): $CancellablePromise<void> {
 }
 
 /**
- * StartAutoSync mirrors koda-api's live gRPC event streaming sync worker:
- *  1. Initial catch-up sync on startup/login
- *  2. 5-minute heartbeat safety net in a dedicated goroutine
- *  3. Live EventService.StreamEvents subscription with reconnect & 100-500ms jitter
+ * StartAutoSync uses the shared core/autosync worker:
+ *  1. Initial catch-up sync on startup/login (Pro only — no guest tier)
+ *  2. 5-minute heartbeat safety net
+ *  3. Live EventService.StreamEvents subscription with targeted per-event sync
  */
 export function StartAutoSync(): $CancellablePromise<void> {
     return $Call.ByID(2218217074);

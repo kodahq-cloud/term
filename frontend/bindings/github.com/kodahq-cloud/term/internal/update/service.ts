@@ -9,8 +9,36 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 // @ts-ignore: Unused imports
 import * as $models from "./models.js";
 
+/**
+ * ApplyUpdate launches the staged installer and quits the current process.
+ */
+export function ApplyUpdate(filePath: string): $CancellablePromise<void> {
+    return $Call.ByID(623998541, filePath);
+}
+
+export function CancelDownload(): $CancellablePromise<void> {
+    return $Call.ByID(634251634);
+}
+
 export function CheckForUpdate(): $CancellablePromise<$models.UpdateInfo | null> {
     return $Call.ByID(1612049422);
+}
+
+/**
+ * DownloadAndInstallUpdate runs the standardized 2-step flow (DownloadAndStage + ApplyUpdate)
+ * for backwards compatibility with existing callers.
+ */
+export function DownloadAndInstallUpdate(info: $models.UpdateInfo): $CancellablePromise<void> {
+    return $Call.ByID(1211703845, info);
+}
+
+/**
+ * DownloadAndStage verifies update metadata, downloads the package into a private temp directory,
+ * validates its SHA-256 checksum, and returns the staged path for ApplyUpdate.
+ * On mobile platforms it opens the download URL in the system browser.
+ */
+export function DownloadAndStage(info: $models.UpdateInfo): $CancellablePromise<string> {
+    return $Call.ByID(4216732969, info);
 }
 
 export function GetAppInfo(): $CancellablePromise<$models.AppInfo> {
@@ -23,4 +51,12 @@ export function OpenDownloadURL(downloadID: string, rawURL: string): $Cancellabl
 
 export function RecordDesktopHeartbeat(): $CancellablePromise<void> {
     return $Call.ByID(1792321369);
+}
+
+export function SetEmitter(fn: any): $CancellablePromise<void> {
+    return $Call.ByID(3563316038, fn);
+}
+
+export function SetQuitFunc(fn: any): $CancellablePromise<void> {
+    return $Call.ByID(3383367717, fn);
 }

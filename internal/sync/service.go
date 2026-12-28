@@ -171,11 +171,10 @@ func (s *Service) PushWorkspace(workspaceID string) (*SyncResult, error) {
 		return nil, fmt.Errorf("encrypt workspace snapshot: %w", err)
 	}
 
-	conn, err := auth.DialGRPC()
+	conn, err := auth.SharedGRPC()
 	if err != nil {
 		return nil, err
 	}
-	defer conn.Close()
 
 	ctx, cancel := context.WithTimeout(auth.WithAuth(context.Background(), token), 20*time.Second)
 	defer cancel()
@@ -212,11 +211,10 @@ func (s *Service) PullWorkspace(workspaceID string) (*SyncResult, error) {
 		return nil, fmt.Errorf("workspace not found: %w", err)
 	}
 
-	conn, err := auth.DialGRPC()
+	conn, err := auth.SharedGRPC()
 	if err != nil {
 		return nil, err
 	}
-	defer conn.Close()
 
 	ctx, cancel := context.WithTimeout(auth.WithAuth(context.Background(), token), 20*time.Second)
 	defer cancel()
@@ -271,11 +269,10 @@ func (s *Service) SyncWorkspaces() ([]store.Workspace, error) {
 	if err != nil {
 		return nil, err
 	}
-	conn, err := auth.DialGRPC()
+	conn, err := auth.SharedGRPC()
 	if err != nil {
 		return nil, err
 	}
-	defer conn.Close()
 
 	ctx, cancel := context.WithTimeout(auth.WithAuth(context.Background(), token), 15*time.Second)
 	defer cancel()
@@ -331,11 +328,10 @@ func (s *Service) CreateCloudWorkspace(name string) (*store.Workspace, error) {
 		return nil, err
 	}
 
-	conn, err := auth.DialGRPC()
+	conn, err := auth.SharedGRPC()
 	if err != nil {
 		return nil, err
 	}
-	defer conn.Close()
 
 	ctx, cancel := context.WithTimeout(auth.WithAuth(context.Background(), token), 15*time.Second)
 	defer cancel()
@@ -373,11 +369,10 @@ func (s *Service) GetTeams(workspaceID string) (*WorkspaceTeams, error) {
 	if err != nil {
 		return nil, err
 	}
-	conn, err := auth.DialGRPC()
+	conn, err := auth.SharedGRPC()
 	if err != nil {
 		return nil, err
 	}
-	defer conn.Close()
 
 	ctx, cancel := context.WithTimeout(auth.WithAuth(context.Background(), token), 15*time.Second)
 	defer cancel()
@@ -428,11 +423,10 @@ func (s *Service) InviteMember(workspaceID, targetEmail, role string) (*TeamMemb
 		return nil, err
 	}
 
-	conn, err := auth.DialGRPC()
+	conn, err := auth.SharedGRPC()
 	if err != nil {
 		return nil, err
 	}
-	defer conn.Close()
 
 	ctx, cancel := context.WithTimeout(auth.WithAuth(context.Background(), token), 15*time.Second)
 	defer cancel()
@@ -490,11 +484,10 @@ func (s *Service) ResendInvitation(workspaceID, targetUserID string) error {
 	if err != nil {
 		return err
 	}
-	conn, err := auth.DialGRPC()
+	conn, err := auth.SharedGRPC()
 	if err != nil {
 		return err
 	}
-	defer conn.Close()
 	ctx, cancel := context.WithTimeout(auth.WithAuth(context.Background(), token), 15*time.Second)
 	defer cancel()
 	_, err = kodaapiv1.NewWorkspaceServiceClient(conn).ResendInvitation(ctx, &kodaapiv1.ResendInvitationRequest{
@@ -512,11 +505,10 @@ func (s *Service) RevokeInvitation(workspaceID, targetUserID string) error {
 	if err != nil {
 		return err
 	}
-	conn, err := auth.DialGRPC()
+	conn, err := auth.SharedGRPC()
 	if err != nil {
 		return err
 	}
-	defer conn.Close()
 	ctx, cancel := context.WithTimeout(auth.WithAuth(context.Background(), token), 15*time.Second)
 	defer cancel()
 	_, err = kodaapiv1.NewWorkspaceServiceClient(conn).RevokeInvitation(ctx, &kodaapiv1.RevokeInvitationRequest{
@@ -534,11 +526,10 @@ func (s *Service) RemoveMember(workspaceID, targetUserID string) error {
 	if err != nil {
 		return err
 	}
-	conn, err := auth.DialGRPC()
+	conn, err := auth.SharedGRPC()
 	if err != nil {
 		return err
 	}
-	defer conn.Close()
 	ctx, cancel := context.WithTimeout(auth.WithAuth(context.Background(), token), 15*time.Second)
 	defer cancel()
 	_, err = kodaapiv1.NewWorkspaceServiceClient(conn).RemoveWorkspaceUser(ctx, &kodaapiv1.RemoveWorkspaceUserRequest{
@@ -556,11 +547,10 @@ func (s *Service) ListInvitations() ([]WorkspaceInvitation, error) {
 	if err != nil {
 		return nil, err
 	}
-	conn, err := auth.DialGRPC()
+	conn, err := auth.SharedGRPC()
 	if err != nil {
 		return nil, err
 	}
-	defer conn.Close()
 	ctx, cancel := context.WithTimeout(auth.WithAuth(context.Background(), token), 15*time.Second)
 	defer cancel()
 	resp, err := kodaapiv1.NewWorkspaceServiceClient(conn).ListInvitations(ctx, &kodaapiv1.ListInvitationsRequest{})
@@ -590,11 +580,10 @@ func (s *Service) AcceptInvitation(invitationID, dekEncrypted string) (*store.Wo
 	if err != nil {
 		return nil, err
 	}
-	conn, err := auth.DialGRPC()
+	conn, err := auth.SharedGRPC()
 	if err != nil {
 		return nil, err
 	}
-	defer conn.Close()
 	ctx, cancel := context.WithTimeout(auth.WithAuth(context.Background(), token), 15*time.Second)
 	defer cancel()
 	resp, err := kodaapiv1.NewWorkspaceServiceClient(conn).AcceptInvitation(ctx, &kodaapiv1.AcceptInvitationRequest{
@@ -641,11 +630,10 @@ func (s *Service) RejectInvitation(invitationID string) error {
 	if err != nil {
 		return err
 	}
-	conn, err := auth.DialGRPC()
+	conn, err := auth.SharedGRPC()
 	if err != nil {
 		return err
 	}
-	defer conn.Close()
 	ctx, cancel := context.WithTimeout(auth.WithAuth(context.Background(), token), 15*time.Second)
 	defer cancel()
 	_, err = kodaapiv1.NewWorkspaceServiceClient(conn).RejectInvitation(ctx, &kodaapiv1.RejectInvitationRequest{
@@ -662,11 +650,10 @@ func (s *Service) DeleteWorkspace(workspaceID, password string) error {
 	if err != nil {
 		return err
 	}
-	conn, err := auth.DialGRPC()
+	conn, err := auth.SharedGRPC()
 	if err != nil {
 		return err
 	}
-	defer conn.Close()
 	ctx, cancel := context.WithTimeout(auth.WithAuth(context.Background(), token), 15*time.Second)
 	defer cancel()
 	_, err = kodaapiv1.NewWorkspaceServiceClient(conn).DeleteWorkspace(ctx, &kodaapiv1.DeleteWorkspaceRequest{
@@ -684,11 +671,10 @@ func (s *Service) LeaveWorkspace(workspaceID, password string) error {
 	if err != nil {
 		return err
 	}
-	conn, err := auth.DialGRPC()
+	conn, err := auth.SharedGRPC()
 	if err != nil {
 		return err
 	}
-	defer conn.Close()
 	ctx, cancel := context.WithTimeout(auth.WithAuth(context.Background(), token), 15*time.Second)
 	defer cancel()
 	_, err = kodaapiv1.NewWorkspaceServiceClient(conn).LeaveWorkspace(ctx, &kodaapiv1.LeaveWorkspaceRequest{

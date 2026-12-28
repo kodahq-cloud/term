@@ -13,6 +13,5 @@ export type {
     PaymentStatus,
     PaymentTransaction,
     Plan,
-    PlanPricing,
     VoucherValidation
 } from "./models.js";

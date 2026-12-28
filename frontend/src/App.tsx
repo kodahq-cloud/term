@@ -14,6 +14,7 @@ import BottomNav from "./components/BottomNav";
 import Sidebar from "./components/Sidebar";
 import TopBar from "./components/TopBar";
 import UpgradeModal from "./components/UpgradeModal";
+import { UpdateModal } from "./components/UpdateModal";
 import { isMac, isMobile } from "./components/WindowControls";
 import { Events } from "@wailsio/runtime";
 import { FORCE_LOGOUT_EVENT } from "./lib/wails";
@@ -23,7 +24,6 @@ import { DEFAULT_THEME_ID, THEME_STORAGE_KEY } from "./themes";
 import { DEFAULT_SNIPPETS, Nav, Session, Snippet, Workspace, uid } from "./types";
 import {
   checkForUpdate,
-  downloadAndInstallUpdate,
   getCheckUpdatesOnStartup,
   getCheckUpdatesPeriodically,
   UPDATE_PREFS_EVENT,
@@ -33,10 +33,10 @@ import {
 const ACTIVE_WS_KEY = "koda-term.active-workspace";
 const PLAN_PROMPT_SEEN_KEY = "koda-term.plan-prompt-seen";
 const AUTO_PUSH_DEBOUNCE_MS = 2000;
-const AUTO_PULL_INTERVAL_MS = 5 * 60_000;
+const AUTO_FOCUS_PULL_COOLDOWN_MS = 60_000;
 
 export default function App() {
-  const { t, setLanguage } = useI18n();
+  const { setLanguage } = useI18n();
   const [session, setSession] = useState<Session | null | undefined>(undefined); // undefined = restoring
   const [nav, setNav] = useState<Nav>("hosts");
   const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
@@ -47,7 +47,6 @@ export default function App() {
   const [upgradeOpen, setUpgradeOpen] = useState(false);
   const [availableUpdate, setAvailableUpdate] = useState<UpdateInfo | null>(null);
   const [updateModalOpen, setUpdateModalOpen] = useState(false);
-  const [downloadingUpdate, setDownloadingUpdate] = useState(false);
   const [checkUpdatesPeriodically, setCheckUpdatesPeriodicallyState] = useState<boolean>(() => getCheckUpdatesPeriodically());
   const [invoiceRefreshKey, setInvoiceRefreshKey] = useState(0);
   const [themeId, setThemeId] = useState<string>(() => localStorage.getItem(THEME_STORAGE_KEY) ?? DEFAULT_THEME_ID);
@@ -192,7 +191,9 @@ export default function App() {
       }
     };
 
-    void runPull(true);
+    // Go autosync worker handles startup catch-up, live StreamEvents, and 5-min heartbeat.
+    // Frontend handles debounced auto-push on local mutations and throttled focus pull.
+    let lastFocusPullAt = Date.now();
 
     const unsubscribe = subscribeLocalMutation((workspaceId) => {
       const targetId = workspaceId || activeWsRef.current;
@@ -220,11 +221,10 @@ export default function App() {
       pushTimersRef.current.set(targetId, timer);
     });
 
-    const interval = setInterval(() => {
-      void runPull(false);
-    }, AUTO_PULL_INTERVAL_MS);
-
     const onFocus = () => {
+      const now = Date.now();
+      if (now - lastFocusPullAt < AUTO_FOCUS_PULL_COOLDOWN_MS) return;
+      lastFocusPullAt = now;
       void runPull(false);
     };
     window.addEventListener("focus", onFocus);
@@ -243,7 +243,6 @@ export default function App() {
       cancelled = true;
       unsubscribe();
       offSyncEvent?.();
-      clearInterval(interval);
       window.removeEventListener("focus", onFocus);
       timers.forEach((t) => clearTimeout(t));
       timers.clear();
@@ -419,57 +418,11 @@ export default function App() {
           }}
         />
       )}
-      {updateModalOpen && availableUpdate && (
-        <div
-          className="overlay"
-          style={{ alignItems: "center", paddingTop: 0 }}
-          onMouseDown={(e) => {
-            if (e.target === e.currentTarget) setUpdateModalOpen(false);
-          }}
-        >
-          <div className="modal" role="dialog" aria-modal="true" style={{ width: "min(520px, calc(100vw - 32px))" }}>
-            <h2>
-              {t("settings.about.updateAvailable", {
-                version: availableUpdate.latestVersion.startsWith("v")
-                  ? availableUpdate.latestVersion
-                  : `v${availableUpdate.latestVersion}`,
-              })}
-            </h2>
-            {availableUpdate.releaseTitle && (
-              <div className="about-update-sub" style={{ marginBottom: 10 }}>
-                {availableUpdate.releaseTitle}
-              </div>
-            )}
-            {availableUpdate.releaseNotes && (
-              <pre className="about-changelog" style={{ maxHeight: 240, overflowY: "auto", marginBottom: 12 }}>
-                {availableUpdate.releaseNotes}
-              </pre>
-            )}
-            <div className="footer">
-              <button type="button" className="btn" onClick={() => setUpdateModalOpen(false)}>
-                {t("settings.about.later")}
-              </button>
-              {availableUpdate.downloadUrl && (
-                <button
-                  type="button"
-                  className="btn btn-primary"
-                  disabled={downloadingUpdate}
-                  onClick={async () => {
-                    setDownloadingUpdate(true);
-                    try {
-                      await downloadAndInstallUpdate(availableUpdate);
-                    } finally {
-                      setDownloadingUpdate(false);
-                    }
-                  }}
-                >
-                  {downloadingUpdate ? t("settings.about.opening") : t("settings.about.downloadUpdate")}
-                </button>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
+      <UpdateModal
+        isOpen={updateModalOpen}
+        updateInfo={availableUpdate}
+        onClose={() => setUpdateModalOpen(false)}
+      />
     </div>
   );
 }

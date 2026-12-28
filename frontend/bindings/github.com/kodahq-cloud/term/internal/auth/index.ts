@@ -7,6 +7,7 @@ export {
 };
 
 export type {
+    DeviceApprovalInfo,
     LinkedIdentities,
     OAuthIdentity,
     User,

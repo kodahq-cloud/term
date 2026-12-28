@@ -173,13 +173,6 @@ export interface KnownHost {
   updatedAt?: string;
 }
 
-export const DEFAULT_SNIPPETS: Snippet[] = [
-  { label: "Docker: running containers", cmd: "docker ps" },
-  { label: "Docker: compose logs (follow)", cmd: "docker compose logs -f --tail=100" },
-  { label: "Tail syslog", cmd: "sudo tail -f /var/log/syslog" },
-  { label: "Disk usage", cmd: "df -h" },
-  { label: "Memory usage", cmd: "free -h" },
-  { label: "Restart nginx", cmd: "sudo systemctl restart nginx" },
-];
+export const DEFAULT_SNIPPETS: Snippet[] = [];
 
 export const uid = () => crypto.randomUUID();

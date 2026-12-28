@@ -381,10 +381,16 @@ func handleSOCKS5(conn net.Conn, client *ssh.Client) {
 	go func() {
 		defer wg.Done()
 		_, _ = io.Copy(dst, conn)
+		if cw, ok := dst.(interface{ CloseWrite() error }); ok {
+			_ = cw.CloseWrite()
+		}
 	}()
 	go func() {
 		defer wg.Done()
 		_, _ = io.Copy(conn, dst)
+		if cw, ok := conn.(interface{ CloseWrite() error }); ok {
+			_ = cw.CloseWrite()
+		}
 	}()
 	wg.Wait()
 }

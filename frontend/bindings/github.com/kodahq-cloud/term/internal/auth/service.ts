@@ -9,6 +9,13 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 // @ts-ignore: Unused imports
 import * as $models from "./models.js";
 
+/**
+ * ApproveDeviceRequest encrypts this device's private key (+ recovery code) for the requesting device.
+ */
+export function ApproveDeviceRequest(requestID: string, tempPublicKey: string): $CancellablePromise<void> {
+    return $Call.ByID(2126644353, requestID, tempPublicKey);
+}
+
 export function ChangePassword(oldPassword: string, newPassword: string): $CancellablePromise<void> {
     return $Call.ByID(3360741748, oldPassword, newPassword);
 }
@@ -27,6 +34,13 @@ export function LinkOAuthIdentity(provider: string): $CancellablePromise<void> {
 
 export function ListLinkedIdentities(): $CancellablePromise<$models.LinkedIdentities | null> {
     return $Call.ByID(3844064930);
+}
+
+/**
+ * ListPendingDeviceApprovals returns pending approval requests across all Koda apps for this user.
+ */
+export function ListPendingDeviceApprovals(): $CancellablePromise<($models.DeviceApprovalInfo | null)[] | null> {
+    return $Call.ByID(2738893866);
 }
 
 export function ListSessions(): $CancellablePromise<$models.UserSession[] | null> {
@@ -53,8 +67,23 @@ export function OAuthLoginWithIDToken(provider: string, idToken: string): $Cance
     return $Call.ByID(838710105, provider, idToken);
 }
 
+/**
+ * PollDeviceApproval checks the status of a pending approval request and, once approved,
+ * decrypts and saves the transferred account private key (and recovery code if included).
+ */
+export function PollDeviceApproval(requestID: string): $CancellablePromise<$models.DeviceApprovalInfo | null> {
+    return $Call.ByID(2693893429, requestID);
+}
+
 export function Register(name: string, email: string, password: string): $CancellablePromise<$models.User | null> {
     return $Call.ByID(546374820, name, email, password);
+}
+
+/**
+ * RejectDeviceApproval rejects a pending approval request.
+ */
+export function RejectDeviceApproval(requestID: string): $CancellablePromise<void> {
+    return $Call.ByID(420450559, requestID);
 }
 
 export function RequestChangeEmail(newEmail: string): $CancellablePromise<void> {
@@ -92,6 +121,14 @@ export function RotateRecoveryCode(): $CancellablePromise<string> {
 
 export function SetPassword(newPassword: string): $CancellablePromise<void> {
     return $Call.ByID(3206637878, newPassword);
+}
+
+/**
+ * StartDeviceApproval creates a pending key-transfer request that can be approved
+ * from any signed-in unlocked Koda app (koda-api, koda-db, or another koda-term instance).
+ */
+export function StartDeviceApproval(): $CancellablePromise<$models.DeviceApprovalInfo | null> {
+    return $Call.ByID(2936035178);
 }
 
 export function UnlinkOAuthIdentity(provider: string): $CancellablePromise<void> {

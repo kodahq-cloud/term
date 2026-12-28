@@ -1,7 +1,6 @@
 package pty
 
 import (
-	"encoding/base64"
 	"errors"
 	"fmt"
 	"io"
@@ -402,16 +401,20 @@ func (s *Service) openSSHSession(id string, p *sshConnParams, cols, rows uint16)
 		}
 	}()
 
+	batcher := newPTYBatcher(func(b64 string) {
+		if s.isActiveSession(id, curr) {
+			if emit := s.getEmitter(); emit != nil {
+				emit(dataEvt, b64)
+			}
+		}
+	})
+
 	stream := func(r io.Reader) {
-		buf := make([]byte, 8192)
+		buf := make([]byte, ptyReadBufSize)
 		for {
 			n, rErr := r.Read(buf)
 			if n > 0 {
-				if s.isActiveSession(id, curr) {
-					if emit := s.getEmitter(); emit != nil {
-						emit(dataEvt, base64.StdEncoding.EncodeToString(buf[:n]))
-					}
-				}
+				batcher.Write(buf[:n])
 			}
 			if rErr != nil {
 				return
@@ -432,6 +435,7 @@ func (s *Service) openSSHSession(id string, p *sshConnParams, cols, rows uint16)
 
 	go func() {
 		wg.Wait()
+		batcher.Close()
 		_ = sess.Wait()
 		_ = curr.close()
 		if s.removeIfActive(id, curr) {

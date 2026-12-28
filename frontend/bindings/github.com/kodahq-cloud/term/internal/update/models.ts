@@ -24,4 +24,5 @@ export interface UpdateInfo {
     "publishedAt": string;
     "platformOS": string;
     "platformArch": string;
+    "packageType": string;
 }

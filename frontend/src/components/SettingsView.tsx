@@ -40,6 +40,8 @@ import {
 import { isProActive } from "../sync";
 import { SUPPORTED_LANGUAGES, useI18n, type Language } from "../i18n";
 import { TERMINAL_THEMES, type TerminalTheme } from "../themes";
+import { applyKodaTheme, getStoredKodaTheme, type KodaThemeId } from "../../../../core/ui/theme";
+import { ThemePicker } from "../../../../core/ui/ThemePicker";
 import type { User, Workspace } from "../types";
 import {
   checkForUpdate,
@@ -171,6 +173,7 @@ export default function SettingsView({
 }: Props) {
   const { language, setLanguage, t } = useI18n();
   const [tab, setTab] = useState<SettingsTab>("themes");
+  const [kodaThemeId, setKodaThemeId] = useState<KodaThemeId>(getStoredKodaTheme());
   const [appInfo, setAppInfo] = useState<AppInfo | null>(null);
   const [checking, setChecking] = useState(false);
   const [updateInfo, setUpdateInfo] = useState<UpdateInfo | null>(null);
@@ -741,71 +744,147 @@ export default function SettingsView({
 
   return (
     <div
-      className="overlay settings-overlay"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-xs select-none p-4"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="modal settings-modal" role="dialog" aria-modal="true" aria-label={t("settings.title")}>
-        <div className="settings-modal-head">
-          <h2>{t("settings.title")}</h2>
-          <button type="button" className="icon-btn" onClick={onClose} aria-label={t("settings.close")}>
-            <Icon name="x" size={18} />
-          </button>
-        </div>
-
-        <div className="settings-modal-body">
-          <aside className="settings-modal-nav">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={t("settings.title")}
+        className="w-[90vw] h-[90vh] max-w-[90vw] max-h-[90vh] rounded-xl bg-[var(--koda-surface)] border border-[var(--koda-border)] shadow-2xl overflow-hidden flex flex-col text-[var(--koda-text)]"
+        onMouseDown={(e) => e.stopPropagation()}
+      >
+        <div
+          className="flex min-h-13 items-center justify-between border-b border-[var(--koda-border)] px-5 bg-[var(--koda-bg)] shrink-0"
+        >
+          <div className="flex items-center gap-2.5">
+            <div className="p-1.5 rounded-lg bg-[var(--koda-accent)]/15 border border-[var(--koda-accent)]/30 text-[var(--koda-accent)] flex items-center justify-center">
+              <span className="material-symbols-outlined text-[16px]">settings</span>
+            </div>
+            <div>
+              <h2 className="text-sm font-semibold text-[var(--koda-text)] m-0 flex items-center gap-2">
+                {t("settings.title")}
+              </h2>
+              <p className="text-[11px] text-[var(--koda-text-muted)] hidden sm:block m-0">
+                Configure theme appearance, sessions, account, backup, and updates
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <kbd className="hidden sm:inline-block rounded bg-[var(--koda-elevated)] px-1.5 py-0.5 text-[10px] text-[var(--koda-text-muted)] font-mono border border-[var(--koda-border-strong)]">
+              ESC
+            </kbd>
             <button
               type="button"
-              className={`settings-nav-item ${tab === "themes" ? "active" : ""}`}
+              onClick={onClose}
+              aria-label={t("settings.close")}
+              className="p-1.5 rounded-lg border-0 bg-transparent text-[var(--koda-text-muted)] hover:text-white hover:bg-[var(--koda-hover)] transition-colors cursor-pointer flex items-center justify-center"
+            >
+              <span className="material-symbols-outlined text-[16px]">close</span>
+            </button>
+          </div>
+        </div>
+
+        <div className="flex flex-col md:flex-row flex-1 min-h-0">
+          <aside className="w-full md:w-48 border-b md:border-b-0 md:border-r border-[var(--koda-border)] bg-[var(--koda-bg)] p-2 md:p-2.5 flex flex-row md:flex-col gap-1 overflow-x-auto md:overflow-y-auto shrink-0">
+            <button
+              type="button"
+              className={`flex items-center gap-2.5 px-3 py-2 rounded-lg border-0 text-xs font-medium transition-colors text-left cursor-pointer shrink-0 ${
+                tab === "themes"
+                  ? "bg-[var(--koda-accent)] text-white shadow-xs"
+                  : "bg-transparent text-[var(--koda-text-muted)] hover:text-[var(--koda-text)] hover:bg-[var(--koda-elevated)]"
+              }`}
               onClick={() => setTab("themes")}
             >
-              <Icon name="terminal" size={15} />
+              <span className="material-symbols-outlined text-[16px]">palette</span>
               <span>{t("settings.tab.appearance")}</span>
             </button>
             <button
               type="button"
-              className={`settings-nav-item ${tab === "sessions" ? "active" : ""}`}
+              className={`flex items-center gap-2.5 px-3 py-2 rounded-lg border-0 text-xs font-medium transition-colors text-left cursor-pointer shrink-0 ${
+                tab === "sessions"
+                  ? "bg-[var(--koda-accent)] text-white shadow-xs"
+                  : "bg-transparent text-[var(--koda-text-muted)] hover:text-[var(--koda-text)] hover:bg-[var(--koda-elevated)]"
+              }`}
               onClick={() => setTab("sessions")}
             >
-              <Icon name="shield" size={15} />
+              <span className="material-symbols-outlined text-[16px]">devices</span>
               <span>{t("settings.tab.sessions")}</span>
             </button>
             <button
               type="button"
-              className={`settings-nav-item ${tab === "users" ? "active" : ""}`}
+              className={`flex items-center gap-2.5 px-3 py-2 rounded-lg border-0 text-xs font-medium transition-colors text-left cursor-pointer shrink-0 ${
+                tab === "users"
+                  ? "bg-[var(--koda-accent)] text-white shadow-xs"
+                  : "bg-transparent text-[var(--koda-text-muted)] hover:text-[var(--koda-text)] hover:bg-[var(--koda-elevated)]"
+              }`}
               onClick={() => setTab("users")}
             >
-              <Icon name="user" size={15} />
+              <span className="material-symbols-outlined text-[16px]">person</span>
               <span>{t("settings.tab.users")}</span>
             </button>
             <button
               type="button"
-              className={`settings-nav-item ${tab === "export" ? "active" : ""}`}
+              className={`flex items-center gap-2.5 px-3 py-2 rounded-lg border-0 text-xs font-medium transition-colors text-left cursor-pointer shrink-0 ${
+                tab === "export"
+                  ? "bg-[var(--koda-accent)] text-white shadow-xs"
+                  : "bg-transparent text-[var(--koda-text-muted)] hover:text-[var(--koda-text)] hover:bg-[var(--koda-elevated)]"
+              }`}
               onClick={() => setTab("export")}
             >
-              <Icon name="sftp" size={15} />
+              <span className="material-symbols-outlined text-[16px]">inventory_2</span>
               <span>{t("settings.tab.export")}</span>
             </button>
             <button
               type="button"
-              className={`settings-nav-item ${tab === "about" ? "active" : ""}`}
+              className={`flex items-center justify-between gap-2 px-3 py-2 rounded-lg border-0 text-xs font-medium transition-colors text-left cursor-pointer shrink-0 ${
+                tab === "about"
+                  ? "bg-[var(--koda-accent)] text-white shadow-xs"
+                  : "bg-transparent text-[var(--koda-text-muted)] hover:text-[var(--koda-text)] hover:bg-[var(--koda-elevated)]"
+              }`}
               onClick={() => setTab("about")}
             >
-              <Icon name="info" size={15} />
-              <span>{t("settings.tab.about")}</span>
+              <span className="flex items-center gap-2.5">
+                <span className="material-symbols-outlined text-[16px]">info</span>
+                <span>Version</span>
+              </span>
+              {updateInfo?.hasUpdate && (
+                <span
+                  className={`w-2 h-2 rounded-full ${
+                    tab === "about" ? "bg-emerald-300" : "bg-emerald-400"
+                  }`}
+                />
+              )}
             </button>
           </aside>
 
-          <div className="settings-modal-content">
+          <div className="flex-1 overflow-y-auto p-6 md:p-8 bg-[var(--koda-surface)]">
             {tab === "themes" ? (
-              <div className="appearance-panel">
-                <div className="user-card settings-lang-card">
+              <div className="appearance-panel space-y-4">
+                <div className="bg-[var(--koda-bg)] border border-[var(--koda-border)] rounded-xl p-4 space-y-3">
+                  <div>
+                    <div className="text-xs font-semibold uppercase tracking-wider text-[var(--koda-text)]">
+                      Koda Color Themes
+                    </div>
+                    <div className="text-[11px] text-[var(--koda-text-muted)] mt-0.5">
+                      Shared across Koda API, Koda DB, and Koda Term (6 dark, 4 light).
+                    </div>
+                  </div>
+                  <ThemePicker
+                    value={kodaThemeId}
+                    onChange={(id: KodaThemeId) => {
+                      setKodaThemeId(id);
+                      applyKodaTheme(id);
+                    }}
+                  />
+                </div>
+                <div className="settings-lang-card bg-[var(--koda-bg)] border border-[var(--koda-border)] rounded-xl p-4">
                   <div className="settings-lang-row">
                     <div>
-                      <div className="user-card-title">{t("settings.language.title")}</div>
-                      <div className="user-card-sub">{t("settings.language.sub")}</div>
+                      <div className="text-xs font-semibold text-[var(--koda-text)]">{t("settings.language.title")}</div>
+                      <div className="text-[11px] text-[var(--koda-text-muted)]">{t("settings.language.sub")}</div>
                     </div>
                     <div className="settings-lang-pills" role="radiogroup" aria-label={t("settings.language.title")}>
                       {SUPPORTED_LANGUAGES.map((opt) => (
@@ -826,7 +905,7 @@ export default function SettingsView({
                 </div>
 
                 <div>
-                  <div className="settings-section-title">{t("settings.themes.title")}</div>
+                  <div className="settings-section-title text-xs font-semibold uppercase tracking-wider text-[var(--koda-text-muted)]">{t("settings.themes.title")}</div>
                   <div className="theme-list" role="radiogroup" aria-label={t("settings.themes.aria")}>
                     {TERMINAL_THEMES.map((theme) => {
                       const active = theme.id === themeId;
@@ -869,7 +948,7 @@ export default function SettingsView({
               <div className="sessions-panel">
                 <div className="sessions-head">
                   <div>
-                    <div className="settings-section-title" style={{ marginBottom: 4 }}>
+                    <div className="settings-section-title text-xs font-semibold uppercase tracking-wider text-[var(--koda-text-muted)]" style={{ marginBottom: 4 }}>
                       {t("settings.sessions.title")}
                     </div>
                     <div className="sessions-sub">
@@ -878,11 +957,11 @@ export default function SettingsView({
                   </div>
                   <button
                     type="button"
-                    className="btn sessions-refresh-btn"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[var(--koda-border-strong)] bg-[var(--koda-surface)] hover:bg-[var(--koda-hover)] text-[var(--koda-text)] text-[11px] font-medium transition-colors cursor-pointer disabled:opacity-50"
                     onClick={() => void fetchSessions()}
                     disabled={loadingSessions}
                   >
-                    <Icon name="refresh" size={14} />
+                    <span className="material-symbols-outlined text-[14px]">refresh</span>
                     <span>{loadingSessions ? t("common.refreshing") : t("common.refresh")}</span>
                   </button>
                 </div>
@@ -892,7 +971,7 @@ export default function SettingsView({
                     <div>
                       <div className="sessions-count-row">
                         <span className="sessions-label">{t("settings.sessions.title")}</span>
-                        <span className="about-pill">{sessions.length} / 3</span>
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[var(--koda-accent)]/15 text-[var(--koda-accent)] border border-[var(--koda-accent)]/30">{sessions.length} / 3</span>
                       </div>
                       <div className="sessions-hint">
                         {t("settings.sessions.hint")}
@@ -901,11 +980,11 @@ export default function SettingsView({
                     {sessions.some((s) => !s.is_current) && (
                       <button
                         type="button"
-                        className="btn sessions-danger-btn"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-rose-500/30 bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 text-xs font-medium transition-colors cursor-pointer disabled:opacity-50"
                         onClick={() => void handleRevokeAllOther()}
                         disabled={revokingAll}
                       >
-                        <Icon name="logout" size={14} />
+                        <span className="material-symbols-outlined text-[14px]">logout</span>
                         <span>{revokingAll ? t("settings.sessions.signingOut") : t("settings.sessions.signOutAll")}</span>
                       </button>
                     )}
@@ -943,7 +1022,7 @@ export default function SettingsView({
                 </div>
 
                 {sessionsError && (
-                  <div className="about-status error">{sessionsError}</div>
+                  <div className="flex items-center gap-2 rounded-lg border border-rose-800/40 bg-rose-950/25 px-3 py-2 text-[11px] text-rose-300">{sessionsError}</div>
                 )}
 
                 <div className="sessions-list-title">
@@ -951,9 +1030,9 @@ export default function SettingsView({
                 </div>
 
                 {loadingSessions && sessions.length === 0 ? (
-                  <div className="sessions-empty">{t("settings.sessions.loading")}</div>
+                  <div className="bg-[var(--koda-bg)] border border-[var(--koda-border)] rounded-xl p-6 text-xs text-[var(--koda-text-muted)] text-center">{t("settings.sessions.loading")}</div>
                 ) : sessions.length === 0 ? (
-                  <div className="sessions-empty">{t("settings.sessions.empty")}</div>
+                  <div className="bg-[var(--koda-bg)] border border-[var(--koda-border)] rounded-xl p-6 text-xs text-[var(--koda-text-muted)] text-center">{t("settings.sessions.empty")}</div>
                 ) : (
                   <div className="sessions-list">
                     {sessions.map((sess) => {
@@ -965,7 +1044,7 @@ export default function SettingsView({
                         >
                           <div className="sessions-item-left">
                             <div className={`sessions-device-icon ${sess.is_current ? "current" : ""}`}>
-                              <Icon name="terminal" size={16} />
+                              <span className="material-symbols-outlined text-[16px]">terminal</span>
                             </div>
                             <div className="sessions-item-meta">
                               <div className="sessions-item-title">
@@ -989,11 +1068,11 @@ export default function SettingsView({
                           {!sess.is_current && (
                             <button
                               type="button"
-                              className="btn sessions-danger-btn"
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-rose-500/30 bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 text-xs font-medium transition-colors cursor-pointer disabled:opacity-50"
                               onClick={() => void handleRevokeSession(sess.id)}
                               disabled={busy}
                             >
-                              <Icon name="logout" size={14} />
+                              <span className="material-symbols-outlined text-[14px]">logout</span>
                               <span>{busy ? t("settings.sessions.signingOut") : t("settings.sessions.signOut")}</span>
                             </button>
                           )}
@@ -1006,7 +1085,7 @@ export default function SettingsView({
             ) : tab === "users" ? (
               <div className="user-panel">
                 <div>
-                  <div className="settings-section-title" style={{ marginBottom: 4 }}>
+                  <div className="settings-section-title text-xs font-semibold uppercase tracking-wider text-[var(--koda-text-muted)]" style={{ marginBottom: 4 }}>
                     {t("settings.users.title")}
                   </div>
                   <div className="sessions-sub">
@@ -1018,16 +1097,16 @@ export default function SettingsView({
                 <div className="user-card user-plan-card">
                   <div className="user-plan-info">
                     <div className="user-card-title-row">
-                      <span className="user-card-title">{t("settings.users.planTitle")}</span>
+                      <span className="text-xs font-semibold text-[var(--koda-text)]">{t("settings.users.planTitle")}</span>
                       {proActive ? (
-                        <span className="user-badge pro">{t("settings.users.planPro")}</span>
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">{t("settings.users.planPro")}</span>
                       ) : proExpired ? (
-                        <span className="user-badge expired">{t("settings.users.planProExpired")}</span>
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-rose-500/15 text-rose-400 border border-rose-500/30">{t("settings.users.planProExpired")}</span>
                       ) : (
-                        <span className="user-badge free">{t("settings.users.planFree")}</span>
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-zinc-500/15 text-[var(--koda-text)] border border-zinc-500/30">{t("settings.users.planFree")}</span>
                       )}
                     </div>
-                    <div className="user-card-sub">
+                    <div className="text-[11px] text-[var(--koda-text-muted)]">
                       {proActive ? (
                         formattedSubscriptionEnd ? (
                           <>
@@ -1067,7 +1146,7 @@ export default function SettingsView({
                         onUpgradeToPro();
                       }}
                     >
-                      <Icon name="award" size={14} />
+                      <span className="material-symbols-outlined text-[14px]">workspace_premium</span>
                       <span>
                         {proActive
                           ? t("settings.users.extendPro")
@@ -1080,10 +1159,10 @@ export default function SettingsView({
                 </div>
 
                 {/* Display Name */}
-                <div className="user-card">
+                <div className="bg-[var(--koda-bg)] border border-[var(--koda-border)] rounded-xl p-4">
                   <div>
-                    <div className="user-card-title">{t("settings.users.displayName")}</div>
-                    <div className="user-card-sub">
+                    <div className="text-xs font-semibold text-[var(--koda-text)]">{t("settings.users.displayName")}</div>
+                    <div className="text-[11px] text-[var(--koda-text-muted)]">
                       {t("settings.users.displayNameSub")}
                     </div>
                   </div>
@@ -1093,14 +1172,14 @@ export default function SettingsView({
                   <form onSubmit={(e) => void handleSaveName(e)} className="user-inline-form">
                     <input
                       type="text"
-                      className="input"
+                      className="w-full rounded-lg border border-[var(--koda-border-strong)] bg-[var(--koda-surface-alt)] px-3 py-2 text-xs text-[var(--koda-text)] placeholder:text-zinc-500 focus:outline-none focus:border-[var(--koda-accent)]"
                       value={name}
                       onChange={(e) => setName(e.target.value)}
                       placeholder={t("settings.users.displayNamePlaceholder")}
                     />
                     <button
                       type="submit"
-                      className="btn btn-primary"
+                      className="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-lg border-0 bg-[var(--koda-accent)] hover:bg-[var(--koda-accent-hover)] text-white text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
                       disabled={isSavingName || !name.trim() || name.trim() === user.name}
                     >
                       {isSavingName ? t("common.saving") : t("settings.users.saveName")}
@@ -1109,18 +1188,18 @@ export default function SettingsView({
                 </div>
 
                 {/* Email Address with OTP Change Workflow */}
-                <div className="user-card">
+                <div className="bg-[var(--koda-bg)] border border-[var(--koda-border)] rounded-xl p-4">
                   <div className="user-card-head">
                     <div>
-                      <div className="user-card-title">{t("settings.users.emailTitle")}</div>
-                      <div className="user-card-sub">
+                      <div className="text-xs font-semibold text-[var(--koda-text)]">{t("settings.users.emailTitle")}</div>
+                      <div className="text-[11px] text-[var(--koda-text-muted)]">
                         {t("settings.users.emailSub")}
                       </div>
                     </div>
                     {user.email_verified ? (
-                      <span className="user-badge pro">{t("settings.users.verified")}</span>
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">{t("settings.users.verified")}</span>
                     ) : (
-                      <span className="user-badge warn">{t("settings.users.unverified")}</span>
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/15 text-amber-400 border border-amber-500/30">{t("settings.users.unverified")}</span>
                     )}
                   </div>
                   {emailMessage && (
@@ -1129,14 +1208,14 @@ export default function SettingsView({
                   <div className="user-inline-form">
                     <input
                       type="email"
-                      className="input user-input-disabled"
+                      className="w-full rounded-lg border border-[var(--koda-border)] bg-[var(--koda-surface-alt)] px-3 py-2 text-xs text-zinc-500 cursor-not-allowed"
                       disabled
                       value={user.email}
                     />
                     {!isEditingEmail && (
                       <button
                         type="button"
-                        className="btn"
+                        className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--koda-border-strong)] bg-[var(--koda-elevated)] hover:bg-[var(--koda-hover)] text-[var(--koda-text)] text-xs font-medium transition-colors cursor-pointer disabled:opacity-50"
                         onClick={() => {
                           setIsEditingEmail(true);
                           setEmailMessage(null);
@@ -1148,12 +1227,12 @@ export default function SettingsView({
                   </div>
 
                   {isEditingEmail && !otpSent && (
-                    <form onSubmit={(e) => void handleRequestOtp(e)} className="user-subform">
+                    <form onSubmit={(e) => void handleRequestOtp(e)} className="bg-[var(--koda-surface-alt)] border border-[var(--koda-border)] rounded-xl p-4 space-y-3">
                       <div className="user-subform-head">
-                        <label className="user-field-label">{t("settings.users.enterNewEmail")}</label>
+                        <label className="block text-[11px] font-medium text-[var(--koda-text-muted)] mb-1">{t("settings.users.enterNewEmail")}</label>
                         <button
                           type="button"
-                          className="user-link-btn"
+                          className="p-0 border-0 bg-transparent text-[var(--koda-accent)] hover:text-[var(--koda-accent-hover)] text-[11px] font-medium underline underline-offset-2 cursor-pointer"
                           onClick={() => {
                             setIsEditingEmail(false);
                             setNewEmail("");
@@ -1167,14 +1246,14 @@ export default function SettingsView({
                         <input
                           type="email"
                           required
-                          className="input"
+                          className="w-full rounded-lg border border-[var(--koda-border-strong)] bg-[var(--koda-surface-alt)] px-3 py-2 text-xs text-[var(--koda-text)] placeholder:text-zinc-500 focus:outline-none focus:border-[var(--koda-accent)]"
                           value={newEmail}
                           onChange={(e) => setNewEmail(e.target.value)}
                           placeholder="new.email@example.com"
                         />
                         <button
                           type="submit"
-                          className="btn btn-primary"
+                          className="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-lg border-0 bg-[var(--koda-accent)] hover:bg-[var(--koda-accent-hover)] text-white text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
                           disabled={isSendingOtp || !newEmail.trim()}
                         >
                           {isSendingOtp ? t("settings.users.sendingCode") : t("settings.users.sendOtp")}
@@ -1184,14 +1263,14 @@ export default function SettingsView({
                   )}
 
                   {isEditingEmail && otpSent && (
-                    <form onSubmit={(e) => void handleVerifyEmail(e)} className="user-subform">
+                    <form onSubmit={(e) => void handleVerifyEmail(e)} className="bg-[var(--koda-surface-alt)] border border-[var(--koda-border)] rounded-xl p-4 space-y-3">
                       <div className="user-subform-head">
-                        <label className="user-field-label">
+                        <label className="block text-[11px] font-medium text-[var(--koda-text-muted)] mb-1">
                           {t("settings.users.enterOtpLabel")} <strong>{newEmail}</strong>
                         </label>
                         <button
                           type="button"
-                          className="user-link-btn"
+                          className="p-0 border-0 bg-transparent text-[var(--koda-accent)] hover:text-[var(--koda-accent-hover)] text-[11px] font-medium underline underline-offset-2 cursor-pointer"
                           onClick={() => {
                             setOtpSent(false);
                             setOtpCode("");
@@ -1206,14 +1285,14 @@ export default function SettingsView({
                           type="text"
                           required
                           maxLength={6}
-                          className="input user-otp-input"
+                          className="w-full rounded-lg border border-[var(--koda-border-strong)] bg-[var(--koda-surface-alt)] px-3 py-2 text-xs font-mono tracking-widest text-[var(--koda-text)] placeholder:text-zinc-500 focus:outline-none focus:border-[var(--koda-accent)]"
                           value={otpCode}
                           onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, ""))}
                           placeholder="123456"
                         />
                         <button
                           type="submit"
-                          className="btn btn-primary"
+                          className="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-lg border-0 bg-[var(--koda-accent)] hover:bg-[var(--koda-accent-hover)] text-white text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
                           disabled={isVerifyingEmail || otpCode.length !== 6}
                         >
                           {isVerifyingEmail ? t("auth.verifying") : t("settings.users.verifyUpdateEmail")}
@@ -1224,10 +1303,10 @@ export default function SettingsView({
                 </div>
 
                 {/* Change Password */}
-                <div className="user-card">
+                <div className="bg-[var(--koda-bg)] border border-[var(--koda-border)] rounded-xl p-4">
                   <div>
-                    <div className="user-card-title">{t("settings.users.changePassword")}</div>
-                    <div className="user-card-sub">
+                    <div className="text-xs font-semibold text-[var(--koda-text)]">{t("settings.users.changePassword")}</div>
+                    <div className="text-[11px] text-[var(--koda-text-muted)]">
                       {t("settings.users.changePasswordSub")}
                     </div>
                   </div>
@@ -1235,13 +1314,13 @@ export default function SettingsView({
                     <div className={`about-status ${passwordMessage.type}`}>{passwordMessage.text}</div>
                   )}
                   <form onSubmit={(e) => void handleUpdatePassword(e)} className="user-pass-form">
-                    <div className="user-field">
-                      <label className="user-field-label">{t("settings.users.currentPassword")}</label>
+                    <div className="space-y-1">
+                      <label className="block text-[11px] font-medium text-[var(--koda-text-muted)] mb-1">{t("settings.users.currentPassword")}</label>
                       <div className="user-pass-wrap">
                         <input
                           type={showOldPass ? "text" : "password"}
                           required
-                          className="input"
+                          className="w-full rounded-lg border border-[var(--koda-border-strong)] bg-[var(--koda-surface-alt)] px-3 py-2 text-xs text-[var(--koda-text)] placeholder:text-zinc-500 focus:outline-none focus:border-[var(--koda-accent)]"
                           value={oldPassword}
                           onChange={(e) => setOldPassword(e.target.value)}
                           placeholder="••••••••"
@@ -1258,13 +1337,13 @@ export default function SettingsView({
                     </div>
 
                     <div className="user-pass-grid">
-                      <div className="user-field">
-                        <label className="user-field-label">{t("settings.users.newPassword")}</label>
+                      <div className="space-y-1">
+                        <label className="block text-[11px] font-medium text-[var(--koda-text-muted)] mb-1">{t("settings.users.newPassword")}</label>
                         <div className="user-pass-wrap">
                           <input
                             type={showNewPass ? "text" : "password"}
                             required
-                            className="input"
+                            className="w-full rounded-lg border border-[var(--koda-border-strong)] bg-[var(--koda-surface-alt)] px-3 py-2 text-xs text-[var(--koda-text)] placeholder:text-zinc-500 focus:outline-none focus:border-[var(--koda-accent)]"
                             value={newPassword}
                             onChange={(e) => setNewPassword(e.target.value)}
                             placeholder="••••••••"
@@ -1280,13 +1359,13 @@ export default function SettingsView({
                         </div>
                       </div>
 
-                      <div className="user-field">
-                        <label className="user-field-label">{t("settings.users.confirmNewPassword")}</label>
+                      <div className="space-y-1">
+                        <label className="block text-[11px] font-medium text-[var(--koda-text-muted)] mb-1">{t("settings.users.confirmNewPassword")}</label>
                         <div className="user-pass-wrap">
                           <input
                             type={showConfirmPass ? "text" : "password"}
                             required
-                            className="input"
+                            className="w-full rounded-lg border border-[var(--koda-border-strong)] bg-[var(--koda-surface-alt)] px-3 py-2 text-xs text-[var(--koda-text)] placeholder:text-zinc-500 focus:outline-none focus:border-[var(--koda-accent)]"
                             value={confirmPassword}
                             onChange={(e) => setConfirmPassword(e.target.value)}
                             placeholder="••••••••"
@@ -1306,7 +1385,7 @@ export default function SettingsView({
                     <div className="user-form-actions">
                       <button
                         type="submit"
-                        className="btn btn-primary"
+                        className="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-lg border-0 bg-[var(--koda-accent)] hover:bg-[var(--koda-accent-hover)] text-white text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
                         disabled={isUpdatingPassword || !oldPassword || !newPassword || !confirmPassword}
                       >
                         {isUpdatingPassword ? t("settings.users.updatingPassword") : t("settings.users.updatePassword")}
@@ -1316,15 +1395,15 @@ export default function SettingsView({
                 </div>
 
                 {/* Connected Login Methods */}
-                <div className="user-card">
+                <div className="bg-[var(--koda-bg)] border border-[var(--koda-border)] rounded-xl p-4">
                   <div className="user-card-head">
                     <div>
-                      <div className="user-card-title">{t("settings.users.connectedMethods")}</div>
-                      <div className="user-card-sub">
+                      <div className="text-xs font-semibold text-[var(--koda-text)]">{t("settings.users.connectedMethods")}</div>
+                      <div className="text-[11px] text-[var(--koda-text-muted)]">
                         {t("settings.users.connectedMethodsSub")}
                       </div>
                     </div>
-                    {loadingLinks && <span className="user-card-sub">{t("common.loading")}</span>}
+                    {loadingLinks && <span className="text-[11px] text-[var(--koda-text-muted)]">{t("common.loading")}</span>}
                   </div>
                   {linkMessage && (
                     <div className={`about-status ${linkMessage.type}`}>{linkMessage.text}</div>
@@ -1333,16 +1412,16 @@ export default function SettingsView({
                     <div className="user-method-row">
                       <div>
                         <div className="user-method-name">{t("settings.users.emailPassword")}</div>
-                        <div className="user-card-sub">
+                        <div className="text-[11px] text-[var(--koda-text-muted)]">
                           {hasPassword ? t("settings.users.passwordActive") : t("settings.users.noPasswordSet")}
                         </div>
                       </div>
                       {hasPassword ? (
-                        <span className="user-badge pro">{t("settings.users.connected")}</span>
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">{t("settings.users.connected")}</span>
                       ) : (
                         <button
                           type="button"
-                          className="btn"
+                          className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--koda-border-strong)] bg-[var(--koda-elevated)] hover:bg-[var(--koda-hover)] text-[var(--koda-text)] text-xs font-medium transition-colors cursor-pointer disabled:opacity-50"
                           onClick={() => setShowSetPassword((v) => !v)}
                         >
                           {t("settings.users.setPassword")}
@@ -1354,12 +1433,12 @@ export default function SettingsView({
                       <form onSubmit={(e) => void handleSetPassword(e)} className="user-inline-form">
                         <input
                           type="password"
-                          className="input"
+                          className="w-full rounded-lg border border-[var(--koda-border-strong)] bg-[var(--koda-surface-alt)] px-3 py-2 text-xs text-[var(--koda-text)] placeholder:text-zinc-500 focus:outline-none focus:border-[var(--koda-accent)]"
                           value={setPwdValue}
                           onChange={(e) => setSetPwdValue(e.target.value)}
                           placeholder={t("settings.users.newPasswordMin")}
                         />
-                        <button type="submit" className="btn btn-primary" disabled={settingPwd}>
+                        <button type="submit" className="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-lg border-0 bg-[var(--koda-accent)] hover:bg-[var(--koda-accent-hover)] text-white text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50" disabled={settingPwd}>
                           {settingPwd ? t("common.saving") : t("common.save")}
                         </button>
                       </form>
@@ -1372,7 +1451,7 @@ export default function SettingsView({
                         </div>
                         <div>
                           <div className="user-method-name">Google</div>
-                          <div className="user-card-sub">
+                          <div className="text-[11px] text-[var(--koda-text-muted)]">
                             {googleIdentity
                               ? googleIdentity.provider_email || t("settings.users.connected")
                               : t("settings.users.notConnected")}
@@ -1382,7 +1461,7 @@ export default function SettingsView({
                       {googleIdentity ? (
                         <button
                           type="button"
-                          className="btn"
+                          className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--koda-border-strong)] bg-[var(--koda-elevated)] hover:bg-[var(--koda-hover)] text-[var(--koda-text)] text-xs font-medium transition-colors cursor-pointer disabled:opacity-50"
                           disabled={linkBusy !== null}
                           onClick={() => void handleUnlinkOAuth("google")}
                         >
@@ -1391,7 +1470,7 @@ export default function SettingsView({
                       ) : (
                         <button
                           type="button"
-                          className="btn btn-primary"
+                          className="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-lg border-0 bg-[var(--koda-accent)] hover:bg-[var(--koda-accent-hover)] text-white text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
                           disabled={linkBusy !== null}
                           onClick={() => void handleLinkOAuth("google")}
                         >
@@ -1407,7 +1486,7 @@ export default function SettingsView({
                         </div>
                         <div>
                           <div className="user-method-name">GitHub</div>
-                          <div className="user-card-sub">
+                          <div className="text-[11px] text-[var(--koda-text-muted)]">
                             {githubIdentity
                               ? githubIdentity.provider_username ||
                                 githubIdentity.provider_email ||
@@ -1419,7 +1498,7 @@ export default function SettingsView({
                       {githubIdentity ? (
                         <button
                           type="button"
-                          className="btn"
+                          className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--koda-border-strong)] bg-[var(--koda-elevated)] hover:bg-[var(--koda-hover)] text-[var(--koda-text)] text-xs font-medium transition-colors cursor-pointer disabled:opacity-50"
                           disabled={linkBusy !== null}
                           onClick={() => void handleUnlinkOAuth("github")}
                         >
@@ -1428,7 +1507,7 @@ export default function SettingsView({
                       ) : (
                         <button
                           type="button"
-                          className="btn btn-primary"
+                          className="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-lg border-0 bg-[var(--koda-accent)] hover:bg-[var(--koda-accent-hover)] text-white text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
                           disabled={linkBusy !== null}
                           onClick={() => void handleLinkOAuth("github")}
                         >
@@ -1440,16 +1519,16 @@ export default function SettingsView({
                 </div>
 
                 {/* Recovery Code (E2EE Key) Card */}
-                <div className="user-card">
+                <div className="bg-[var(--koda-bg)] border border-[var(--koda-border)] rounded-xl p-4">
                   <div className="user-card-head" style={{ flexDirection: "column", alignItems: "flex-start" }}>
-                    <div className="user-card-title">{t("settings.users.recoveryTitle")}</div>
-                    <div className="user-card-sub">{t("settings.users.recoverySub")}</div>
+                    <div className="text-xs font-semibold text-[var(--koda-text)]">{t("settings.users.recoveryTitle")}</div>
+                    <div className="text-[11px] text-[var(--koda-text-muted)]">{t("settings.users.recoverySub")}</div>
                   </div>
 
                   <div className="rc-actions">
                     <button
                       type="button"
-                      className="btn"
+                      className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--koda-border-strong)] bg-[var(--koda-elevated)] hover:bg-[var(--koda-hover)] text-[var(--koda-text)] text-xs font-medium transition-colors cursor-pointer disabled:opacity-50"
                       disabled={recoveryBusy}
                       onClick={() => {
                         setRecoveryMessage(null);
@@ -1466,7 +1545,7 @@ export default function SettingsView({
                     </button>
                     <button
                       type="button"
-                      className="btn btn-primary"
+                      className="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-lg border-0 bg-[var(--koda-accent)] hover:bg-[var(--koda-accent-hover)] text-white text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
                       disabled={recoveryBusy}
                       onClick={() => {
                         setRecoveryMessage(null);
@@ -1484,7 +1563,7 @@ export default function SettingsView({
                   )}
 
                   {recoveryMode === "verify" && !recoveryCode && (
-                    <div className="rc-panel">
+                    <div className="bg-[var(--koda-surface-alt)] border border-[var(--koda-border)] rounded-xl p-4 space-y-2.5">
                       {hasPassword ? (
                         <form
                           className="rc-verify-form"
@@ -1508,14 +1587,14 @@ export default function SettingsView({
                             }
                           }}
                         >
-                          <div className="user-card-sub" style={{ marginBottom: 8 }}>
+                          <div className="text-[11px] text-[var(--koda-text-muted)]" style={{ marginBottom: 8 }}>
                             {t("settings.users.verifyPasswordPrompt")}
                           </div>
                           <div className="rc-verify-row">
                             <div className="user-password-wrap" style={{ flex: 1 }}>
                               <input
                                 type={showRecoveryPass ? "text" : "password"}
-                                className="user-input"
+                                className="w-full rounded-lg border border-[var(--koda-border-strong)] bg-[var(--koda-surface-alt)] px-3 py-2 text-xs text-[var(--koda-text)] placeholder:text-zinc-500 focus:outline-none focus:border-[var(--koda-accent)]"
                                 placeholder={t("auth.password")}
                                 value={recoveryPassword}
                                 onChange={(e) => setRecoveryPassword(e.target.value)}
@@ -1532,14 +1611,14 @@ export default function SettingsView({
                             </div>
                             <button
                               type="submit"
-                              className="btn btn-primary"
+                              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-lg border-0 bg-[var(--koda-accent)] hover:bg-[var(--koda-accent-hover)] text-white text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
                               disabled={recoveryBusy || !recoveryPassword.trim()}
                             >
                               {recoveryBusy ? t("auth.verifying") : t("settings.users.verifyAndView")}
                             </button>
                             <button
                               type="button"
-                              className="btn"
+                              className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--koda-border-strong)] bg-[var(--koda-elevated)] hover:bg-[var(--koda-hover)] text-[var(--koda-text)] text-xs font-medium transition-colors cursor-pointer disabled:opacity-50"
                               disabled={recoveryBusy}
                               onClick={() => setRecoveryMode("idle")}
                             >
@@ -1549,14 +1628,14 @@ export default function SettingsView({
                         </form>
                       ) : (
                         <div>
-                          <div className="user-card-sub" style={{ marginBottom: 8 }}>
+                          <div className="text-[11px] text-[var(--koda-text-muted)]" style={{ marginBottom: 8 }}>
                             {t("settings.users.verifyOAuthPrompt")}
                           </div>
                           <div className="rc-actions">
                             {googleIdentity && (
                               <button
                                 type="button"
-                                className="btn"
+                                className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--koda-border-strong)] bg-[var(--koda-elevated)] hover:bg-[var(--koda-hover)] text-[var(--koda-text)] text-xs font-medium transition-colors cursor-pointer disabled:opacity-50"
                                 disabled={recoveryBusy}
                                 onClick={async () => {
                                   setRecoveryBusy(true);
@@ -1581,7 +1660,7 @@ export default function SettingsView({
                             {githubIdentity && (
                               <button
                                 type="button"
-                                className="btn"
+                                className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--koda-border-strong)] bg-[var(--koda-elevated)] hover:bg-[var(--koda-hover)] text-[var(--koda-text)] text-xs font-medium transition-colors cursor-pointer disabled:opacity-50"
                                 disabled={recoveryBusy}
                                 onClick={async () => {
                                   setRecoveryBusy(true);
@@ -1605,7 +1684,7 @@ export default function SettingsView({
                             )}
                             <button
                               type="button"
-                              className="btn"
+                              className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--koda-border-strong)] bg-[var(--koda-elevated)] hover:bg-[var(--koda-hover)] text-[var(--koda-text)] text-xs font-medium transition-colors cursor-pointer disabled:opacity-50"
                               disabled={recoveryBusy}
                               onClick={() => setRecoveryMode("idle")}
                             >
@@ -1619,13 +1698,13 @@ export default function SettingsView({
 
                   {recoveryMode === "rotate" && (
                     <div className="rc-panel warn">
-                      <div className="user-card-sub" style={{ marginBottom: 10, color: "#fbbf24" }}>
+                      <div className="text-[11px] text-[var(--koda-text-muted)]" style={{ marginBottom: 10, color: "#fbbf24" }}>
                         {t("settings.users.rotateConfirm")}
                       </div>
                       <div className="rc-actions">
                         <button
                           type="button"
-                          className="btn btn-primary"
+                          className="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-lg border-0 bg-[var(--koda-accent)] hover:bg-[var(--koda-accent-hover)] text-white text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
                           disabled={recoveryBusy}
                           onClick={async () => {
                             setRecoveryBusy(true);
@@ -1652,7 +1731,7 @@ export default function SettingsView({
                         </button>
                         <button
                           type="button"
-                          className="btn"
+                          className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--koda-border-strong)] bg-[var(--koda-elevated)] hover:bg-[var(--koda-hover)] text-[var(--koda-text)] text-xs font-medium transition-colors cursor-pointer disabled:opacity-50"
                           disabled={recoveryBusy}
                           onClick={() => setRecoveryMode("idle")}
                         >
@@ -1667,14 +1746,14 @@ export default function SettingsView({
                       <code className="mono rc-code-text">{recoveryCode}</code>
                       <button
                         type="button"
-                        className="btn sm"
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[var(--koda-border-strong)] bg-[var(--koda-elevated)] hover:bg-[var(--koda-hover)] text-[var(--koda-text)] text-[11px] font-medium transition-colors cursor-pointer disabled:opacity-50"
                         onClick={() => {
                           navigator.clipboard.writeText(recoveryCode).catch(() => {});
                           setRecoveryCopied(true);
                           window.setTimeout(() => setRecoveryCopied(false), 1600);
                         }}
                       >
-                        <Icon name="copy" size={12} /> {recoveryCopied ? t("common.copied") : t("common.copy")}
+                        <span className="material-symbols-outlined text-[12px]">content_copy</span> {recoveryCopied ? t("common.copied") : t("common.copy")}
                       </button>
                     </div>
                   )}
@@ -1682,11 +1761,11 @@ export default function SettingsView({
               </div>
             ) : tab === "export" ? (
               <div className="export-panel">
-                <div className="settings-section-title">{t("settings.export.title")}</div>
-                <div className="user-card">
+                <div className="settings-section-title text-xs font-semibold uppercase tracking-wider text-[var(--koda-text-muted)]">{t("settings.export.title")}</div>
+                <div className="bg-[var(--koda-bg)] border border-[var(--koda-border)] rounded-xl p-4">
                   <div className="user-card-head" style={{ flexDirection: "column", alignItems: "flex-start" }}>
-                    <div className="user-card-title">{t("settings.export.scope")}</div>
-                    <div className="user-card-sub">{t("settings.export.sub")}</div>
+                    <div className="text-xs font-semibold text-[var(--koda-text)]">{t("settings.export.scope")}</div>
+                    <div className="text-[11px] text-[var(--koda-text-muted)]">{t("settings.export.sub")}</div>
                   </div>
                   <div className="export-scope-row" style={{ marginTop: 10 }}>
                     <button
@@ -1708,12 +1787,12 @@ export default function SettingsView({
                   </div>
                 </div>
 
-                <div className="user-card">
+                <div className="bg-[var(--koda-bg)] border border-[var(--koda-border)] rounded-xl p-4">
                   <div className="user-card-head" style={{ flexDirection: "column", alignItems: "flex-start", marginBottom: 10 }}>
-                    <div className="user-card-title">{t("settings.export.itemsTitle")}</div>
+                    <div className="text-xs font-semibold text-[var(--koda-text)]">{t("settings.export.itemsTitle")}</div>
                   </div>
                   <div className="export-check-list">
-                    <label className="export-check-item">
+                    <label className="export-check-item bg-[var(--koda-bg)] border border-[var(--koda-border)] rounded-xl">
                       <input
                         type="checkbox"
                         checked={exportHosts}
@@ -1726,11 +1805,11 @@ export default function SettingsView({
                             {t("settings.export.count", { count: String(exportCounts.hosts) })}
                           </span>
                         </div>
-                        <div className="user-card-sub">{t("settings.export.hostsDesc")}</div>
+                        <div className="text-[11px] text-[var(--koda-text-muted)]">{t("settings.export.hostsDesc")}</div>
                       </div>
                     </label>
 
-                    <label className="export-check-item">
+                    <label className="export-check-item bg-[var(--koda-bg)] border border-[var(--koda-border)] rounded-xl">
                       <input
                         type="checkbox"
                         checked={exportIdentities}
@@ -1743,11 +1822,11 @@ export default function SettingsView({
                             {t("settings.export.count", { count: String(exportCounts.identities) })}
                           </span>
                         </div>
-                        <div className="user-card-sub">{t("settings.export.identitiesDesc")}</div>
+                        <div className="text-[11px] text-[var(--koda-text-muted)]">{t("settings.export.identitiesDesc")}</div>
                       </div>
                     </label>
 
-                    <label className="export-check-item">
+                    <label className="export-check-item bg-[var(--koda-bg)] border border-[var(--koda-border)] rounded-xl">
                       <input
                         type="checkbox"
                         checked={exportKeys}
@@ -1760,11 +1839,11 @@ export default function SettingsView({
                             {t("settings.export.count", { count: String(exportCounts.keys) })}
                           </span>
                         </div>
-                        <div className="user-card-sub">{t("settings.export.keysDesc")}</div>
+                        <div className="text-[11px] text-[var(--koda-text-muted)]">{t("settings.export.keysDesc")}</div>
                       </div>
                     </label>
 
-                    <label className="export-check-item">
+                    <label className="export-check-item bg-[var(--koda-bg)] border border-[var(--koda-border)] rounded-xl">
                       <input
                         type="checkbox"
                         checked={exportPortForwards}
@@ -1777,11 +1856,11 @@ export default function SettingsView({
                             {t("settings.export.count", { count: String(exportCounts.portForwards) })}
                           </span>
                         </div>
-                        <div className="user-card-sub">{t("settings.export.portForwardsDesc")}</div>
+                        <div className="text-[11px] text-[var(--koda-text-muted)]">{t("settings.export.portForwardsDesc")}</div>
                       </div>
                     </label>
 
-                    <label className="export-check-item">
+                    <label className="export-check-item bg-[var(--koda-bg)] border border-[var(--koda-border)] rounded-xl">
                       <input
                         type="checkbox"
                         checked={exportSnippets}
@@ -1794,7 +1873,7 @@ export default function SettingsView({
                             {t("settings.export.count", { count: String(exportCounts.snippets) })}
                           </span>
                         </div>
-                        <div className="user-card-sub">{t("settings.export.snippetsDesc")}</div>
+                        <div className="text-[11px] text-[var(--koda-text-muted)]">{t("settings.export.snippetsDesc")}</div>
                       </div>
                     </label>
                   </div>
@@ -1822,7 +1901,7 @@ export default function SettingsView({
                   <div className="rc-actions" style={{ marginTop: 14 }}>
                     <button
                       type="button"
-                      className="btn btn-primary"
+                      className="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-lg border-0 bg-[var(--koda-accent)] hover:bg-[var(--koda-accent-hover)] text-white text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
                       disabled={exportBusy || (!exportHosts && !exportIdentities && !exportKeys && !exportPortForwards && !exportSnippets)}
                       onClick={async () => {
                         if (!exportHosts && !exportIdentities && !exportKeys && !exportPortForwards && !exportSnippets) {
@@ -1867,12 +1946,12 @@ export default function SettingsView({
                         }
                       }}
                     >
-                      <Icon name="sftp" size={14} />
+                      <span className="material-symbols-outlined text-[14px]">download</span>
                       <span>{exportBusy ? t("settings.export.exporting") : t("settings.export.downloadBtn")}</span>
                     </button>
                     <button
                       type="button"
-                      className="btn"
+                      className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--koda-border-strong)] bg-[var(--koda-elevated)] hover:bg-[var(--koda-hover)] text-[var(--koda-text)] text-xs font-medium transition-colors cursor-pointer disabled:opacity-50"
                       disabled={exportBusy || (!exportHosts && !exportIdentities && !exportKeys && !exportPortForwards && !exportSnippets)}
                       onClick={async () => {
                         setExportBusy(true);
@@ -1891,17 +1970,17 @@ export default function SettingsView({
                         }
                       }}
                     >
-                      <Icon name="copy" size={14} />
+                      <span className="material-symbols-outlined text-[14px]">content_copy</span>
                       <span>{t("settings.export.copyBtn")}</span>
                     </button>
                   </div>
                 </div>
 
                 {/* Import Data Card */}
-                <div className="user-card">
+                <div className="bg-[var(--koda-bg)] border border-[var(--koda-border)] rounded-xl p-4">
                   <div className="user-card-head" style={{ flexDirection: "column", alignItems: "flex-start" }}>
-                    <div className="user-card-title">{t("settings.import.title")}</div>
-                    <div className="user-card-sub">
+                    <div className="text-xs font-semibold text-[var(--koda-text)]">{t("settings.import.title")}</div>
+                    <div className="text-[11px] text-[var(--koda-text-muted)]">
                       {t("settings.import.sub", { name: activeWorkspaceName })}
                     </div>
                   </div>
@@ -1909,7 +1988,7 @@ export default function SettingsView({
                   <div className="rc-actions">
                     <button
                       type="button"
-                      className="btn"
+                      className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--koda-border-strong)] bg-[var(--koda-elevated)] hover:bg-[var(--koda-hover)] text-[var(--koda-text)] text-xs font-medium transition-colors cursor-pointer disabled:opacity-50"
                       disabled={importBusy}
                       onClick={async () => {
                         setImportMessage(null);
@@ -1964,13 +2043,13 @@ export default function SettingsView({
                         }
                       }}
                     >
-                      <Icon name="upload" size={14} />
+                      <span className="material-symbols-outlined text-[14px]">upload</span>
                       <span>{t("settings.import.pickBtn")}</span>
                     </button>
                     {importData && (
                       <button
                         type="button"
-                        className="btn"
+                        className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--koda-border-strong)] bg-[var(--koda-elevated)] hover:bg-[var(--koda-hover)] text-[var(--koda-text)] text-xs font-medium transition-colors cursor-pointer disabled:opacity-50"
                         disabled={importBusy}
                         onClick={() => {
                           setImportData(null);
@@ -1984,13 +2063,13 @@ export default function SettingsView({
                   </div>
 
                   {importData && (
-                    <div className="rc-panel">
+                    <div className="bg-[var(--koda-surface-alt)] border border-[var(--koda-border)] rounded-xl p-4 space-y-2.5">
                       <div className="user-card-sub mono" style={{ marginBottom: 10 }}>
                         {importFileName}
                       </div>
                       <div className="export-check-list">
                         {importData.hosts.length > 0 && (
-                          <label className="export-check-item">
+                          <label className="export-check-item bg-[var(--koda-bg)] border border-[var(--koda-border)] rounded-xl">
                             <input
                               type="checkbox"
                               checked={importHosts}
@@ -2007,7 +2086,7 @@ export default function SettingsView({
                           </label>
                         )}
                         {importData.identities.length > 0 && (
-                          <label className="export-check-item">
+                          <label className="export-check-item bg-[var(--koda-bg)] border border-[var(--koda-border)] rounded-xl">
                             <input
                               type="checkbox"
                               checked={importIdentities}
@@ -2024,7 +2103,7 @@ export default function SettingsView({
                           </label>
                         )}
                         {importData.keys.length > 0 && (
-                          <label className="export-check-item">
+                          <label className="export-check-item bg-[var(--koda-bg)] border border-[var(--koda-border)] rounded-xl">
                             <input
                               type="checkbox"
                               checked={importKeys}
@@ -2041,7 +2120,7 @@ export default function SettingsView({
                           </label>
                         )}
                         {importData.portForwards.length > 0 && (
-                          <label className="export-check-item">
+                          <label className="export-check-item bg-[var(--koda-bg)] border border-[var(--koda-border)] rounded-xl">
                             <input
                               type="checkbox"
                               checked={importPortForwards}
@@ -2058,7 +2137,7 @@ export default function SettingsView({
                           </label>
                         )}
                         {importData.snippets.length > 0 && (
-                          <label className="export-check-item">
+                          <label className="export-check-item bg-[var(--koda-bg)] border border-[var(--koda-border)] rounded-xl">
                             <input
                               type="checkbox"
                               checked={importSnippets}
@@ -2077,7 +2156,7 @@ export default function SettingsView({
                       </div>
 
                       <div style={{ marginTop: 12 }}>
-                        <div className="user-card-sub" style={{ marginBottom: 6, fontWeight: 600 }}>
+                        <div className="text-[11px] text-[var(--koda-text-muted)]" style={{ marginBottom: 6, fontWeight: 600 }}>
                           {t("settings.import.mode")}
                         </div>
                         <div className="kc-seg">
@@ -2092,7 +2171,7 @@ export default function SettingsView({
                             </button>
                           ))}
                         </div>
-                        <div className="user-card-sub" style={{ marginTop: 6 }}>
+                        <div className="text-[11px] text-[var(--koda-text-muted)]" style={{ marginTop: 6 }}>
                           {t(`settings.import.modeDesc.${importMode}`)}
                         </div>
                       </div>
@@ -2100,7 +2179,7 @@ export default function SettingsView({
                       <div className="rc-actions">
                         <button
                           type="button"
-                          className="btn btn-primary"
+                          className="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-lg border-0 bg-[var(--koda-accent)] hover:bg-[var(--koda-accent-hover)] text-white text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
                           disabled={
                             importBusy ||
                             (!(importHosts && importData.hosts.length > 0) &&
@@ -2406,7 +2485,7 @@ export default function SettingsView({
                             }
                           }}
                         >
-                          <Icon name="upload" size={14} />
+                          <span className="material-symbols-outlined text-[14px]">upload</span>
                           <span>{importBusy ? t("settings.import.importing") : t("settings.import.importBtn")}</span>
                         </button>
                       </div>
@@ -2422,20 +2501,20 @@ export default function SettingsView({
               </div>
             ) : (
               <div className="about-panel">
-                <div className="settings-section-title">{t("settings.about.title")}</div>
+                <div className="settings-section-title text-xs font-semibold uppercase tracking-wider text-[var(--koda-text-muted)]">{t("settings.about.title")}</div>
 
-                <div className="about-card">
+                <div className="bg-[var(--koda-bg)] border border-[var(--koda-border)] rounded-xl p-5">
                   <div className="about-header">
                     <img src="/icon.png" alt="Koda Term" className="about-logo" />
                     <div className="about-meta">
                       <div className="about-name">{appInfo?.name ?? "Koda Term"}</div>
                       <div className="about-desc">{t("settings.about.desc")}</div>
                       <div className="about-badges">
-                        <span className="about-pill">
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[var(--koda-accent)]/15 text-[var(--koda-accent)] border border-[var(--koda-accent)]/30">
                           {formatVersion(appInfo?.version)}
                         </span>
                         {appInfo && appInfo.platformOS !== "-" && (
-                          <span className="about-pill muted">
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium bg-[var(--koda-elevated)] text-[var(--koda-text-muted)] border border-[var(--koda-border-strong)]">
                             {appInfo.platformOS} · {appInfo.arch} ({appInfo.packageType})
                           </span>
                         )}
@@ -2446,28 +2525,28 @@ export default function SettingsView({
                   <div className="about-actions">
                     <button
                       type="button"
-                      className="btn btn-primary about-check-btn"
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border-0 bg-[var(--koda-accent)] hover:bg-[var(--koda-accent-hover)] text-white text-xs font-semibold shadow-sm shadow-blue-600/20 transition-colors cursor-pointer disabled:opacity-50"
                       onClick={() => void handleCheckUpdate()}
                       disabled={checking}
                     >
-                      <Icon name="refresh" size={14} />
+                      <span className="material-symbols-outlined text-[14px]">refresh</span>
                       <span>{checking ? t("settings.about.checking") : t("settings.about.checkUpdates")}</span>
                     </button>
                   </div>
                 </div>
 
                 {updateError && (
-                  <div className="about-status error">{updateError}</div>
+                  <div className="flex items-center gap-2 rounded-lg border border-rose-800/40 bg-rose-950/25 px-3 py-2 text-[11px] text-rose-300">{updateError}</div>
                 )}
 
                 {updateInfo && !updateInfo.hasUpdate && (
-                  <div className="about-status success">
+                  <div className="flex items-center gap-2 rounded-lg border border-emerald-800/40 bg-emerald-950/25 px-3 py-2 text-[11px] text-emerald-300">
                     {t("settings.about.upToDate", { version: formatVersion(updateInfo.currentVersion) })}
                   </div>
                 )}
 
                 {updateInfo && updateInfo.hasUpdate && (
-                  <div className="about-update-card">
+                  <div className="bg-[var(--koda-bg)] border border-[var(--koda-border)] rounded-xl p-5">
                     <div className="about-update-head">
                       <div>
                         <div className="about-update-title">
@@ -2478,14 +2557,14 @@ export default function SettingsView({
                         )}
                       </div>
                       {updateInfo.assetSize > 0 && (
-                        <span className="about-pill muted">
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium bg-[var(--koda-elevated)] text-[var(--koda-text-muted)] border border-[var(--koda-border-strong)]">
                           {formatBytes(updateInfo.assetSize)}
                         </span>
                       )}
                     </div>
 
                     {updateInfo.releaseNotes && (
-                      <pre className="about-changelog">{updateInfo.releaseNotes}</pre>
+                      <pre className="rounded-xl bg-[var(--koda-surface-alt)] border border-[var(--koda-border)] p-3 text-[11px] text-[var(--koda-text)] font-sans leading-relaxed">{updateInfo.releaseNotes}</pre>
                     )}
 
                     <div className="about-update-foot">
@@ -2497,7 +2576,7 @@ export default function SettingsView({
                       {updateInfo.downloadUrl && (
                         <button
                           type="button"
-                          className="btn btn-primary"
+                          className="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-lg border-0 bg-[var(--koda-accent)] hover:bg-[var(--koda-accent-hover)] text-white text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
                           onClick={() => void handleDownload()}
                           disabled={downloading}
                         >

@@ -197,3 +197,33 @@ export async function viewRecoveryCodeViaOAuth(provider: "google" | "github"): P
 export async function rotateRecoveryCode(): Promise<string> {
   return callService<string>(`${AUTH}.RotateRecoveryCode`);
 }
+
+export interface DeviceApprovalInfo {
+  id: string;
+  temp_public_key: string;
+  device_name: string;
+  status: string;
+  encrypted_payload?: string;
+  expires_at: string;
+  created_at: string;
+}
+
+export async function startDeviceApproval(): Promise<DeviceApprovalInfo> {
+  return callService<DeviceApprovalInfo>(`${AUTH}.StartDeviceApproval`);
+}
+
+export async function pollDeviceApproval(requestID: string): Promise<DeviceApprovalInfo> {
+  return callService<DeviceApprovalInfo>(`${AUTH}.PollDeviceApproval`, requestID);
+}
+
+export async function listPendingDeviceApprovals(): Promise<DeviceApprovalInfo[]> {
+  return callService<DeviceApprovalInfo[]>(`${AUTH}.ListPendingDeviceApprovals`);
+}
+
+export async function approveDeviceRequest(requestID: string, tempPublicKey: string): Promise<void> {
+  await callService<void>(`${AUTH}.ApproveDeviceRequest`, requestID, tempPublicKey);
+}
+
+export async function rejectDeviceApproval(requestID: string): Promise<void> {
+  await callService<void>(`${AUTH}.RejectDeviceApproval`, requestID);
+}

@@ -137,7 +137,7 @@ func NewService() (*Service, error) {
 	if err != nil {
 		return nil, fmt.Errorf("resolve db path: %w", err)
 	}
-	db, err := sql.Open("sqlite", path+"?_pragma=foreign_keys(1)&_pragma=journal_mode(WAL)")
+	db, err := sql.Open("sqlite", path+"?_pragma=foreign_keys(1)&_pragma=journal_mode(WAL)&_pragma=busy_timeout(5000)&_pragma=synchronous(NORMAL)&_pragma=cache_size(-8000)&_pragma=temp_store(MEMORY)")
 	if err != nil {
 		return nil, fmt.Errorf("open sqlite: %w", err)
 	}
@@ -787,9 +787,15 @@ func (s *Service) ImportSystemKnownHosts() (int, error) {
 
 	candidates := s.knownHostCandidates()
 
+	tx, txErr := s.db.Begin()
+	if txErr != nil {
+		return 0, fmt.Errorf("begin known_hosts tx: %w", txErr)
+	}
+	defer func() { _ = tx.Rollback() }()
+
 	// Upgrade any previously imported hashed entries if they now match a saved host.
 	if len(candidates) > 0 {
-		if hRows, qErr := s.db.Query(`SELECT id, host FROM known_hosts WHERE host LIKE '|1|%'`); qErr == nil {
+		if hRows, qErr := tx.Query(`SELECT id, host FROM known_hosts WHERE host LIKE '|1|%'`); qErr == nil {
 			type patch struct {
 				id   string
 				host string
@@ -806,7 +812,7 @@ func (s *Service) ImportSystemKnownHosts() (int, error) {
 			}
 			_ = hRows.Close()
 			for _, p := range patches {
-				_, _ = s.db.Exec(
+				_, _ = tx.Exec(
 					`UPDATE known_hosts SET host = ?, port = ?, updated_at = datetime('now') WHERE id = ?`,
 					p.host, p.port, p.id,
 				)
@@ -815,7 +821,7 @@ func (s *Service) ImportSystemKnownHosts() (int, error) {
 	}
 
 	existing := make(map[string]struct{})
-	rows, err := s.db.Query(`SELECT host, port, public_key FROM known_hosts`)
+	rows, err := tx.Query(`SELECT host, port, public_key FROM known_hosts`)
 	if err == nil {
 		for rows.Next() {
 			var h, pk string
@@ -826,6 +832,15 @@ func (s *Service) ImportSystemKnownHosts() (int, error) {
 		}
 		_ = rows.Close()
 	}
+
+	insertStmt, stmtErr := tx.Prepare(
+		`INSERT INTO known_hosts (id, host, port, key_type, fingerprint, public_key, source)
+		 VALUES (?, ?, ?, ?, ?, ?, 'system')`,
+	)
+	if stmtErr != nil {
+		return 0, fmt.Errorf("prepare known_hosts insert: %w", stmtErr)
+	}
+	defer func() { _ = insertStmt.Close() }()
 
 	imported := 0
 	scanner := bufio.NewScanner(f)
@@ -861,11 +876,7 @@ func (s *Service) ImportSystemKnownHosts() (int, error) {
 			if _, ok := existing[dedupKey]; ok {
 				continue
 			}
-			if _, insErr := s.db.Exec(
-				`INSERT INTO known_hosts (id, host, port, key_type, fingerprint, public_key, source)
-				 VALUES (?, ?, ?, ?, ?, ?, 'system')`,
-				generateID(), host, port, kt, fp, norm,
-			); insErr != nil {
+			if _, insErr := insertStmt.Exec(generateID(), host, port, kt, fp, norm); insErr != nil {
 				continue
 			}
 			existing[dedupKey] = struct{}{}
@@ -874,6 +885,9 @@ func (s *Service) ImportSystemKnownHosts() (int, error) {
 	}
 	if err := scanner.Err(); err != nil {
 		return imported, fmt.Errorf("read %s: %w", path, err)
+	}
+	if err := tx.Commit(); err != nil {
+		return 0, fmt.Errorf("commit known_hosts tx: %w", err)
 	}
 	return imported, nil
 }

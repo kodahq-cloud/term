@@ -3,7 +3,6 @@
 package pty
 
 import (
-	"encoding/base64"
 	"io"
 	"os/exec"
 	"syscall"
@@ -74,18 +73,24 @@ func (s *Service) OpenSession(id, host, user string, port int, identity string, 
 	exitEvt := "pty-exit-" + id
 
 	go func() {
-		buf := make([]byte, 8192)
+		batcher := newPTYBatcher(func(b64 string) {
+			if s.isActiveSession(id, curr) {
+				if emit := s.getEmitter(); emit != nil {
+					emit(dataEvt, b64)
+				}
+			}
+		})
+		buf := make([]byte, ptyReadBufSize)
 		for {
 			n, err := stdout.Read(buf)
-			if n > 0 && s.isActiveSession(id, curr) {
-				if emit := s.getEmitter(); emit != nil {
-					emit(dataEvt, base64.StdEncoding.EncodeToString(buf[:n]))
-				}
+			if n > 0 {
+				batcher.Write(buf[:n])
 			}
 			if err != nil {
 				break
 			}
 		}
+		batcher.Close()
 		_ = cmd.Wait()
 		if s.removeIfActive(id, curr) {
 			if emit := s.getEmitter(); emit != nil {
