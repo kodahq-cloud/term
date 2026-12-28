@@ -48,8 +48,17 @@ export async function openDownloadURL(downloadId: string, downloadUrl: string): 
   await callService<void>(`${UPDATE}.OpenDownloadURL`, downloadId, downloadUrl);
 }
 
+export async function downloadAndStage(info: UpdateInfo): Promise<string> {
+  return callService<string>(`${UPDATE}.DownloadAndStage`, info);
+}
+
+export async function applyUpdate(filePath: string): Promise<void> {
+  await callService<void>(`${UPDATE}.ApplyUpdate`, filePath);
+}
+
 export async function downloadAndInstallUpdate(info: UpdateInfo): Promise<void> {
-  await callService<void>(`${UPDATE}.DownloadAndInstallUpdate`, info);
+  const stagedPath = await downloadAndStage(info);
+  await applyUpdate(stagedPath);
 }
 
 export async function cancelUpdateDownload(): Promise<void> {

@@ -2,6 +2,8 @@
 
 package auth
 
+import "github.com/kodahq-cloud/core/mobile"
+
 func startOAuthKeepAlive() func() {
-	return func() {}
+	return mobile.StartOAuthKeepAlive("Koda Term")
 }

@@ -9,6 +9,7 @@ import (
 	gosync "sync"
 	"time"
 
+	"github.com/kodahq-cloud/core/autosync"
 	kodaapiv1 "github.com/kodahq-cloud/proto/gen/go/koda-api/v1"
 	kodatermv1 "github.com/kodahq-cloud/proto/gen/go/koda-term/v1"
 	"github.com/kodahq-cloud/term/internal/auth"
@@ -20,7 +21,7 @@ type Service struct {
 	store      *store.Service
 	emit       func(name string, data any)
 	syncMu     gosync.Mutex
-	syncStopCh chan struct{}
+	syncWorker *autosync.Worker
 }
 
 func NewService(storeSvc *store.Service) *Service {
