@@ -43,10 +43,10 @@ import { TERMINAL_THEMES, type TerminalTheme } from "../themes";
 import type { User, Workspace } from "../types";
 import {
   checkForUpdate,
+  downloadAndInstallUpdate,
   getAppInfo,
   getCheckUpdatesOnStartup,
   getCheckUpdatesPeriodically,
-  openDownloadURL,
   setCheckUpdatesOnStartup,
   setCheckUpdatesPeriodically,
   type AppInfo,
@@ -731,7 +731,7 @@ export default function SettingsView({
     setDownloading(true);
     setUpdateError("");
     try {
-      await openDownloadURL(updateInfo.downloadId, updateInfo.downloadUrl);
+      await downloadAndInstallUpdate(updateInfo);
     } catch (err) {
       setUpdateError(err instanceof Error ? err.message : String(err));
     } finally {

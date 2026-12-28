@@ -1,4 +1,4 @@
-import { callService } from "./lib/wails";
+import { callService, eventsOn } from "./lib/wails";
 
 const UPDATE = "github.com/kodahq-cloud/term/internal/update.Service";
 
@@ -25,6 +25,15 @@ export interface UpdateInfo {
   publishedAt: string;
   platformOS: string;
   platformArch: string;
+  packageType?: string;
+}
+
+export interface UpdateProgress {
+  status: "idle" | "checking" | "downloading" | "verifying" | "installing" | "completed" | "error";
+  downloaded: number;
+  total: number;
+  percent: number;
+  error?: string;
 }
 
 export async function getAppInfo(): Promise<AppInfo> {
@@ -37,6 +46,18 @@ export async function checkForUpdate(): Promise<UpdateInfo> {
 
 export async function openDownloadURL(downloadId: string, downloadUrl: string): Promise<void> {
   await callService<void>(`${UPDATE}.OpenDownloadURL`, downloadId, downloadUrl);
+}
+
+export async function downloadAndInstallUpdate(info: UpdateInfo): Promise<void> {
+  await callService<void>(`${UPDATE}.DownloadAndInstallUpdate`, info);
+}
+
+export async function cancelUpdateDownload(): Promise<void> {
+  await callService<void>(`${UPDATE}.CancelDownload`);
+}
+
+export function onUpdateProgress(callback: (progress: UpdateProgress) => void): () => void {
+  return eventsOn<UpdateProgress>("update:progress", callback);
 }
 
 const STARTUP_KEY = "koda_term_check_updates_startup";

@@ -23,9 +23,9 @@ import { DEFAULT_THEME_ID, THEME_STORAGE_KEY } from "./themes";
 import { DEFAULT_SNIPPETS, Nav, Session, Snippet, Workspace, uid } from "./types";
 import {
   checkForUpdate,
+  downloadAndInstallUpdate,
   getCheckUpdatesOnStartup,
   getCheckUpdatesPeriodically,
-  openDownloadURL,
   UPDATE_PREFS_EVENT,
   type UpdateInfo,
 } from "./update";
@@ -457,7 +457,7 @@ export default function App() {
                   onClick={async () => {
                     setDownloadingUpdate(true);
                     try {
-                      await openDownloadURL(availableUpdate.downloadId, availableUpdate.downloadUrl);
+                      await downloadAndInstallUpdate(availableUpdate);
                     } finally {
                       setDownloadingUpdate(false);
                     }

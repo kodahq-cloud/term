@@ -100,6 +100,12 @@ func main() {
 	syncSvc.SetEmitter(func(name string, data any) {
 		wailsApp.Event.Emit(name, data)
 	})
+	updateSvc.SetEmitter(func(name string, data any) {
+		wailsApp.Event.Emit(name, data)
+	})
+	updateSvc.SetQuitFunc(func() {
+		wailsApp.Quit()
+	})
 
 	// Periodically report desktop presence for admin active/online analytics
 	heartbeatCtx, stopHeartbeat := context.WithCancel(context.Background())
