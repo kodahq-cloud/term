@@ -8,6 +8,7 @@ import (
 	"database/sql"
 	"encoding/base64"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -119,17 +120,56 @@ type Service struct {
 	db *sql.DB
 }
 
-// DBPath returns the path to the local koda-term SQLite database file.
-func DBPath() (string, error) {
-	cfgDir, err := os.UserConfigDir()
+func sanitizeUserKey(raw string) string {
+	s := strings.ToLower(strings.TrimSpace(raw))
+	if s == "" {
+		return ""
+	}
+	var b strings.Builder
+	for _, r := range s {
+		if (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9') || r == '-' || r == '_' || r == '.' {
+			b.WriteRune(r)
+		} else {
+			b.WriteByte('_')
+		}
+	}
+	return b.String()
+}
+
+// UsersDir returns ~/.koda-term/users (consistent with koda-api and koda-db).
+func UsersDir() (string, error) {
+	home, err := os.UserHomeDir()
 	if err != nil {
 		return "", err
 	}
-	dir := filepath.Join(cfgDir, "cloud.kodahq.term")
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+	usersDir := filepath.Join(home, ".koda-term", "users")
+	if err := os.MkdirAll(usersDir, 0o755); err != nil {
 		return "", err
 	}
-	return filepath.Join(dir, "koda-term.db"), nil
+	return usersDir, nil
+}
+
+// UserDBPath returns ~/.koda-term/users/<user>/app.db.
+// Returns an error when userKey is empty because login is required.
+func UserDBPath(userKey string) (string, error) {
+	key := sanitizeUserKey(userKey)
+	if key == "" {
+		return "", errors.New("user key is required (login required)")
+	}
+	usersDir, err := UsersDir()
+	if err != nil {
+		return "", err
+	}
+	userDir := filepath.Join(usersDir, key)
+	if err := os.MkdirAll(userDir, 0o755); err != nil {
+		return "", err
+	}
+	return filepath.Join(userDir, "app.db"), nil
+}
+
+// DBPath returns ~/.koda-term/users/default/app.db (consistent with koda-api and koda-db).
+func DBPath() (string, error) {
+	return UserDBPath("default")
 }
 
 func NewService() (*Service, error) {

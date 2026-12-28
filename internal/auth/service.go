@@ -365,11 +365,11 @@ type storedSession struct {
 }
 
 func fallbackSessionPath() (string, error) {
-	cfgDir, err := os.UserConfigDir()
+	home, err := os.UserHomeDir()
 	if err != nil {
 		return "", err
 	}
-	return filepath.Join(cfgDir, keyringService, "session.json"), nil
+	return filepath.Join(home, ".koda-term", "session.json"), nil
 }
 
 func loadSessionFile() (*storedSession, error) {

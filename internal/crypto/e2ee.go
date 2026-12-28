@@ -158,11 +158,11 @@ func GenerateInviteKey() (string, error) {
 }
 
 func fallbackDir() (string, error) {
-	cfgDir, err := os.UserConfigDir()
+	home, err := os.UserHomeDir()
 	if err != nil {
 		return "", err
 	}
-	dir := filepath.Join(cfgDir, "cloud.kodahq.term", "keys")
+	dir := filepath.Join(home, ".koda-term", "keys")
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return "", err
 	}
