@@ -142,6 +142,17 @@ jobs:
           "
           echo "==> Updated build/config.yml with version: $VERSION"
 
+          python3 -c "
+          import re
+          path = 'internal/version/version.go'
+          with open(path, 'r') as f:
+              content = f.read()
+          new_content = re.sub(r'(CurrentVersion\s*=\s*\")[^\"]*(\")', rf'\g<1>${VERSION}\g<2>', content, count=1)
+          with open(path, 'w') as f:
+              f.write(new_content)
+          "
+          echo "==> Updated internal/version/version.go with version: $VERSION"
+
           make update-asset
 
           git config --local user.name "github-actions[bot]"
