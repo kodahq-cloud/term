@@ -10,7 +10,7 @@ info:
   description: "Koda Term - fast, minimal SSH terminal client"
   copyright: "(c) 2026, Triyana Suryapraja Sukmana"
   comments: "Koda Term Desktop Application"
-  version: "0.1.7"
+  version: "0.1.9"
 
 dev_mode:
   root_path: .
