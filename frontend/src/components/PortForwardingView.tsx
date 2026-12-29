@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { Button, Dialog, DialogBody, DialogFooter, DialogHeader, DialogTitle, Input, Label } from "../../../../core/ui";
 import {
   deletePortForward,
   insertPortForward,
@@ -138,18 +139,15 @@ export default function PortForwardingView({ workspaceId, isActive }: Props) {
   };
 
   return (
-    <div className="keychain-page">
-      <div className="kc-header">
-        <div className="kc-header-actions" style={{ alignItems: "center", gap: 12 }}>
-          <button
-            className="btn primary"
-            onClick={() => setModal({ open: true })}
-          >
+    <div className="flex-1 size-full overflow-y-auto px-8 py-7">
+      <div className="flex items-center justify-start gap-5 flex-wrap mb-4.5">
+        <div className="flex items-center gap-3 shrink-0">
+          <Button onClick={() => setModal({ open: true })}>
             <Icon name="plus" size={14} /> {t("pf.newRule")}
-          </button>
+          </Button>
           {activeCount > 0 && (
-            <span className="pf-active-pill">
-              <span className="pf-dot active" />
+            <span className="inline-flex items-center gap-1.75 text-xs font-semibold text-success bg-success/12 border border-success/28 py-1 px-2.5 rounded-full">
+              <span className="size-2 rounded-full bg-success shadow-[0_0_0_3px_rgba(16,185,129,0.18)] inline-block" />
               {t("pf.activeCount", { count: String(activeCount) })}
             </span>
           )}
@@ -157,18 +155,18 @@ export default function PortForwardingView({ workspaceId, isActive }: Props) {
       </div>
 
       {rules.length === 0 ? (
-        <div className="card kc-empty">
+        <div className="bg-surface border border-border rounded-xl mb-3.5 flex flex-col items-center justify-center gap-2 w-full min-h-65 py-14 px-6 text-center text-muted-foreground">
           <Icon name="portfwd" size={28} />
-          <div className="strong">{t("pf.emptyTitle")}</div>
-          <div className="muted">{t("pf.emptyDesc")}</div>
-          <div className="explorer-empty-actions" style={{ marginTop: 8 }}>
-            <button className="btn primary sm" onClick={() => setModal({ open: true })}>
+          <div className="font-semibold">{t("pf.emptyTitle")}</div>
+          <div className="text-muted-foreground">{t("pf.emptyDesc")}</div>
+          <div className="flex items-center justify-center gap-2 mt-2">
+            <Button size="sm" onClick={() => setModal({ open: true })}>
               <Icon name="plus" size={13} /> {t("pf.newRule")}
-            </button>
+            </Button>
           </div>
         </div>
       ) : (
-        <div className="pf-grid">
+        <div className="flex flex-col gap-2.5 max-w-240">
           {rules.map((rule) => {
             const st = statuses[rule.id] ?? { id: rule.id, status: "idle" as const };
             const isRunning = st.status === "active";
@@ -176,87 +174,123 @@ export default function PortForwardingView({ workspaceId, isActive }: Props) {
             const isError = st.status === "error";
             const host = hostMap.get(rule.hostId);
             const mapping = formatMapping(rule);
+            const iconBg =
+              rule.kind === "remote" ? "bg-tunnel-remote" : rule.kind === "dynamic" ? "bg-tunnel-dynamic" : "bg-primary";
+            const statusTextColor =
+              st.status === "active"
+                ? "text-success"
+                : st.status === "connecting"
+                  ? "text-warning"
+                  : st.status === "error"
+                    ? "text-destructive"
+                    : "text-muted-foreground";
+            const dotColor =
+              st.status === "active"
+                ? "bg-success shadow-[0_0_0_3px_rgba(16,185,129,0.18)]"
+                : st.status === "connecting"
+                  ? "bg-warning"
+                  : st.status === "error"
+                    ? "bg-destructive"
+                    : "bg-muted-foreground";
 
             return (
               <div
                 key={rule.id}
-                className={`card pf-card ${isRunning ? "running" : ""} ${isError ? "has-error" : ""}`}
+                className={`py-3.5 px-4 bg-elevated border rounded-[14px] transition-colors hover:border-primary ${
+                  isRunning ? "border-success/45" : isError ? "border-destructive/45" : "border-border"
+                }`}
                 onContextMenu={(e) => {
                   e.preventDefault();
                   e.stopPropagation();
                   setCtxMenu({ x: e.clientX, y: e.clientY, rule });
                 }}
               >
-                <div className="pf-card-head">
-                  <div className="kc-card-title" style={{ cursor: "default" }}>
-                    <span className={`kc-icon pf-icon ${rule.kind}`}>
+                <div className="flex items-center justify-between gap-3 flex-wrap">
+                  <div className="flex items-center gap-3 min-w-0 flex-1 cursor-default">
+                    <span className={`size-10 rounded-[10px] inline-flex items-center justify-center shrink-0 text-white ${iconBg}`}>
                       <Icon name="portfwd" size={18} />
                     </span>
-                    <div className="kc-card-meta">
-                      <div className="pf-title-row">
-                        <span className="strong kc-name">{rule.name}</span>
-                        <span className="pf-kind-badge mono">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="font-semibold text-ui leading-snug truncate">{rule.name}</span>
+                        <span className="text-2xs font-semibold py-px px-1.75 rounded-full bg-white/8 text-muted-foreground shrink-0 font-mono">
                           {t(`pf.kind.${rule.kind}`)} {KIND_FLAG[rule.kind]}
                         </span>
                       </div>
-                      <span className="kc-badge mono">{mapping}</span>
+                      <span className="block text-label text-muted-foreground truncate mt-0.5 font-mono">{mapping}</span>
                     </div>
                   </div>
-                  <div className="pf-card-actions">
-                    <button
-                      className={`btn sm ${isRunning || isConnecting ? "pf-btn-stop" : "primary"}`}
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <Button
+                      size="sm"
+                      variant={isRunning || isConnecting ? "secondary" : "default"}
+                      className={
+                        isRunning || isConnecting
+                          ? "bg-destructive/15 border-destructive/35 text-destructive hover:bg-destructive/25"
+                          : undefined
+                      }
                       onClick={() => toggleRule(rule)}
                       disabled={!host && !isRunning && !isConnecting}
                       title={isRunning || isConnecting ? t("pf.stop") : t("pf.start")}
                     >
                       <Icon name={isRunning || isConnecting ? "stop" : "play"} size={12} />
                       {isRunning || isConnecting ? t("pf.stop") : t("pf.start")}
-                    </button>
-                    <button
-                      className="icon-btn"
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon"
                       title={t("pf.copyAddress")}
                       onClick={() => copyAddress(rule)}
                     >
                       <Icon name="copy" size={14} />
-                    </button>
-                    <button
-                      className="icon-btn"
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon"
                       title={t("common.edit")}
                       onClick={() => setModal({ open: true, rule })}
                     >
                       <Icon name="edit" size={14} />
-                    </button>
-                    <button
-                      className="icon-btn danger"
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="hover:text-destructive hover:bg-destructive/15"
                       title={t("common.delete")}
                       onClick={() => setConfirm(rule)}
                     >
                       <Icon name="trash" size={14} />
-                    </button>
+                    </Button>
                   </div>
                 </div>
 
-                <div className="pf-card-foot">
-                  <div className="pf-host-info">
+                <div className="flex items-center justify-between gap-3 mt-3 pt-2.5 border-t border-border text-xs text-muted-foreground">
+                  <div className="flex items-center gap-1.5 min-w-0 truncate">
                     <Icon name="server" size={12} />
                     <span>
                       {host ? `${host.name} (${host.user || "root"}@${host.host})` : t("pf.hostMissing")}
                     </span>
                     {rule.kind === "dynamic" && (
-                      <span className="pf-sub-tag">{t("pf.socks5")}</span>
+                      <span className="text-2xs py-px px-1.5 rounded-md bg-tunnel-dynamic/16 text-tunnel-dynamic-text">
+                        {t("pf.socks5")}
+                      </span>
                     )}
                     {copiedId === rule.id && (
-                      <span className="pf-copied-tag">{t("common.copied")}</span>
+                      <span className="text-2xs py-px px-1.5 rounded-md bg-primary/18 text-primary">
+                        {t("common.copied")}
+                      </span>
                     )}
                   </div>
-                  <div className={`pf-status ${st.status}`}>
-                    <span className={`pf-dot ${st.status}`} />
+                  <div className={`inline-flex items-center gap-1.5 text-label font-semibold shrink-0 ${statusTextColor}`}>
+                    <span className={`size-2 rounded-full inline-block ${dotColor}`} />
                     <span>{t(`pf.status.${st.status}`)}</span>
                   </div>
                 </div>
 
                 {isError && st.error && (
-                  <div className="pf-error-box mono">{st.error}</div>
+                  <div className="mt-2.5 py-1.75 px-2.5 rounded-lg bg-destructive/10 border border-destructive/25 text-destructive text-label break-words font-mono">
+                    {st.error}
+                  </div>
                 )}
               </div>
             );
@@ -372,144 +406,154 @@ function RuleModal({
   };
 
   return (
-    <div className="overlay" onMouseDown={onClose}>
-      <form className="modal pf-modal" onMouseDown={(e) => e.stopPropagation()} onSubmit={submit}>
-        <h2>{initial ? t("pf.editRule") : t("pf.newRule")}</h2>
+    <Dialog open onClose={onClose} ariaLabel={initial ? t("pf.editRule") : t("pf.newRule")} className="max-w-md">
+      <form onSubmit={submit} className="flex flex-col min-h-0">
+        <DialogHeader>
+          <DialogTitle>{initial ? t("pf.editRule") : t("pf.newRule")}</DialogTitle>
+        </DialogHeader>
 
-        <div className="field">
-          <label>{t("pf.type")}</label>
-          <div className="kc-seg">
-            {(["local", "remote", "dynamic"] as PortForwardKind[]).map((k) => (
-              <button
-                key={k}
-                type="button"
-                className={`kc-seg-btn ${kind === k ? "active" : ""}`}
-                onClick={() => setKind(k)}
-              >
-                {t(`pf.kind.${k}`)} {KIND_FLAG[k]}
-              </button>
-            ))}
+        <DialogBody className="flex flex-col gap-3">
+          <div>
+            <Label className="block mb-1">{t("pf.type")}</Label>
+            <div className="grid grid-cols-3 border border-border rounded-lg overflow-hidden bg-surface">
+              {(["local", "remote", "dynamic"] as PortForwardKind[]).map((k, idx) => (
+                <button
+                  key={k}
+                  type="button"
+                  className={`border-0 py-2 px-1.5 text-xs font-semibold ${
+                    idx < 2 ? "border-r border-border" : ""
+                  } ${
+                    kind === k
+                      ? "bg-primary text-white"
+                      : "bg-transparent text-muted-foreground hover:text-foreground"
+                  }`}
+                  onClick={() => setKind(k)}
+                >
+                  {t(`pf.kind.${k}`)} {KIND_FLAG[k]}
+                </button>
+              ))}
+            </div>
+            <div className="text-label text-muted-foreground mt-1.5">{t(`pf.kindDesc.${kind}`)}</div>
           </div>
-          <div className="kc-hint">{t(`pf.kindDesc.${kind}`)}</div>
-        </div>
 
-        <div className="field">
-          <label>{t("pf.label")}</label>
-          <input
-            autoFocus
-            placeholder={t("pf.labelPlaceholder")}
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            required
-          />
-        </div>
-
-        <div className="field">
-          <label>{t("pf.host")}</label>
-          <select value={hostId} onChange={(e) => setHostId(e.target.value)} required>
-            <option value="">{t("pf.selectHost")}</option>
-            {hosts.map((h) => (
-              <option key={h.id} value={h.id}>
-                {h.name} ({h.user || "root"}@{h.host}:{h.port || 22})
-              </option>
-            ))}
-          </select>
-          {hosts.length === 0 && <div className="kc-hint">{t("pf.noHostsHint")}</div>}
-        </div>
-
-        <div className="pf-form-row">
-          <div className="field">
-            <label>{t("pf.bindAddress")}</label>
-            <input
-              className="mono"
-              placeholder="127.0.0.1"
-              value={bindAddress}
-              onChange={(e) => setBindAddress(e.target.value)}
+          <div>
+            <Label className="block mb-1">{t("pf.label")}</Label>
+            <Input
+              autoFocus
+              placeholder={t("pf.labelPlaceholder")}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              required
             />
           </div>
-          {kind === "remote" ? (
-            <div className="field">
-              <label>{t("pf.remotePort")}</label>
-              <input
-                className="mono"
-                type="number"
-                min={1}
-                max={65535}
-                placeholder="8080"
-                value={remotePort}
-                onChange={(e) => setRemotePort(e.target.value)}
-                required
-              />
-            </div>
-          ) : (
-            <div className="field">
-              <label>{t("pf.localPort")}</label>
-              <input
-                className="mono"
-                type="number"
-                min={1}
-                max={65535}
-                placeholder={kind === "dynamic" ? "1080" : "5432"}
-                value={localPort}
-                onChange={(e) => setLocalPort(e.target.value)}
-                required
-              />
-            </div>
-          )}
-        </div>
 
-        {kind !== "dynamic" && (
-          <div className="pf-form-row">
-            <div className="field">
-              <label>{kind === "remote" ? t("pf.targetHost") : t("pf.remoteHost")}</label>
-              <input
-                className="mono"
+          <div>
+            <Label className="block mb-1">{t("pf.host")}</Label>
+            <select value={hostId} onChange={(e) => setHostId(e.target.value)} required>
+              <option value="">{t("pf.selectHost")}</option>
+              {hosts.map((h) => (
+                <option key={h.id} value={h.id}>
+                  {h.name} ({h.user || "root"}@{h.host}:{h.port || 22})
+                </option>
+              ))}
+            </select>
+            {hosts.length === 0 && <div className="text-label text-muted-foreground mt-1.5">{t("pf.noHostsHint")}</div>}
+          </div>
+
+          <div className="grid grid-cols-[1.4fr_1fr] gap-2.5">
+            <div>
+              <Label className="block mb-1">{t("pf.bindAddress")}</Label>
+              <Input
+                className="font-mono"
                 placeholder="127.0.0.1"
-                value={remoteHost}
-                onChange={(e) => setRemoteHost(e.target.value)}
+                value={bindAddress}
+                onChange={(e) => setBindAddress(e.target.value)}
               />
             </div>
             {kind === "remote" ? (
-              <div className="field">
-                <label>{t("pf.localPort")}</label>
-                <input
-                  className="mono"
+              <div>
+                <Label className="block mb-1">{t("pf.remotePort")}</Label>
+                <Input
+                  className="font-mono"
                   type="number"
                   min={1}
                   max={65535}
-                  placeholder="3000"
-                  value={localPort}
-                  onChange={(e) => setLocalPort(e.target.value)}
-                  required
-                />
-              </div>
-            ) : (
-              <div className="field">
-                <label>{t("pf.remotePort")}</label>
-                <input
-                  className="mono"
-                  type="number"
-                  min={1}
-                  max={65535}
-                  placeholder="5432"
+                  placeholder="8080"
                   value={remotePort}
                   onChange={(e) => setRemotePort(e.target.value)}
                   required
                 />
               </div>
+            ) : (
+              <div>
+                <Label className="block mb-1">{t("pf.localPort")}</Label>
+                <Input
+                  className="font-mono"
+                  type="number"
+                  min={1}
+                  max={65535}
+                  placeholder={kind === "dynamic" ? "1080" : "5432"}
+                  value={localPort}
+                  onChange={(e) => setLocalPort(e.target.value)}
+                  required
+                />
+              </div>
             )}
           </div>
-        )}
 
-        <div className="footer">
-          <button type="button" className="btn" onClick={onClose}>
+          {kind !== "dynamic" && (
+            <div className="grid grid-cols-[1.4fr_1fr] gap-2.5">
+              <div>
+                <Label className="block mb-1">{kind === "remote" ? t("pf.targetHost") : t("pf.remoteHost")}</Label>
+                <Input
+                  className="font-mono"
+                  placeholder="127.0.0.1"
+                  value={remoteHost}
+                  onChange={(e) => setRemoteHost(e.target.value)}
+                />
+              </div>
+              {kind === "remote" ? (
+                <div>
+                  <Label className="block mb-1">{t("pf.localPort")}</Label>
+                  <Input
+                    className="font-mono"
+                    type="number"
+                    min={1}
+                    max={65535}
+                    placeholder="3000"
+                    value={localPort}
+                    onChange={(e) => setLocalPort(e.target.value)}
+                    required
+                  />
+                </div>
+              ) : (
+                <div>
+                  <Label className="block mb-1">{t("pf.remotePort")}</Label>
+                  <Input
+                    className="font-mono"
+                    type="number"
+                    min={1}
+                    max={65535}
+                    placeholder="5432"
+                    value={remotePort}
+                    onChange={(e) => setRemotePort(e.target.value)}
+                    required
+                  />
+                </div>
+              )}
+            </div>
+          )}
+        </DialogBody>
+
+        <DialogFooter>
+          <Button variant="secondary" onClick={onClose}>
             {t("common.cancel")}
-          </button>
-          <button type="submit" className="btn primary" disabled={hosts.length === 0}>
+          </Button>
+          <Button type="submit" disabled={hosts.length === 0}>
             {t("common.save")}
-          </button>
-        </div>
+          </Button>
+        </DialogFooter>
       </form>
-    </div>
+    </Dialog>
   );
 }

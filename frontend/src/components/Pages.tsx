@@ -1,4 +1,14 @@
 import { useCallback, useEffect, useState } from "react";
+import {
+  Button,
+  Dialog,
+  DialogBody,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  Input,
+  Label,
+} from "../../../../core/ui";
 import { cancelInvoice, checkPaymentStatus, listInvoices, type InvoiceItem } from "../billing";
 import { deleteWorkspaceLocal } from "../db";
 import {
@@ -268,61 +278,59 @@ export function WorkspacePage({
   };
 
   return (
-    <div className="page ws-page">
+    <div className="px-8 py-7 max-w-180 overflow-y-auto w-full max-w-none px-7 py-6 gap-4">
       {/* Header */}
-      <div className="ws-header">
+      <div className="flex items-center justify-between gap-4 pb-4 border-b border-border flex-wrap">
         <div>
-          <div className="ws-title-row">
-            <h1 className="ws-title">{t("ws.title")}</h1>
+          <div className="flex items-center gap-2 flex-wrap">
+            <h1 className="m-0 text-lg font-bold text-foreground">{t("ws.title")}</h1>
             {isSynced ? (
-              <span className="ws-badge ws-badge-live">
-                <span className="ws-pulse-dot" />
+              <span className="inline-flex items-center gap-1.25 px-2 py-0.5 rounded-[5px] text-2xs font-bold tracking-[0.05em] uppercase bg-primary/14 text-primary border border-primary/30">
+                <span className="size-1.5 rounded-full bg-current" />
                 {t("ws.liveServerData")}
               </span>
             ) : (
-              <span className="ws-badge ws-badge-local">
-                <span className="ws-pulse-dot" />
+              <span className="inline-flex items-center gap-1.25 px-2 py-0.5 rounded-[5px] text-2xs font-bold tracking-[0.05em] uppercase bg-muted text-foreground border border-border-strong">
+                <span className="size-1.5 rounded-full bg-current" />
                 {t("ws.localData")}
               </span>
             )}
             {pro && !isProExpired && (
-              <span className="ws-badge ws-badge-pro">
+              <span className="inline-flex items-center gap-1.25 px-2 py-0.5 rounded-[5px] text-2xs font-bold tracking-[0.05em] uppercase bg-primary/14 text-primary border border-primary/35">
                 <Icon name="award" size={12} />
                 {t("ws.proActive")}
               </span>
             )}
             {isProExpired && (
-              <span className="ws-badge ws-badge-expired">
+              <span className="inline-flex items-center gap-1.25 px-2 py-0.5 rounded-[5px] text-2xs font-bold tracking-[0.05em] uppercase bg-destructive/14 text-destructive border border-destructive/35">
                 <Icon name="xCircle" size={12} />
                 {t("ws.proExpired")}
               </span>
             )}
             {!pro && (
-              <span className="ws-badge ws-badge-free">
+              <span className="inline-flex items-center gap-1.25 px-2 py-0.5 rounded-[5px] text-2xs font-bold tracking-[0.05em] uppercase bg-muted text-foreground border border-border-strong">
                 <Icon name="user" size={12} />
                 {t("ws.freePlan")}
               </span>
             )}
           </div>
-          <div className="ws-subtitle">
+          <div className="text-xs text-muted-foreground mt-1">
             {t("ws.subtitle")}
           </div>
         </div>
 
-        <div className="ws-header-actions">
-          <button
-            type="button"
-            className="ws-icon-btn"
+        <div className="flex items-center gap-2">
+          <Button
+            variant="secondary"
+            size="icon"
             disabled={loading || !!busy}
             onClick={() => void loadCloudData()}
             title={t("ws.refreshTeams")}
             aria-label={t("ws.refreshTeams")}
           >
             <Icon name="refresh" size={15} />
-          </button>
-          <button
-            type="button"
-            className="ws-primary-btn"
+          </Button>
+          <Button
             disabled={isProExpired}
             onClick={() => {
               setInviteError("");
@@ -332,26 +340,26 @@ export function WorkspacePage({
           >
             <Icon name="userPlus" size={15} />
             {t("ws.inviteMember")}
-          </button>
+          </Button>
         </div>
       </div>
 
-      {statusMsg && <div className="ws-notice ws-notice-ok">{statusMsg}</div>}
-      {errorMsg && <div className="ws-notice ws-notice-err">{errorMsg}</div>}
+      {statusMsg && <div className="rounded-lg px-3.5 py-2.5 text-xs border border-success/35 bg-success/12 text-success">{statusMsg}</div>}
+      {errorMsg && <div className="rounded-lg px-3.5 py-2.5 text-xs border border-destructive/40 bg-destructive/12 text-destructive">{errorMsg}</div>}
 
       {/* Team Members Summary Card */}
-      <section className="ws-summary-card">
-        <div className="ws-summary-left">
-          <div className="ws-summary-title">
+      <section className="flex items-center justify-between gap-4 px-5 py-4 rounded-[10px] border border-border bg-surface flex-wrap">
+        <div className="flex flex-col gap-1">
+          <div className="flex items-center gap-1.75 text-ui font-semibold text-foreground">
             <Icon name="users" size={15} />
             <span>{t("ws.teamMembers")}</span>
           </div>
-          <div className="ws-summary-desc">
+          <div className="flex items-center gap-1.5 text-xs text-muted-foreground flex-wrap">
             {t("ws.activeMembersIn")}{" "}
-            <strong className="ws-name-highlight">{workspaceDisplayName}</strong>
+            <strong className="text-foreground font-semibold">{workspaceDisplayName}</strong>
             <button
               type="button"
-              className="ws-inline-edit"
+              className="inline-flex items-center justify-center p-0.75 rounded border-0 bg-transparent text-muted-foreground cursor-pointer hover:text-foreground hover:bg-hover"
               title={t("ws.renameWorkspace")}
               aria-label={t("ws.renameWorkspace")}
               onClick={() => {
@@ -364,11 +372,11 @@ export function WorkspacePage({
           </div>
         </div>
 
-        <div className="ws-summary-right">
+        <div className="flex items-center gap-3.5">
           {pro && isSynced && (
             <button
               type="button"
-              className="ws-sync-pill"
+              className="inline-flex items-center gap-1.5 h-7.5 px-2.75 rounded-md border border-border-strong bg-elevated text-foreground text-xs font-medium cursor-pointer hover:bg-hover disabled:opacity-50"
               disabled={!!busy}
               title={t("ws.syncTooltip")}
               onClick={() =>
@@ -384,34 +392,35 @@ export function WorkspacePage({
               {busy === "sync" ? t("ws.syncing") : t("ws.sync")}
             </button>
           )}
-          <button
-            type="button"
-            className="ws-renew-btn"
+          <Button
+            variant="secondary"
+            size="sm"
             onClick={() => onOpenUpgrade?.()}
             title={pro ? t("ws.renewTooltip") : t("topbar.upgradeToProTitle")}
           >
             <Icon name="refresh" size={13} />
             <span>{pro ? t("ws.renew") : t("ws.upgrade")}</span>
-          </button>
+          </Button>
 
-          <div className="ws-counter">
-            <span className="ws-counter-num">{activeCount}</span>
-            <span className="ws-counter-label">{t("ws.activeMembersLabel")}</span>
+          <div className="flex flex-col items-end pl-2">
+            <span className="text-lg font-bold text-foreground leading-tight font-mono">{activeCount}</span>
+            <span className="text-2xs font-semibold tracking-[0.06em] text-muted-foreground mt-0.5">{t("ws.activeMembersLabel")}</span>
           </div>
         </div>
       </section>
 
       {/* Active Members Table Card */}
-      <section className="ws-table-card">
-        <div className="ws-table-topbar">
-          <div className="ws-table-title">
+      <section className="rounded-xl border border-border bg-surface overflow-hidden">
+        <div className="flex items-center justify-between gap-3 px-5 py-3.5 border-b border-border flex-wrap">
+          <div className="flex items-center gap-2 text-sm font-bold text-foreground">
             <span>{t("ws.activeMembersTitle")}</span>
-            <span className="ws-count-pill">{filteredMembers.length}</span>
+            <span className="inline-flex items-center justify-center min-w-5.5 h-5 px-1.75 rounded-full bg-primary/16 text-primary border border-primary/25 text-label font-bold font-mono">{filteredMembers.length}</span>
           </div>
 
-          <div className="ws-search-wrap">
-            <Icon name="search" size={14} />
+          <div className="relative flex items-center w-67.5 max-w-full text-muted-foreground">
+            <span className="absolute left-2.5 pointer-events-none flex"><Icon name="search" size={14} /></span>
             <input
+              className="w-full h-8 pl-8 pr-3 rounded-[7px] border border-border bg-background text-foreground text-xs outline-none focus:border-primary"
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
@@ -420,22 +429,22 @@ export function WorkspacePage({
           </div>
         </div>
 
-        <div className="ws-table-head">
-          <div className="ws-col-member">{t("ws.col.member")}</div>
-          <div className="ws-col-role">{t("ws.col.role")}</div>
-          <div className="ws-col-access">{t("ws.col.access")}</div>
-          <div className="ws-col-status">{t("ws.col.status")}</div>
-          <div className="ws-col-action">{t("ws.col.action")}</div>
+        <div className="grid grid-cols-[4fr_2fr_3fr_2fr_1fr] items-center gap-3.5 px-5 py-3 text-label font-semibold tracking-[0.05em] text-muted-foreground uppercase border-b border-border bg-elevated/40">
+          <div>{t("ws.col.member")}</div>
+          <div>{t("ws.col.role")}</div>
+          <div>{t("ws.col.access")}</div>
+          <div className="flex justify-center">{t("ws.col.status")}</div>
+          <div className="flex justify-end">{t("ws.col.action")}</div>
         </div>
 
         {loading && !teams ? (
-          <div className="ws-table-empty">{t("ws.fetchingMembers")}</div>
+          <div className="text-center text-muted-foreground px-5 py-8 text-xs">{t("ws.fetchingMembers")}</div>
         ) : filteredMembers.length === 0 ? (
-          <div className="ws-table-empty">
+          <div className="text-center text-muted-foreground px-5 py-8 text-xs">
             {searchQuery ? t("ws.noMatchingMembers") : t("ws.noActiveMembers")}
           </div>
         ) : (
-          <div className="ws-table-body">
+          <div className="flex flex-col">
             {filteredMembers.map((m) => {
               const roleLower = (m.role || "member").toLowerCase();
               const isMemberOwner = roleLower === "owner";
@@ -443,69 +452,70 @@ export function WorkspacePage({
               const statusLower = (m.status || "active").toLowerCase();
               const expiry = statusLower === "pending" ? formatExpiry(m.expiresAtUnix, m.isExpired) : null;
               const initial = (m.name || m.email || "U").charAt(0).toUpperCase();
+              const roleTone = isMemberOwner
+                ? "bg-primary/14 text-primary border-primary/35"
+                : isMemberAdmin
+                  ? "bg-primary/14 text-primary border-primary/35"
+                  : "bg-tunnel-remote/14 text-tunnel-remote border-tunnel-remote/35";
 
               return (
-                <div key={m.id || m.email} className="ws-table-row">
-                  <div className="ws-col-member ws-member-cell">
+                <div key={m.id || m.email} className="grid grid-cols-[4fr_2fr_3fr_2fr_1fr] items-center gap-3.5 px-5 py-3.5 border-b border-border last:border-b-0 hover:bg-hover/30">
+                  <div className="flex items-center gap-3 min-w-0">
                     <div
-                      className={`ws-avatar ${
-                        isMemberOwner ? "owner" : isMemberAdmin ? "admin" : "member"
-                      }`}
+                      className={`size-9 rounded-full flex items-center justify-center text-ui font-bold shrink-0 border ${roleTone}`}
                     >
                       {initial}
                     </div>
-                    <div className="ws-member-meta">
-                      <div className="ws-member-name">{m.name || t("ws.unnamedUser")}</div>
-                      <div className="ws-member-email mono">{m.email}</div>
+                    <div className="min-w-0">
+                      <div className="text-ui font-semibold text-foreground truncate">{m.name || t("ws.unnamedUser")}</div>
+                      <div className="text-xs text-muted-foreground truncate font-mono">{m.email}</div>
                     </div>
                   </div>
 
-                  <div className="ws-col-role">
+                  <div>
                     <span
-                      className={`ws-role-pill ${
-                        isMemberOwner ? "owner" : isMemberAdmin ? "admin" : "member"
-                      }`}
+                      className={`inline-flex items-center gap-1.25 px-2.5 py-0.75 rounded-full text-label font-semibold border ${roleTone}`}
                     >
                       <Icon name={isMemberOwner || isMemberAdmin ? "shield" : "user"} size={12} />
                       {formatRoleLabel(m.role)}
                     </span>
                   </div>
 
-                  <div className="ws-col-access">
-                    <span className="ws-access-pill">
+                  <div>
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.75 rounded-md text-label font-semibold bg-primary/12 text-primary border border-primary/30 font-mono">
                       <Icon name="infinity" size={13} />
                       {t("ws.allProjects")}
                     </span>
                   </div>
 
-                  <div className="ws-col-status">
+                  <div className="flex justify-center">
                     {statusLower === "active" ? (
-                      <span className="ws-status-pill active">
-                        <span className="ws-status-dot" />
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-0.75 rounded-md text-label font-semibold bg-primary/14 text-primary border border-primary/25">
+                        <span className="size-1.5 rounded-full bg-current" />
                         {t("ws.statusActive")}
                       </span>
                     ) : expiry?.isExpired ? (
-                      <div className="ws-status-stack">
-                        <span className="ws-status-pill expired">{t("ws.statusExpired")}</span>
-                        <span className="ws-expiry-sub">{t("ws.over48h")}</span>
+                      <div className="flex flex-col items-center gap-0.5">
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.75 rounded-md text-label font-semibold bg-destructive/14 text-destructive border border-destructive/30">{t("ws.statusExpired")}</span>
+                        <span className="text-2xs text-muted-foreground">{t("ws.over48h")}</span>
                       </div>
                     ) : (
-                      <div className="ws-status-stack">
-                        <span className="ws-status-pill pending">
-                          <span className="ws-status-dot" />
+                      <div className="flex flex-col items-center gap-0.5">
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.75 rounded-md text-label font-semibold bg-warning/14 text-warning border border-warning/28">
+                          <span className="size-1.5 rounded-full bg-current" />
                           {t("ws.statusPending")}
                         </span>
-                        {expiry && <span className="ws-expiry-sub mono">{expiry.text}</span>}
+                        {expiry && <span className="text-2xs text-muted-foreground font-mono">{expiry.text}</span>}
                       </div>
                     )}
                   </div>
 
-                  <div className="ws-col-action">
+                  <div className="flex justify-end">
                     {statusLower === "pending" && canManageMembers && isSynced ? (
-                      <div className="ws-row-actions">
-                        <button
-                          type="button"
-                          className="ws-row-icon-btn"
+                      <div className="flex items-center gap-1.5">
+                        <Button
+                          variant="ghost"
+                          size="icon"
                           title={t("ws.resendInvitation")}
                           disabled={!!busy}
                           onClick={() =>
@@ -516,10 +526,11 @@ export function WorkspacePage({
                           }
                         >
                           <Icon name="send" size={14} />
-                        </button>
-                        <button
-                          type="button"
-                          className="ws-row-icon-btn danger"
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="hover:text-destructive hover:bg-destructive/15"
                           title={t("ws.revokeInvitation")}
                           disabled={!!busy}
                           onClick={() =>
@@ -531,12 +542,13 @@ export function WorkspacePage({
                           }
                         >
                           <Icon name="xCircle" size={14} />
-                        </button>
+                        </Button>
                       </div>
                     ) : canManageMembers && !isMemberOwner && isSynced ? (
-                      <button
-                        type="button"
-                        className="ws-row-icon-btn danger"
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="hover:text-destructive hover:bg-destructive/15"
                         title={t("ws.removeMember")}
                         onClick={() => {
                           setActionError("");
@@ -545,9 +557,9 @@ export function WorkspacePage({
                         }}
                       >
                         <Icon name="userMinus" size={15} />
-                      </button>
+                      </Button>
                     ) : (
-                      <span className="ws-lock-icon" title={t("ws.ownerProtected")}>
+                      <span className="text-muted-foreground/60 inline-flex p-1.5" title={t("ws.ownerProtected")}>
                         <Icon name="lock" size={15} />
                       </span>
                     )}
@@ -560,13 +572,13 @@ export function WorkspacePage({
       </section>
 
       {/* Danger Zone Card */}
-      <section className="ws-danger-card">
-        <div className="ws-danger-info">
-          <div className="ws-danger-title">
+      <section className="flex items-center justify-between gap-4 px-5.5 py-5 rounded-xl border border-destructive/35 bg-surface flex-wrap">
+        <div className="flex flex-col gap-1">
+          <div className="flex items-center gap-2 text-sm font-bold text-destructive">
             <Icon name="xCircle" size={16} />
             <span>{t("ws.dangerZone")}</span>
           </div>
-          <div className="ws-danger-desc">
+          <div className="text-xs text-muted-foreground">
             {isOwner ? t("ws.dangerOwnerDesc") : t("ws.dangerMemberDesc")}
           </div>
         </div>
@@ -574,14 +586,13 @@ export function WorkspacePage({
         <div>
           {isOwner ? (
             workspaceCount <= 1 ? (
-              <span className="ws-protected-pill" title={t("ws.lastWorkspaceTitle")}>
+              <span className="inline-flex items-center gap-1.5 h-8.5 px-3.25 rounded-lg border border-border-strong bg-elevated text-muted-foreground text-xs font-semibold" title={t("ws.lastWorkspaceTitle")}>
                 <Icon name="lock" size={13} />
                 {t("ws.lastWorkspaceProtected")}
               </span>
             ) : (
-              <button
-                type="button"
-                className="ws-danger-btn"
+              <Button
+                variant="destructive"
                 onClick={() => {
                   setActionError("");
                   setConfirmPassword("");
@@ -590,12 +601,11 @@ export function WorkspacePage({
               >
                 <Icon name="trash" size={14} />
                 {t("ws.deleteWorkspace")}
-              </button>
+              </Button>
             )
           ) : (
-            <button
-              type="button"
-              className="ws-danger-btn"
+            <Button
+              variant="destructive"
               onClick={() => {
                 setActionError("");
                 setConfirmPassword("");
@@ -604,24 +614,23 @@ export function WorkspacePage({
             >
               <Icon name="logout" size={14} />
               {t("ws.leaveWorkspace")}
-            </button>
+            </Button>
           )}
         </div>
       </section>
 
       {/* Cloud Sync Push/Pull Controls (subtle, only when synced) */}
       {pro && isSynced && (
-        <section className="ws-sync-bar">
-          <div className="ws-sync-bar-info">
-            <span className="ws-sync-bar-title">{t("ws.e2eeSyncTitle")}</span>
-            <span className="ws-sync-bar-sub mono">
+        <section className="flex items-center justify-between gap-3 px-4.5 py-3 rounded-[10px] border border-border bg-surface flex-wrap">
+          <div className="flex flex-col gap-0.5">
+            <span className="text-xs font-semibold text-foreground">{t("ws.e2eeSyncTitle")}</span>
+            <span className="text-label text-muted-foreground font-mono">
               {`${t("ws.revision", { rev: workspace?.revision ?? 0 })}${workspace?.updatedAt ? ` · ${workspace.updatedAt}` : ""}`}
             </span>
           </div>
-          <div className="ws-sync-bar-actions">
-            <button
-              type="button"
-              className="ws-refresh-btn"
+          <div className="flex items-center gap-2">
+            <Button
+              variant="secondary"
               disabled={!!busy}
               onClick={() =>
                 void runAction("pull", async () => {
@@ -632,10 +641,8 @@ export function WorkspacePage({
               }
             >
               {busy === "pull" ? t("ws.pulling") : t("ws.pull")}
-            </button>
-            <button
-              type="button"
-              className="ws-primary-btn"
+            </Button>
+            <Button
               disabled={!!busy}
               onClick={() =>
                 void runAction("push", async () => {
@@ -646,33 +653,31 @@ export function WorkspacePage({
               }
             >
               {busy === "push" ? t("ws.pushing") : t("ws.push")}
-            </button>
+            </Button>
           </div>
         </section>
       )}
 
       {/* Pending Incoming Invitations (only shown when non-empty) */}
       {pro && invitations.length > 0 && (
-        <section className="ws-table-card">
-          <div className="ws-table-topbar">
-            <div className="ws-table-title">
+        <section className="rounded-xl border border-border bg-surface overflow-hidden">
+          <div className="flex items-center justify-between gap-3 px-5 py-3.5 border-b border-border flex-wrap">
+            <div className="flex items-center gap-2 text-sm font-bold text-foreground">
               <span>{t("ws.pendingInvitations")}</span>
-              <span className="ws-count-pill">{invitations.length}</span>
+              <span className="inline-flex items-center justify-center min-w-5.5 h-5 px-1.75 rounded-full bg-primary/16 text-primary border border-primary/25 text-label font-bold font-mono">{invitations.length}</span>
             </div>
           </div>
-          <div className="ws-table-body">
+          <div className="flex flex-col">
             {invitations.map((inv) => (
-              <div key={inv.id} className="ws-invite-row">
+              <div key={inv.id} className="flex items-center justify-between gap-3 px-5 py-3.5 border-b border-border last:border-b-0">
                 <div>
-                  <div className="ws-member-name">{inv.workspaceName}</div>
-                  <div className="ws-member-email mono">
+                  <div className="text-ui font-semibold text-foreground">{inv.workspaceName}</div>
+                  <div className="text-xs text-muted-foreground font-mono">
                     {t("ws.invitedBy", { name: inv.inviterName, role: formatRoleLabel(inv.role) })}
                   </div>
                 </div>
-                <div className="ws-row-actions">
-                  <button
-                    type="button"
-                    className="ws-primary-btn"
+                <div className="flex items-center gap-1.5">
+                  <Button
                     disabled={!!busy}
                     onClick={() =>
                       void runAction(`accept-${inv.id}`, async () => {
@@ -685,10 +690,9 @@ export function WorkspacePage({
                     }
                   >
                     {t("ws.accept")}
-                  </button>
-                  <button
-                    type="button"
-                    className="ws-refresh-btn"
+                  </Button>
+                  <Button
+                    variant="secondary"
                     disabled={!!busy}
                     onClick={() =>
                       void runAction(`reject-${inv.id}`, async () => {
@@ -699,7 +703,7 @@ export function WorkspacePage({
                     }
                   >
                     {t("ws.reject")}
-                  </button>
+                  </Button>
                 </div>
               </div>
             ))}
@@ -708,120 +712,117 @@ export function WorkspacePage({
       )}
 
       {/* Invite Member Modal */}
-      {showInviteModal && (
-        <div className="overlay" onMouseDown={() => setShowInviteModal(false)}>
-          <div className="modal ws-modal" onMouseDown={(e) => e.stopPropagation()}>
-            <div className="ws-modal-head">
-              <h2>
-                <Icon name="userPlus" size={16} />
-                {t("ws.inviteNewMember")}
-              </h2>
-              <button type="button" className="icon-btn" onClick={() => setShowInviteModal(false)} aria-label={t("common.close")}>
-                <Icon name="x" size={16} />
-              </button>
+      <Dialog open={showInviteModal} onClose={() => setShowInviteModal(false)} className="max-w-115" ariaLabel={t("ws.inviteNewMember")}>
+        <form onSubmit={handleInviteSubmit} className="flex flex-col min-h-0 flex-1">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Icon name="userPlus" size={16} />
+              {t("ws.inviteNewMember")}
+            </DialogTitle>
+            <Button variant="ghost" size="icon" onClick={() => setShowInviteModal(false)} aria-label={t("common.close")}>
+              <Icon name="x" size={16} />
+            </Button>
+          </DialogHeader>
+          <DialogBody className="space-y-3">
+            {inviteError && <div className="rounded-lg px-3.5 py-2.5 text-xs border border-destructive/40 bg-destructive/12 text-destructive">{inviteError}</div>}
+            {inviteSuccess && <div className="rounded-lg px-3.5 py-2.5 text-xs border border-success/35 bg-success/12 text-success">{inviteSuccess}</div>}
+
+            <div className="space-y-1.5">
+              <Label htmlFor="ws-invite-email">{t("ws.emailRequired")}</Label>
+              <Input
+                id="ws-invite-email"
+                type="email"
+                required
+                value={inviteEmail}
+                onChange={(e) => setInviteEmail(e.target.value)}
+                placeholder="e.g. member@example.com"
+              />
             </div>
-            <form onSubmit={handleInviteSubmit} className="ws-modal-form">
-              {inviteError && <div className="ws-notice ws-notice-err">{inviteError}</div>}
-              {inviteSuccess && <div className="ws-notice ws-notice-ok">{inviteSuccess}</div>}
 
-              <div className="field">
-                <label>{t("ws.emailRequired")}</label>
-                <input
-                  type="email"
-                  required
-                  value={inviteEmail}
-                  onChange={(e) => setInviteEmail(e.target.value)}
-                  placeholder="e.g. member@example.com"
-                />
-              </div>
-
-              <div className="field">
-                <label>{t("ws.workspaceRole")}</label>
-                <select value={inviteRole} onChange={(e) => setInviteRole(e.target.value)}>
-                  <option value="admin">{t("ws.roleAdmin")}</option>
-                  <option value="member">{t("ws.roleMember")}</option>
-                  <option value="viewer">{t("ws.roleViewer")}</option>
-                </select>
-              </div>
-
-              <div className="footer">
-                <button type="button" className="btn" onClick={() => setShowInviteModal(false)}>
-                  {t("common.cancel")}
-                </button>
-                <button type="submit" className="ws-primary-btn" disabled={busy === "invite" || !inviteEmail.trim()}>
-                  <Icon name="send" size={13} />
-                  {busy === "invite" ? t("ws.sending") : t("ws.sendInvitation")}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+            <div className="space-y-1.5">
+              <Label htmlFor="ws-invite-role">{t("ws.workspaceRole")}</Label>
+              <select id="ws-invite-role" value={inviteRole} onChange={(e) => setInviteRole(e.target.value)}>
+                <option value="admin">{t("ws.roleAdmin")}</option>
+                <option value="member">{t("ws.roleMember")}</option>
+                <option value="viewer">{t("ws.roleViewer")}</option>
+              </select>
+            </div>
+          </DialogBody>
+          <DialogFooter>
+            <Button variant="secondary" onClick={() => setShowInviteModal(false)}>
+              {t("common.cancel")}
+            </Button>
+            <Button type="submit" disabled={busy === "invite" || !inviteEmail.trim()}>
+              <Icon name="send" size={13} />
+              {busy === "invite" ? t("ws.sending") : t("ws.sendInvitation")}
+            </Button>
+          </DialogFooter>
+        </form>
+      </Dialog>
 
       {/* Rename Workspace Modal */}
-      {showRenameModal && (
-        <div className="overlay" onMouseDown={() => setShowRenameModal(false)}>
-          <div className="modal ws-modal" onMouseDown={(e) => e.stopPropagation()}>
-            <div className="ws-modal-head">
-              <h2>
-                <Icon name="edit" size={15} />
-                {t("ws.renameWorkspace")}
-              </h2>
-              <button type="button" className="icon-btn" onClick={() => setShowRenameModal(false)} aria-label={t("common.close")}>
-                <Icon name="x" size={16} />
-              </button>
+      <Dialog open={showRenameModal} onClose={() => setShowRenameModal(false)} className="max-w-115" ariaLabel={t("ws.renameWorkspace")}>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!renameDraft.trim()) return;
+            onRename(renameDraft.trim());
+            setShowRenameModal(false);
+          }}
+          className="flex flex-col min-h-0 flex-1"
+        >
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Icon name="edit" size={15} />
+              {t("ws.renameWorkspace")}
+            </DialogTitle>
+            <Button variant="ghost" size="icon" onClick={() => setShowRenameModal(false)} aria-label={t("common.close")}>
+              <Icon name="x" size={16} />
+            </Button>
+          </DialogHeader>
+          <DialogBody>
+            <div className="space-y-1.5">
+              <Label htmlFor="ws-rename-input">{t("ws.workspaceName")}</Label>
+              <Input
+                id="ws-rename-input"
+                autoFocus
+                value={renameDraft}
+                onChange={(e) => setRenameDraft(e.target.value)}
+                placeholder="My Workspace"
+              />
             </div>
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (!renameDraft.trim()) return;
-                onRename(renameDraft.trim());
-                setShowRenameModal(false);
-              }}
-              className="ws-modal-form"
-            >
-              <div className="field">
-                <label>{t("ws.workspaceName")}</label>
-                <input
-                  autoFocus
-                  value={renameDraft}
-                  onChange={(e) => setRenameDraft(e.target.value)}
-                  placeholder="My Workspace"
-                />
-              </div>
-              <div className="footer">
-                <button type="button" className="btn" onClick={() => setShowRenameModal(false)}>
-                  {t("common.cancel")}
-                </button>
-                <button type="submit" className="ws-primary-btn" disabled={!renameDraft.trim()}>
-                  {t("common.save")}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+          </DialogBody>
+          <DialogFooter>
+            <Button variant="secondary" onClick={() => setShowRenameModal(false)}>
+              {t("common.cancel")}
+            </Button>
+            <Button type="submit" disabled={!renameDraft.trim()}>
+              {t("common.save")}
+            </Button>
+          </DialogFooter>
+        </form>
+      </Dialog>
 
       {/* Delete / Leave / Remove Member Confirm Modal */}
-      {actionModal && (
-        <div className="overlay" onMouseDown={() => setActionModal(null)}>
-          <div className="modal ws-modal" onMouseDown={(e) => e.stopPropagation()}>
-            <div className="ws-modal-head">
-              <h2 style={{ color: "#f87171" }}>
+      <Dialog open={Boolean(actionModal)} onClose={() => setActionModal(null)} className="max-w-115" ariaLabel={t("ws.deleteWorkspace")}>
+        {actionModal && (
+          <form onSubmit={handleConfirmAction} className="flex flex-col min-h-0 flex-1">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2 text-destructive">
                 <Icon name="xCircle" size={16} />
                 {actionModal.type === "delete"
                   ? t("ws.deleteWorkspace")
                   : actionModal.type === "leave"
                   ? t("ws.leaveWorkspace")
                   : t("ws.removeMember")}
-              </h2>
-              <button type="button" className="icon-btn" onClick={() => setActionModal(null)} aria-label={t("common.close")}>
+              </DialogTitle>
+              <Button variant="ghost" size="icon" onClick={() => setActionModal(null)} aria-label={t("common.close")}>
                 <Icon name="x" size={16} />
-              </button>
-            </div>
-            <form onSubmit={handleConfirmAction} className="ws-modal-form">
-              {actionError && <div className="ws-notice ws-notice-err">{actionError}</div>}
-              <p className="ws-modal-desc">
+              </Button>
+            </DialogHeader>
+            <DialogBody className="space-y-3">
+              {actionError && <div className="rounded-lg px-3.5 py-2.5 text-xs border border-destructive/40 bg-destructive/12 text-destructive">{actionError}</div>}
+              <p className="m-0 text-xs text-muted-foreground leading-relaxed">
                 {actionModal.type === "delete"
                   ? t("ws.confirmDeleteDesc", { name: workspaceDisplayName })
                   : actionModal.type === "leave"
@@ -829,9 +830,10 @@ export function WorkspacePage({
                   : t("ws.confirmRemoveDesc", { email: actionModal.member.email, name: workspaceDisplayName })}
               </p>
               {(actionModal.type === "delete" && isSynced) || actionModal.type === "leave" ? (
-                <div className="field">
-                  <label>{t("ws.confirmPasswordLabel")}</label>
-                  <input
+                <div className="space-y-1.5">
+                  <Label htmlFor="ws-confirm-pw">{t("ws.confirmPasswordLabel")}</Label>
+                  <Input
+                    id="ws-confirm-pw"
                     type="password"
                     required
                     value={confirmPassword}
@@ -840,33 +842,33 @@ export function WorkspacePage({
                   />
                 </div>
               ) : null}
-              <div className="footer">
-                <button type="button" className="btn" onClick={() => setActionModal(null)}>
-                  {t("common.cancel")}
-                </button>
-                <button type="submit" className="ws-danger-btn" disabled={busy === "confirm"}>
-                  {busy === "confirm"
-                    ? t("common.processing")
-                    : actionModal.type === "delete"
-                    ? t("ws.deletePermanently")
-                    : actionModal.type === "leave"
-                    ? t("ws.leaveWorkspace")
-                    : t("ws.remove")}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+            </DialogBody>
+            <DialogFooter>
+              <Button variant="secondary" onClick={() => setActionModal(null)}>
+                {t("common.cancel")}
+              </Button>
+              <Button type="submit" variant="destructive" disabled={busy === "confirm"}>
+                {busy === "confirm"
+                  ? t("common.processing")
+                  : actionModal.type === "delete"
+                  ? t("ws.deletePermanently")
+                  : actionModal.type === "leave"
+                  ? t("ws.leaveWorkspace")
+                  : t("ws.remove")}
+              </Button>
+            </DialogFooter>
+          </form>
+        )}
+      </Dialog>
     </div>
   );
 }
 
 export function SftpPage() {
   return (
-    <div className="page">
+    <div className="px-8 py-7 max-w-180 overflow-y-auto">
       <h1>SFTP</h1>
-      <div className="card muted">
+      <div className="card text-muted-foreground">
         <div>Integrated file transfer is coming soon.</div>
         <div className="dropzone">Drop files here to upload</div>
       </div>
@@ -976,54 +978,60 @@ export function InvoicesPage({
   const showingFrom = total === 0 ? 0 : startIdx + 1;
   const showingTo = Math.min(total, startIdx + pageItems.length);
 
+  const invStatusClass = (status: string) => {
+    const s = status.toLowerCase();
+    if (s === "paid") return "bg-success/16 text-success border border-success/30";
+    if (s === "pending") return "bg-warning/16 text-warning border border-warning/30";
+    return "bg-destructive/16 text-destructive border border-destructive/30";
+  };
+
   return (
-    <div className="page inv-page">
+    <div className="px-8 py-7 max-w-180 overflow-y-auto w-full max-w-none px-7 py-6 gap-4.5">
       {/* Header */}
-      <div className="inv-header">
+      <div className="flex items-center justify-between gap-4 pb-3.5 border-b border-border">
         <div>
-          <h1 className="inv-title">{t("inv.title")}</h1>
-          <div className="inv-subtitle">
+          <h1 className="m-0 text-lg font-bold text-foreground">{t("inv.title")}</h1>
+          <div className="text-xs text-muted-foreground mt-0.75">
             {workspaceName
               ? t("inv.subtitleWorkspace", { name: workspaceName })
               : t("inv.subtitle")}
           </div>
         </div>
-        <button type="button" className="btn inv-refresh-btn" disabled={loading} onClick={() => void load()}>
+        <Button variant="secondary" disabled={loading} onClick={() => void load()}>
           <Icon name="refresh" size={14} /> {loading ? t("common.loading") : t("common.refresh")}
-        </button>
+        </Button>
       </div>
 
       {/* Plan status banner */}
-      <div className="inv-plan-card">
-        <div className="inv-plan-info">
-          <div className="inv-plan-row">
-            <span className={`inv-plan-pill ${pro ? "pro" : "free"}`}>
+      <div className="flex items-center justify-between gap-4 px-5 py-4.5 rounded-xl border border-border bg-surface">
+        <div className="flex flex-col gap-1.5">
+          <div className="flex items-center gap-2.5">
+            <span className={`inline-flex items-center px-2.5 py-0.75 rounded-full text-label font-bold tracking-[0.04em] border ${pro ? "bg-primary/20 text-primary border-primary/35" : "bg-muted text-foreground border-border-strong"}`}>
               {pro ? t("inv.proPlan") : t("inv.freePlan")}
             </span>
             {pro && session.user.subscription_end_at && (
-              <span className="inv-valid-until">
+              <span className="text-xs text-foreground">
                 {t("inv.validUntil", { date: formatDateSlash(session.user.subscription_end_at) })}
               </span>
             )}
           </div>
-          <div className="inv-plan-desc">
+          <div className="text-xs text-muted-foreground">
             {pro ? t("inv.proDesc") : t("inv.freeDesc")}
           </div>
         </div>
-        <button
-          type="button"
-          className="btn inv-extend-btn"
+        <Button
           onClick={() => onOpenUpgrade?.()}
         >
           {pro ? t("settings.users.extendPro") : t("settings.users.upgradeToPro")}
-        </button>
+        </Button>
       </div>
 
       {/* Search & Status filter bar */}
-      <div className="inv-filter-bar">
-        <div className="inv-search-wrap">
+      <div className="flex items-center gap-3">
+        <div className="flex-1 flex items-center gap-2 h-9 px-3 rounded-lg border border-border bg-surface text-muted-foreground">
           <Icon name="search" size={15} />
           <input
+            className="flex-1 bg-transparent border-0 outline-none text-foreground text-xs p-0 focus:border-0 focus:shadow-none"
             type="text"
             value={search}
             onChange={(e) => {
@@ -1033,9 +1041,10 @@ export function InvoicesPage({
             placeholder={t("inv.searchPlaceholder")}
           />
         </div>
-        <label className="inv-status-select">
+        <label className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-border bg-surface text-foreground text-xs whitespace-nowrap">
           <span>{t("inv.filterByStatus")}</span>
           <select
+            className="bg-transparent border-0 outline-none text-foreground text-xs font-semibold cursor-pointer p-0 pr-5 focus:border-0 focus:shadow-none"
             value={statusFilter}
             onChange={(e) => {
               setStatusFilter(e.target.value);
@@ -1052,33 +1061,33 @@ export function InvoicesPage({
       </div>
 
       {error && (
-        <div className="inv-error-box">{error}</div>
+        <div className="rounded-[10px] border border-destructive/40 bg-destructive/12 text-destructive px-3.5 py-2.5 text-xs">{error}</div>
       )}
 
       {/* Table card */}
-      <div className="inv-table-card">
-        <div className="inv-table-wrap">
-          <table className="inv-table">
+      <div className="rounded-xl border border-border bg-surface overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full border-collapse text-xs">
             <thead>
               <tr>
-                <th>{t("inv.col.id")}</th>
-                <th>{t("inv.col.date")}</th>
-                <th>{t("inv.col.type")}</th>
-                <th>{t("inv.col.plan")}</th>
-                <th>{t("inv.col.amount")}</th>
-                <th>{t("inv.col.paymentMethod")}</th>
-                <th>{t("inv.col.status")}</th>
-                <th style={{ textAlign: "right" }}>{t("inv.col.action")}</th>
+                <th className="text-left text-label font-semibold uppercase tracking-[0.04em] text-muted-foreground px-4 py-3 border-b border-border whitespace-nowrap">{t("inv.col.id")}</th>
+                <th className="text-left text-label font-semibold uppercase tracking-[0.04em] text-muted-foreground px-4 py-3 border-b border-border whitespace-nowrap">{t("inv.col.date")}</th>
+                <th className="text-left text-label font-semibold uppercase tracking-[0.04em] text-muted-foreground px-4 py-3 border-b border-border whitespace-nowrap">{t("inv.col.type")}</th>
+                <th className="text-left text-label font-semibold uppercase tracking-[0.04em] text-muted-foreground px-4 py-3 border-b border-border whitespace-nowrap">{t("inv.col.plan")}</th>
+                <th className="text-left text-label font-semibold uppercase tracking-[0.04em] text-muted-foreground px-4 py-3 border-b border-border whitespace-nowrap">{t("inv.col.amount")}</th>
+                <th className="text-left text-label font-semibold uppercase tracking-[0.04em] text-muted-foreground px-4 py-3 border-b border-border whitespace-nowrap">{t("inv.col.paymentMethod")}</th>
+                <th className="text-left text-label font-semibold uppercase tracking-[0.04em] text-muted-foreground px-4 py-3 border-b border-border whitespace-nowrap">{t("inv.col.status")}</th>
+                <th className="text-right text-label font-semibold uppercase tracking-[0.04em] text-muted-foreground px-4 py-3 border-b border-border whitespace-nowrap">{t("inv.col.action")}</th>
               </tr>
             </thead>
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={8} className="inv-empty-cell">{t("inv.loading")}</td>
+                  <td colSpan={8} className="text-center text-muted-foreground px-4 py-7 border-b border-border">{t("inv.loading")}</td>
                 </tr>
               ) : pageItems.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="inv-empty-cell">{t("inv.empty")}</td>
+                  <td colSpan={8} className="text-center text-muted-foreground px-4 py-7 border-b border-border">{t("inv.empty")}</td>
                 </tr>
               ) : (
                 pageItems.map((inv) => {
@@ -1088,28 +1097,29 @@ export function InvoicesPage({
                     : "-";
                   return (
                     <tr key={inv.id}>
-                      <td className="mono inv-id-cell">{inv.id}</td>
-                      <td className="inv-muted-cell">{formatInvoiceDateTime(inv.createdAt)}</td>
-                      <td className="inv-type-cell">{typeLabel}</td>
-                      <td className="inv-muted-cell">{formatPlanLabel(inv)}</td>
-                      <td className="mono inv-amount-cell">{formatIDR(totalAmt)}</td>
-                      <td className="inv-method-cell">{inv.paymentMethod || "-"}</td>
-                      <td>
-                        <span className={`inv-status-pill ${inv.status.toLowerCase()}`}>
-                          <span className="inv-status-dot" />
+                      <td className="px-4 py-3.5 border-b border-border align-middle whitespace-nowrap font-mono text-xs font-semibold text-foreground">{inv.id}</td>
+                      <td className="px-4 py-3.5 border-b border-border align-middle whitespace-nowrap text-muted-foreground text-xs">{formatInvoiceDateTime(inv.createdAt)}</td>
+                      <td className="px-4 py-3.5 border-b border-border align-middle whitespace-nowrap font-semibold text-foreground">{typeLabel}</td>
+                      <td className="px-4 py-3.5 border-b border-border align-middle whitespace-nowrap text-muted-foreground text-xs">{formatPlanLabel(inv)}</td>
+                      <td className="px-4 py-3.5 border-b border-border align-middle whitespace-nowrap font-mono font-semibold text-foreground">{formatIDR(totalAmt)}</td>
+                      <td className="px-4 py-3.5 border-b border-border align-middle whitespace-nowrap font-semibold text-foreground">{inv.paymentMethod || "-"}</td>
+                      <td className="px-4 py-3.5 border-b border-border align-middle whitespace-nowrap">
+                        <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.75 rounded-full text-label font-semibold ${invStatusClass(inv.status)}`}>
+                          <span className="size-1.5 rounded-full bg-current" />
                           {t(`inv.status.${inv.status.toLowerCase()}`) !== `inv.status.${inv.status.toLowerCase()}`
                             ? t(`inv.status.${inv.status.toLowerCase()}`)
                             : formatStatusLabel(inv.status)}
                         </span>
                       </td>
-                      <td style={{ textAlign: "right" }}>
-                        <button
-                          type="button"
-                          className="inv-detail-btn"
+                      <td className="px-4 py-3.5 border-b border-border align-middle whitespace-nowrap text-right">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="text-primary hover:text-primary"
                           onClick={() => setDetail(inv)}
                         >
                           {t("inv.viewDetails")} <Icon name="chevronRight" size={12} />
-                        </button>
+                        </Button>
                       </td>
                     </tr>
                   );
@@ -1120,14 +1130,15 @@ export function InvoicesPage({
         </div>
 
         {/* Pagination footer */}
-        <div className="inv-footer">
-          <div className="inv-footer-left">
+        <div className="flex items-center justify-between gap-3 px-4 py-3 text-xs text-muted-foreground flex-wrap">
+          <div className="flex items-center gap-3.5">
             <span>
               {t("inv.showing", { from: showingFrom, to: showingTo, total })}
             </span>
-            <label className="inv-per-page">
+            <label className="inline-flex items-center gap-1.5">
               <span>{t("inv.perPage")}</span>
               <select
+                className="h-6.5 px-2 rounded-md border border-border bg-elevated text-foreground text-xs"
                 value={limit}
                 onChange={(e) => {
                   setLimit(Number(e.target.value) || 10);
@@ -1140,110 +1151,110 @@ export function InvoicesPage({
               </select>
             </label>
           </div>
-          <div className="inv-footer-right">
-            <button type="button" className="inv-page-btn" disabled={safePage <= 1} onClick={() => setPage(1)} title={t("inv.firstPage")}>
+          <div className="flex items-center gap-1">
+            <Button variant="secondary" size="icon" className="size-7" disabled={safePage <= 1} onClick={() => setPage(1)} title={t("inv.firstPage")}>
               «
-            </button>
-            <button type="button" className="inv-page-btn" disabled={safePage <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))} title={t("inv.prevPage")}>
+            </Button>
+            <Button variant="secondary" size="icon" className="size-7" disabled={safePage <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))} title={t("inv.prevPage")}>
               ‹
-            </button>
-            <span className="inv-page-indicator mono">
+            </Button>
+            <span className="h-7 px-2.5 inline-flex items-center rounded-md border border-border bg-elevated text-foreground text-label font-mono">
               {t("inv.pageOf", { page: safePage, total: totalPages })}
             </span>
-            <button type="button" className="inv-page-btn" disabled={safePage >= totalPages} onClick={() => setPage((p) => Math.min(totalPages, p + 1))} title={t("inv.nextPage")}>
+            <Button variant="secondary" size="icon" className="size-7" disabled={safePage >= totalPages} onClick={() => setPage((p) => Math.min(totalPages, p + 1))} title={t("inv.nextPage")}>
               ›
-            </button>
-            <button type="button" className="inv-page-btn" disabled={safePage >= totalPages} onClick={() => setPage(totalPages)} title={t("inv.lastPage")}>
+            </Button>
+            <Button variant="secondary" size="icon" className="size-7" disabled={safePage >= totalPages} onClick={() => setPage(totalPages)} title={t("inv.lastPage")}>
               »
-            </button>
+            </Button>
           </div>
         </div>
       </div>
 
       {/* Invoice detail modal */}
-      {detail && (
-        <div className="overlay" onMouseDown={() => setDetail(null)}>
-          <div className="modal inv-detail-modal" onMouseDown={(e) => e.stopPropagation()}>
-            <div className="inv-detail-head">
-              <h2>{t("inv.detailTitle")}</h2>
-              <button type="button" className="icon-btn" onClick={() => setDetail(null)} aria-label={t("common.close")}>
+      <Dialog open={Boolean(detail)} onClose={() => { setDetail(null); setDetailMsg(""); }} className="max-w-130" ariaLabel={t("inv.detailTitle")}>
+        {detail && (
+          <>
+            <DialogHeader>
+              <DialogTitle>{t("inv.detailTitle")}</DialogTitle>
+              <Button variant="ghost" size="icon" onClick={() => setDetail(null)} aria-label={t("common.close")}>
                 <Icon name="x" size={16} />
-              </button>
-            </div>
-            <div className="inv-detail-grid">
-              <div>
-                <span className="inv-detail-label">{t("inv.col.id")}</span>
-                <span className="mono inv-detail-value">{detail.id}</span>
-              </div>
-              <div>
-                <span className="inv-detail-label">{t("inv.col.status")}</span>
-                <span className={`inv-status-pill ${detail.status.toLowerCase()}`}>
-                  <span className="inv-status-dot" />
-                  {t(`inv.status.${detail.status.toLowerCase()}`) !== `inv.status.${detail.status.toLowerCase()}`
-                    ? t(`inv.status.${detail.status.toLowerCase()}`)
-                    : formatStatusLabel(detail.status)}
-                </span>
-              </div>
-              <div>
-                <span className="inv-detail-label">{t("inv.col.type")}</span>
-                <span className="inv-detail-value" style={{ textTransform: "capitalize" }}>{detail.type || "-"}</span>
-              </div>
-              <div>
-                <span className="inv-detail-label">{t("inv.col.plan")}</span>
-                <span className="inv-detail-value">{formatPlanLabel(detail)}</span>
-              </div>
-              <div>
-                <span className="inv-detail-label">{t("inv.col.amount")}</span>
-                <span className="mono inv-detail-value">{formatIDR(detail.amount > 0 ? detail.amount : detail.price)}</span>
-              </div>
-              <div>
-                <span className="inv-detail-label">{t("inv.col.paymentMethod")}</span>
-                <span className="inv-detail-value">{detail.paymentMethod || "-"}</span>
-              </div>
-              <div>
-                <span className="inv-detail-label">{t("inv.period")}</span>
-                <span className="inv-detail-value">
-                  {detail.periodStart && detail.periodEnd
-                    ? `${formatDateSlash(detail.periodStart)} – ${formatDateSlash(detail.periodEnd)}`
-                    : "-"}
-                </span>
-              </div>
-              <div>
-                <span className="inv-detail-label">{t("inv.createdAt")}</span>
-                <span className="inv-detail-value">{formatInvoiceDateTime(detail.createdAt)}</span>
-              </div>
-              {detail.paidAt && (
-                <div>
-                  <span className="inv-detail-label">{t("inv.paidAt")}</span>
-                  <span className="inv-detail-value">{formatInvoiceDateTime(detail.paidAt)}</span>
+              </Button>
+            </DialogHeader>
+            <DialogBody className="space-y-3">
+              <div className="grid grid-cols-2 gap-3 text-xs">
+                <div className="flex flex-col gap-0.5">
+                  <span className="text-label text-muted-foreground">{t("inv.col.id")}</span>
+                  <span className="font-mono text-foreground break-all">{detail.id}</span>
                 </div>
-              )}
-              {detail.voucherCode && (
-                <div>
-                  <span className="inv-detail-label">{t("inv.voucher")}</span>
-                  <span className="mono inv-detail-value">{detail.voucherCode}</span>
+                <div className="flex flex-col gap-0.5 items-start">
+                  <span className="text-label text-muted-foreground">{t("inv.col.status")}</span>
+                  <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.75 rounded-full text-label font-semibold ${invStatusClass(detail.status)}`}>
+                    <span className="size-1.5 rounded-full bg-current" />
+                    {t(`inv.status.${detail.status.toLowerCase()}`) !== `inv.status.${detail.status.toLowerCase()}`
+                      ? t(`inv.status.${detail.status.toLowerCase()}`)
+                      : formatStatusLabel(detail.status)}
+                  </span>
                 </div>
+                <div className="flex flex-col gap-0.5">
+                  <span className="text-label text-muted-foreground">{t("inv.col.type")}</span>
+                  <span className="text-foreground capitalize">{detail.type || "-"}</span>
+                </div>
+                <div className="flex flex-col gap-0.5">
+                  <span className="text-label text-muted-foreground">{t("inv.col.plan")}</span>
+                  <span className="text-foreground">{formatPlanLabel(detail)}</span>
+                </div>
+                <div className="flex flex-col gap-0.5">
+                  <span className="text-label text-muted-foreground">{t("inv.col.amount")}</span>
+                  <span className="font-mono text-foreground">{formatIDR(detail.amount > 0 ? detail.amount : detail.price)}</span>
+                </div>
+                <div className="flex flex-col gap-0.5">
+                  <span className="text-label text-muted-foreground">{t("inv.col.paymentMethod")}</span>
+                  <span className="text-foreground">{detail.paymentMethod || "-"}</span>
+                </div>
+                <div className="flex flex-col gap-0.5">
+                  <span className="text-label text-muted-foreground">{t("inv.period")}</span>
+                  <span className="text-foreground">
+                    {detail.periodStart && detail.periodEnd
+                      ? `${formatDateSlash(detail.periodStart)} – ${formatDateSlash(detail.periodEnd)}`
+                      : "-"}
+                  </span>
+                </div>
+                <div className="flex flex-col gap-0.5">
+                  <span className="text-label text-muted-foreground">{t("inv.createdAt")}</span>
+                  <span className="text-foreground">{formatInvoiceDateTime(detail.createdAt)}</span>
+                </div>
+                {detail.paidAt && (
+                  <div className="flex flex-col gap-0.5">
+                    <span className="text-label text-muted-foreground">{t("inv.paidAt")}</span>
+                    <span className="text-foreground">{formatInvoiceDateTime(detail.paidAt)}</span>
+                  </div>
+                )}
+                {detail.voucherCode && (
+                  <div className="flex flex-col gap-0.5">
+                    <span className="text-label text-muted-foreground">{t("inv.voucher")}</span>
+                    <span className="font-mono text-foreground">{detail.voucherCode}</span>
+                  </div>
+                )}
+              </div>
+              {detailMsg && (
+                <div className="rounded-[10px] border border-destructive/40 bg-destructive/12 text-destructive px-3.5 py-2.5 text-xs">{detailMsg}</div>
               )}
-            </div>
-            {detailMsg && (
-              <div className="inv-error-box" style={{ marginBottom: 12 }}>{detailMsg}</div>
-            )}
-            <div className="footer">
-              <button
-                type="button"
-                className="btn"
+            </DialogBody>
+            <DialogFooter>
+              <Button
+                variant="secondary"
                 onClick={() => {
                   setDetail(null);
                   setDetailMsg("");
                 }}
               >
                 {t("common.close")}
-              </button>
+              </Button>
               {detail.status.toLowerCase() === "pending" && (
                 <>
-                  <button
-                    type="button"
-                    className="btn"
+                  <Button
+                    variant="secondary"
                     disabled={detailBusy}
                     onClick={async () => {
                       setDetailBusy(true);
@@ -1260,10 +1271,9 @@ export function InvoicesPage({
                     }}
                   >
                     {t("upg.cancelInvoice") !== "upg.cancelInvoice" ? t("upg.cancelInvoice") : "Cancel Invoice"}
-                  </button>
-                  <button
-                    type="button"
-                    className="btn"
+                  </Button>
+                  <Button
+                    variant="secondary"
                     disabled={detailBusy}
                     onClick={async () => {
                       setDetailBusy(true);
@@ -1284,22 +1294,21 @@ export function InvoicesPage({
                     }}
                   >
                     {t("upg.checkStatus") !== "upg.checkStatus" ? t("upg.checkStatus") : "Check Status"}
-                  </button>
+                  </Button>
                 </>
               )}
               {detail.status === "pending" && detail.paymentUrl && (
-                <button
-                  type="button"
-                  className="btn inv-extend-btn"
+                <Button
+                  variant="success"
                   onClick={() => void openDownloadURL("", detail.paymentUrl)}
                 >
                   {t("inv.payNow")}
-                </button>
+                </Button>
               )}
-            </div>
-          </div>
-        </div>
-      )}
+            </DialogFooter>
+          </>
+        )}
+      </Dialog>
     </div>
   );
 }
@@ -1597,20 +1606,21 @@ export function HelpPage() {
     : topics.filter((topic) => topic.tab === activeTab);
 
   return (
-    <div className="help-shell">
-      <header className="help-header">
-        <div className="help-header-left">
-          <div className="help-header-icon">
+    <div className="flex flex-col h-full overflow-hidden">
+      <header className="flex flex-col items-stretch gap-2.5 px-4 py-3 md:flex-row md:items-center md:justify-between md:gap-4 md:px-6 md:py-3.5 border-b border-border bg-surface shrink-0">
+        <div className="flex items-center gap-3">
+          <div className="size-8.5 rounded-[9px] bg-primary/15 text-primary flex items-center justify-center shrink-0">
             <Icon name="help" size={18} />
           </div>
           <div>
-            <h1 className="help-title">{t("help.title")}</h1>
-            <p className="help-subtitle">{t("help.subtitle")}</p>
+            <h1 className="m-0 text-sm font-bold text-foreground">{t("help.title")}</h1>
+            <p className="m-0 mt-0.5 text-xs text-muted-foreground">{t("help.subtitle")}</p>
           </div>
         </div>
-        <div className="help-search">
+        <div className="flex items-center gap-2 px-2.5 py-1.5 rounded-[10px] border border-border bg-elevated w-full md:w-60 text-muted-foreground">
           <Icon name="search" size={14} />
           <input
+            className="border-0 bg-transparent outline-none text-foreground text-xs w-full p-0 focus:border-0 focus:shadow-none"
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
@@ -1619,7 +1629,7 @@ export function HelpPage() {
           {searchQuery && (
             <button
               type="button"
-              className="help-search-clear"
+              className="border-0 bg-transparent text-muted-foreground cursor-pointer p-0 flex hover:text-foreground"
               onClick={() => setSearchQuery("")}
               aria-label={t("common.clearSearch")}
             >
@@ -1629,15 +1639,19 @@ export function HelpPage() {
         </div>
       </header>
 
-      <div className="help-body">
-        <aside className="help-sidebar">
+      <div className="flex-1 flex flex-col md:flex-row overflow-hidden">
+        <aside className="w-full flex flex-row overflow-x-auto overflow-y-hidden border-r-0 border-b border-border px-3 py-2 gap-1.5 md:w-55 md:flex-col md:overflow-y-auto md:border-b-0 md:border-r md:p-3 md:gap-1 bg-surface shrink-0">
           {HELP_TABS.map((tab) => {
             const active = !q && activeTab === tab.id;
             return (
               <button
                 key={tab.id}
                 type="button"
-                className={`help-nav-item ${active ? "active" : ""}`}
+                className={`flex items-center gap-2.5 px-3 py-2.25 rounded-[10px] border text-xs cursor-pointer text-left whitespace-nowrap shrink-0 md:w-full transition-colors ${
+                  active
+                    ? "bg-primary/15 text-primary border-primary font-semibold"
+                    : "bg-transparent text-muted-foreground border-transparent font-medium hover:bg-elevated hover:text-foreground"
+                }`}
                 onClick={() => {
                   setSearchQuery("");
                   setActiveTab(tab.id);
@@ -1650,30 +1664,30 @@ export function HelpPage() {
           })}
         </aside>
 
-        <main className="help-content">
-          <div className="help-content-inner">
+        <main className="flex-1 min-h-0 w-full overflow-y-auto px-4 pt-3.5 pb-6 md:p-6">
+          <div className="w-full md:max-w-[740px] md:mx-auto flex flex-col gap-4">
             {q && (
-              <div className="help-results-count">
+              <div className="text-xs text-muted-foreground">
                 {t("help.resultsCount", { count: filteredTopics.length, query: searchQuery })}
               </div>
             )}
 
             {filteredTopics.length === 0 ? (
-              <div className="help-empty">
-                <div className="strong">{t("help.emptyTitle")}</div>
-                <div className="muted">{t("help.emptySub")}</div>
+              <div className="border border-border rounded-[14px] bg-surface px-5 py-9 text-center flex flex-col gap-1.5">
+                <div className="font-semibold">{t("help.emptyTitle")}</div>
+                <div className="text-muted-foreground">{t("help.emptySub")}</div>
               </div>
             ) : (
               filteredTopics.map((topic) => (
-                <section key={topic.id} className="help-topic-card">
-                  <h2 className="help-topic-title">{topic.title}</h2>
-                  <p className="help-topic-summary">{topic.summary}</p>
+                <section key={topic.id} className="border border-border rounded-[14px] bg-surface px-4 py-3.5 md:px-5 md:py-4.5 flex flex-col gap-2.5">
+                  <h2 className="m-0 text-sm font-bold text-foreground">{topic.title}</h2>
+                  <p className="m-0 text-xs leading-relaxed text-muted-foreground">{topic.summary}</p>
 
                   {topic.bullets && topic.bullets.length > 0 && (
-                    <ul className="help-bullets">
+                    <ul className="list-none m-0 p-0 flex flex-col gap-1.75">
                       {topic.bullets.map((item, idx) => (
-                        <li key={idx}>
-                          <Icon name="chevronRight" size={13} />
+                        <li key={idx} className="flex items-start gap-2 text-xs leading-normal text-foreground">
+                          <span className="mt-0.75 text-primary flex shrink-0"><Icon name="chevronRight" size={13} /></span>
                           <span>{item}</span>
                         </li>
                       ))}
@@ -1681,14 +1695,14 @@ export function HelpPage() {
                   )}
 
                   {topic.code && (
-                    <pre className="help-code">{topic.code}</pre>
+                    <pre className="m-0 px-3 py-2.5 rounded-[10px] border border-border bg-elevated font-mono text-xs text-foreground overflow-x-auto">{topic.code}</pre>
                   )}
 
                   {topic.id === "faq-shortcuts" && (
-                    <div className="help-shortcuts">
+                    <div className="border border-border rounded-[10px] overflow-hidden bg-elevated">
                       {shortcuts.map((s) => (
-                        <div key={s.label} className="help-shortcut-row">
-                          <span className="muted">{s.label}</span>
+                        <div key={s.label} className="flex items-center justify-between gap-4 px-3 py-2.25 text-xs border-b border-border last:border-b-0">
+                          <span className="text-muted-foreground">{s.label}</span>
                           <kbd>{s.keys}</kbd>
                         </div>
                       ))}

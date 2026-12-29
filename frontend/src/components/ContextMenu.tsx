@@ -54,7 +54,7 @@ export function ContextMenu({ x, y, items, onClose }: Props) {
   return (
     <div
       ref={ref}
-      className="ctx-menu"
+      className="fixed z-200 min-w-45 p-1.25 rounded-lg border border-border bg-elevated shadow-[0_12px_32px_rgba(0,0,0,0.42)]"
       style={{ left: pos.left, top: pos.top }}
       role="menu"
       onMouseDown={(e) => e.stopPropagation()}
@@ -62,11 +62,15 @@ export function ContextMenu({ x, y, items, onClose }: Props) {
     >
       {items.map((item, idx) => (
         <div key={`${item.label}-${idx}`}>
-          {item.separatorBefore && <div className="ctx-sep" />}
+          {item.separatorBefore && <div className="h-px bg-border my-1 mx-1.5" />}
           <button
             type="button"
             role="menuitem"
-            className={`ctx-item ${item.danger ? "danger" : ""}`}
+            className={`w-full flex items-center gap-2 py-1.75 px-2.5 border-0 rounded-md bg-transparent text-xs text-left cursor-pointer disabled:opacity-45 disabled:cursor-default ${
+              item.danger
+                ? "text-destructive enabled:hover:bg-destructive/14"
+                : "text-foreground enabled:hover:bg-surface"
+            }`}
             disabled={item.disabled}
             onClick={() => {
               onClose();

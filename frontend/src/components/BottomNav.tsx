@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Button } from "../../../../core/ui";
 import { useI18n } from "../i18n";
 import { isProActive } from "../sync";
 import type { Nav, Session, Workspace } from "../types";
@@ -60,54 +61,78 @@ export default function BottomNav({
 
   return (
     <>
-      <nav className="bottom-nav" aria-label="Primary navigation">
+      <nav
+        className="shrink-0 flex items-stretch justify-around bg-surface border-t border-border px-1.5 pt-1.5 pb-[max(6px,env(safe-area-inset-bottom))] gap-0.5 z-60"
+        aria-label="Primary navigation"
+      >
         {primaryItems.map((item) => (
           <button
             key={item.id}
             type="button"
-            className={`bottom-nav-item ${nav === item.id ? "active" : ""}`}
+            className={`flex-1 min-w-0 flex flex-col items-center justify-center gap-0.75 py-1.5 px-1 border-0 rounded-[10px] text-2xs transition-colors ${
+              nav === item.id
+                ? "text-primary bg-primary/14 font-semibold"
+                : "bg-transparent text-muted-foreground font-medium"
+            }`}
             onClick={() => navigate(item.id)}
           >
             <Icon name={item.icon} size={20} />
-            <span>{t(item.labelKey)}</span>
+            <span className="max-w-full overflow-hidden text-ellipsis whitespace-nowrap">{t(item.labelKey)}</span>
           </button>
         ))}
         <button
           type="button"
-          className={`bottom-nav-item ${moreOpen || moreActive ? "active" : ""}`}
+          className={`flex-1 min-w-0 flex flex-col items-center justify-center gap-0.75 py-1.5 px-1 border-0 rounded-[10px] text-2xs transition-colors ${
+            moreOpen || moreActive
+              ? "text-primary bg-primary/14 font-semibold"
+              : "bg-transparent text-muted-foreground font-medium"
+          }`}
           onClick={() => setMoreOpen((v) => !v)}
           aria-expanded={moreOpen}
         >
           <Icon name="settings" size={20} />
-          <span>Menu</span>
+          <span className="max-w-full overflow-hidden text-ellipsis whitespace-nowrap">Menu</span>
         </button>
       </nav>
 
       {moreOpen && (
         <div
-          className="mobile-sheet-backdrop"
+          className="fixed inset-0 bg-black/65 flex items-end justify-center z-90"
           onClick={() => {
             setMoreOpen(false);
             setCreatingWs(false);
           }}
         >
-          <div className="mobile-sheet" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
-            <div className="mobile-sheet-handle" />
+          <div
+            className="w-full max-h-[82vh] overflow-y-auto bg-surface border-t border-border rounded-t-[18px] px-4 pt-2.5 pb-[max(18px,env(safe-area-inset-bottom))] flex flex-col gap-3.5 shadow-[0_-10px_40px_rgba(0,0,0,0.5)]"
+            onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+          >
+            <div className="w-10 h-1 rounded-full bg-border mx-auto" />
 
-            <div className="mobile-sheet-user">
-              <div className="avatar">{(session.user.name || "?").charAt(0).toUpperCase()}</div>
-              <div className="mobile-sheet-user-meta">
-                <div className="dropdown-head-row">
-                  <span className="dropdown-user-name strong">{session.user.name}</span>
-                  <span className={`plan-badge ${isPro ? "pro" : "free"}`}>
+            <div className="flex items-center gap-3 pb-3 border-b border-border">
+              <div className="size-7 rounded-full border border-border bg-primary/14 text-primary font-bold flex items-center justify-center shrink-0">
+                {(session.user.name || "?").charAt(0).toUpperCase()}
+              </div>
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="overflow-hidden text-ellipsis whitespace-nowrap font-semibold">{session.user.name}</span>
+                  <span
+                    className={`py-0.5 px-1.5 rounded-[5px] text-3xs font-bold tracking-[0.04em] shrink-0 ${
+                      isPro
+                        ? "bg-success/15 text-success border border-success/30"
+                        : "bg-muted text-muted-foreground border border-border-strong"
+                    }`}
+                  >
                     {isPro ? t("settings.users.planPro") : t("settings.users.planFree")}
                   </span>
                 </div>
-                <div className="muted mono truncate">{session.user.email}</div>
+                <div className="text-muted-foreground font-mono truncate">{session.user.email}</div>
               </div>
               <button
                 type="button"
-                className="icon-btn"
+                className="bg-transparent border-0 rounded-lg size-7.5 inline-flex items-center justify-center text-muted-foreground hover:bg-hover hover:text-foreground"
                 onClick={() => {
                   setMoreOpen(false);
                   onSearch();
@@ -118,14 +143,18 @@ export default function BottomNav({
               </button>
             </div>
 
-            <div className="mobile-sheet-section">
-              <div className="mobile-sheet-label">{t("nav.workspace")}</div>
-              <div className="mobile-sheet-ws">
+            <div className="flex flex-col gap-2">
+              <div className="text-label font-semibold text-muted-foreground uppercase tracking-[0.04em]">{t("nav.workspace")}</div>
+              <div className="flex flex-wrap gap-2">
                 {workspaces.map((w) => (
                   <button
                     key={w.id}
                     type="button"
-                    className={`mobile-ws-chip ${w.id === activeId ? "active" : ""}`}
+                    className={`inline-flex items-center gap-1.5 py-1.5 px-2.5 rounded-full border text-xs ${
+                      w.id === activeId
+                        ? "border-primary bg-primary/14 text-primary font-semibold"
+                        : "border-border bg-elevated text-foreground"
+                    }`}
                     onClick={() => {
                       onSelectWorkspace(w.id);
                       setMoreOpen(false);
@@ -136,19 +165,24 @@ export default function BottomNav({
                   </button>
                 ))}
                 {creatingWs ? (
-                  <form className="mobile-ws-form" onSubmit={submitWorkspace}>
+                  <form className="flex items-center gap-1.5 w-full" onSubmit={submitWorkspace}>
                     <input
                       autoFocus
+                      className="flex-1 min-w-0"
                       placeholder={t("nav.workspaceNamePlaceholder")}
                       value={wsName}
                       onChange={(e) => setWsName(e.target.value)}
                     />
-                    <button type="submit" className="btn primary sm">
+                    <Button type="submit" size="sm">
                       <Icon name="plus" size={14} />
-                    </button>
+                    </Button>
                   </form>
                 ) : (
-                  <button type="button" className="mobile-ws-chip add" onClick={() => setCreatingWs(true)}>
+                  <button
+                    type="button"
+                    className="inline-flex items-center gap-1.5 py-1.5 px-2.5 rounded-full border border-border bg-elevated text-muted-foreground text-xs"
+                    onClick={() => setCreatingWs(true)}
+                  >
                     <Icon name="plus" size={14} />
                     <span>{t("nav.createWorkspace")}</span>
                   </button>
@@ -156,12 +190,16 @@ export default function BottomNav({
               </div>
             </div>
 
-            <div className="mobile-sheet-grid">
+            <div className="grid grid-cols-2 gap-2">
               {extraItems.map((item) => (
                 <button
                   key={item.id}
                   type="button"
-                  className={`mobile-sheet-action ${nav === item.id ? "active" : ""}`}
+                  className={`flex items-center gap-2.5 p-3 rounded-[10px] border text-ui font-medium text-left ${
+                    nav === item.id
+                      ? "border-primary bg-primary/14 text-primary"
+                      : "border-border bg-elevated text-foreground"
+                  }`}
                   onClick={() => navigate(item.id)}
                 >
                   <Icon name={item.icon} size={18} />
@@ -170,7 +208,11 @@ export default function BottomNav({
               ))}
               <button
                 type="button"
-                className={`mobile-sheet-action ${nav === "help" ? "active" : ""}`}
+                className={`flex items-center gap-2.5 p-3 rounded-[10px] border text-ui font-medium text-left ${
+                  nav === "help"
+                    ? "border-primary bg-primary/14 text-primary"
+                    : "border-border bg-elevated text-foreground"
+                }`}
                 onClick={() => navigate("help")}
               >
                 <Icon name="help" size={18} />
@@ -178,7 +220,7 @@ export default function BottomNav({
               </button>
               <button
                 type="button"
-                className="mobile-sheet-action"
+                className="flex items-center gap-2.5 p-3 rounded-[10px] border border-border bg-elevated text-foreground text-ui font-medium text-left"
                 onClick={() => {
                   setMoreOpen(false);
                   onOpenSettings();
@@ -189,11 +231,10 @@ export default function BottomNav({
               </button>
             </div>
 
-            <div className="mobile-sheet-footer">
+            <div className="flex flex-col gap-2 pt-1">
               {!isPro && (
-                <button
-                  type="button"
-                  className="btn primary block"
+                <Button
+                  className="w-full"
                   onClick={() => {
                     setMoreOpen(false);
                     onOpenUpgrade();
@@ -201,11 +242,11 @@ export default function BottomNav({
                 >
                   <Icon name="bolt" size={15} />
                   <span>{t("topbar.upgradeToPro")}</span>
-                </button>
+                </Button>
               )}
-              <button
-                type="button"
-                className="btn block mobile-logout-btn"
+              <Button
+                variant="outline"
+                className="w-full text-destructive border-destructive/35 hover:bg-destructive/10 hover:text-destructive"
                 onClick={() => {
                   setMoreOpen(false);
                   onLogout();
@@ -213,7 +254,7 @@ export default function BottomNav({
               >
                 <Icon name="logout" size={15} />
                 <span>{t("topbar.logout")}</span>
-              </button>
+              </Button>
             </div>
           </div>
         </div>

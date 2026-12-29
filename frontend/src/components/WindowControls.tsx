@@ -92,11 +92,11 @@ interface Ctl {
 /** macOS / Linux style */
 export function TrafficLights({ minimize, toggleMaximize, close, maximised }: Ctl) {
   return (
-    <div className="traffic" style={noDragStyle}>
-      <button className="tl close" onClick={close} title="Close" aria-label="Close window" />
-      <button className="tl min" onClick={minimize} title="Minimize" aria-label="Minimize window" />
+    <div className="flex gap-2 items-center pr-1" style={noDragStyle}>
+      <button className="size-3 rounded-full border-0 p-0 bg-window-close hover:brightness-90" onClick={close} title="Close" aria-label="Close window" />
+      <button className="size-3 rounded-full border-0 p-0 bg-window-min hover:brightness-90" onClick={minimize} title="Minimize" aria-label="Minimize window" />
       <button
-        className="tl max"
+        className="size-3 rounded-full border-0 p-0 bg-window-max hover:brightness-90"
         onClick={toggleMaximize}
         title={maximised ? "Restore" : "Maximize"}
         aria-label="Maximize window"
@@ -108,16 +108,16 @@ export function TrafficLights({ minimize, toggleMaximize, close, maximised }: Ct
 /** Windows style */
 export function WinControls({ minimize, toggleMaximize, close, maximised }: Ctl) {
   return (
-    <div className="winctl" style={noDragStyle}>
-      <button onClick={minimize} title="Minimize" aria-label="Minimize window">
+    <div className="flex h-full border-l border-border" style={noDragStyle}>
+      <button className="w-11 bg-transparent border-0 text-muted-foreground flex items-center justify-center hover:bg-white/7 hover:text-foreground" onClick={minimize} title="Minimize" aria-label="Minimize window">
         <svg viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="1.2"><path d="M2 6h8" /></svg>
       </button>
-      <button onClick={toggleMaximize} title={maximised ? "Restore" : "Maximize"} aria-label="Maximize window">
+      <button className="w-11 bg-transparent border-0 text-muted-foreground flex items-center justify-center hover:bg-white/7 hover:text-foreground" onClick={toggleMaximize} title={maximised ? "Restore" : "Maximize"} aria-label="Maximize window">
         <svg viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="1.2">
           {maximised ? <path d="M3.5 3.5V2h6.5v6.5H8.5 M2 3.5h6.5V10H2z" /> : <rect x="2" y="2" width="8" height="8" />}
         </svg>
       </button>
-      <button className="danger" onClick={close} title="Close" aria-label="Close window">
+      <button className="w-11 bg-transparent border-0 text-muted-foreground flex items-center justify-center hover:bg-destructive hover:text-white" onClick={close} title="Close" aria-label="Close window">
         <svg viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7" /></svg>
       </button>
     </div>

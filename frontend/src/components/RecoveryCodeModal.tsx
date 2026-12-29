@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Dialogs } from "@wailsio/runtime";
+import { Button, Dialog, DialogBody, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "../../../../core/ui";
 import { writeExportFile } from "../db";
 import { Icon } from "./Icon";
 
@@ -23,8 +24,6 @@ export default function RecoveryCodeModal({
   const [savedPath, setSavedPath] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [acknowledged, setAcknowledged] = useState(false);
-
-  if (!isOpen) return null;
 
   const handleCopy = () => {
     navigator.clipboard.writeText(recoveryCode).catch(() => {});
@@ -58,33 +57,40 @@ export default function RecoveryCodeModal({
   };
 
   return (
-    <div className="overlay rcm-overlay">
-      <div className="modal rcm-modal" role="dialog" aria-modal="true">
-        <div className="rcm-head">
-          <span className="rcm-icon">
-            <Icon name="shield" size={20} />
-          </span>
-          <div>
-            <h2>Save Your Recovery Code</h2>
-            <p className="rcm-sub">
-              Your private encryption key is protected by this Recovery Code. Save it in a password manager or safe location.
-            </p>
-          </div>
+    <Dialog
+      open={isOpen}
+      onClose={() => {}}
+      closeOnBackdrop={false}
+      closeOnEscape={false}
+      ariaLabel="Save Your Recovery Code"
+      className="max-w-lg"
+    >
+      <DialogHeader className="items-start justify-start">
+        <span className="size-10 rounded-[10px] inline-flex items-center justify-center shrink-0 bg-primary/16 text-primary">
+          <Icon name="shield" size={20} />
+        </span>
+        <div>
+          <DialogTitle>Save Your Recovery Code</DialogTitle>
+          <DialogDescription>
+            Your private encryption key is protected by this Recovery Code. Save it in a password manager or safe location.
+          </DialogDescription>
         </div>
+      </DialogHeader>
 
-        <div className="rcm-code-card">
-          <div className="rcm-label-row">
-            <span className="rcm-label">Recovery Code</span>
-            <button type="button" className="btn sm" onClick={handleCopy}>
+      <DialogBody className="flex flex-col gap-3.5">
+        <div className="py-3 px-3.5 rounded-[10px] bg-background border border-primary/35 flex flex-col gap-2">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-label font-bold uppercase tracking-[0.05em] text-muted-foreground">Recovery Code</span>
+            <Button variant="secondary" size="sm" onClick={handleCopy}>
               <Icon name="copy" size={12} /> {copied ? "Copied" : "Copy"}
-            </button>
+            </Button>
           </div>
-          <code className="mono rcm-code">{recoveryCode}</code>
+          <code className="font-mono text-ui tracking-[0.04em] text-foreground break-all select-text">{recoveryCode}</code>
         </div>
 
-        <button
-          type="button"
-          className="btn rcm-download-btn"
+        <Button
+          variant="secondary"
+          className="w-full"
           disabled={saving}
           onClick={() => void handleDownload()}
         >
@@ -96,18 +102,19 @@ export default function RecoveryCodeModal({
                 ? "koda_recovery_code.txt Saved"
                 : "Download koda_recovery_code.txt"}
           </span>
-        </button>
+        </Button>
 
         {savedPath && (
-          <div className="ws-notice ws-notice-ok rcm-msg mono">Saved to: {savedPath}</div>
+          <div className="rounded-lg px-3.5 py-2.5 text-xs border border-success/35 bg-success/12 text-success text-label m-0 break-words font-mono">Saved to: {savedPath}</div>
         )}
         {saveError && (
-          <div className="error-box rcm-msg">{saveError}</div>
+          <div className="rounded-lg border border-destructive/30 bg-destructive/10 text-destructive px-2.5 py-2 mb-2.5 text-label m-0 break-words">{saveError}</div>
         )}
 
-        <label className="rcm-ack">
+        <label className="flex items-start gap-2.5 text-xs text-muted-foreground leading-snug cursor-pointer">
           <input
             type="checkbox"
+            className="mt-0.5 size-4 shrink-0 accent-primary cursor-pointer"
             checked={acknowledged}
             onChange={(e) => setAcknowledged(e.target.checked)}
           />
@@ -115,18 +122,17 @@ export default function RecoveryCodeModal({
             I have safely saved my Recovery Code and understand that Koda cannot recover it if lost.
           </span>
         </label>
+      </DialogBody>
 
-        <div className="footer">
-          <button
-            type="button"
-            className="btn btn-primary block"
-            disabled={!acknowledged}
-            onClick={onConfirm}
-          >
-            {confirmLabel}
-          </button>
-        </div>
-      </div>
-    </div>
+      <DialogFooter>
+        <Button
+          className="w-full"
+          disabled={!acknowledged}
+          onClick={onConfirm}
+        >
+          {confirmLabel}
+        </Button>
+      </DialogFooter>
+    </Dialog>
   );
 }

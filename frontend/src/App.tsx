@@ -293,7 +293,7 @@ export default function App() {
     setNav("hosts");
   };
 
-  if (session === undefined) return <div className="shell" />;
+  if (session === undefined) return <div className="flex flex-col h-full" />;
 
   if (!session) {
     return <Login onSuccess={startSession} />;
@@ -302,7 +302,7 @@ export default function App() {
   const active = workspaces.find((w) => w.id === activeWs);
 
   return (
-    <div className={isMobile ? "shell mobile" : "shell"}>
+    <div className="flex flex-col h-full">
       {!isMobile && (
         <TopBar
           session={session}
@@ -316,7 +316,7 @@ export default function App() {
           onLogout={logout}
         />
       )}
-      <div className="body">
+      <div className="flex-1 flex min-h-0">
         {!isMobile && (
           <Sidebar
             nav={nav}
@@ -327,9 +327,9 @@ export default function App() {
             onCreateWorkspace={createWorkspace}
           />
         )}
-        <main className="content">
+        <main className={`flex-1 min-w-0 flex flex-col ${isMobile ? "pt-[env(safe-area-inset-top)]" : ""}`}>
           {/* Kept mounted so open terminals survive switching menus */}
-          <div className="view" style={{ display: nav === "hosts" ? "flex" : "none" }}>
+          <div className={`flex-1 min-h-0 ${nav === "hosts" ? "flex" : "hidden"}`}>
             <HostsView
               key={activeWs}
               workspaceId={activeWs}
@@ -342,12 +342,12 @@ export default function App() {
             />
           </div>
           {nav === "keychain" && <KeychainView key={activeWs} workspaceId={activeWs} />}
-          <div className="view" style={{ display: nav === "port-forwarding" ? "flex" : "none" }}>
+          <div className={`flex-1 min-h-0 ${nav === "port-forwarding" ? "flex" : "hidden"}`}>
             <PortForwardingView key={activeWs} workspaceId={activeWs} isActive={nav === "port-forwarding"} />
           </div>
           {nav === "snippets" && <SnippetsView snippets={snippets} onReload={refreshSnippets} />}
           {nav === "known-hosts" && <KnownHostsView />}
-          <div className="view" style={{ display: nav === "sftp" ? "flex" : "none" }}>
+          <div className={`flex-1 min-h-0 ${nav === "sftp" ? "flex" : "hidden"}`}>
             <SftpView key={activeWs} workspaceId={activeWs} isActive={nav === "sftp"} />
           </div>
           {nav === "workspace" && (

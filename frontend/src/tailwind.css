@@ -1,2 +1,114 @@
+@layer theme, base, components, utilities;
 @import "tailwindcss/theme.css" layer(theme);
 @import "tailwindcss/utilities.css" layer(utilities);
+@source "../../../core/ui";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme inline {
+  /* Shared Koda semantic tokens (mapped to core/ui/themes.css) */
+  --color-background: var(--koda-bg);
+  --color-foreground: var(--koda-text);
+  --color-surface: var(--koda-surface);
+  --color-surface-alt: var(--koda-surface-alt);
+  --color-elevated: var(--koda-elevated);
+  --color-hover: var(--koda-hover);
+  --color-border: var(--koda-border);
+  --color-border-strong: var(--koda-border-strong);
+  --color-card: var(--koda-surface);
+  --color-card-foreground: var(--koda-text);
+  --color-muted: var(--koda-elevated);
+  --color-muted-foreground: var(--koda-text-muted);
+  --color-primary: var(--koda-accent);
+  --color-primary-hover: var(--koda-accent-hover);
+  --color-primary-foreground: #ffffff;
+  --color-secondary: var(--koda-elevated);
+  --color-secondary-foreground: var(--koda-text);
+  --color-accent: var(--koda-hover);
+  --color-accent-foreground: var(--koda-text);
+  --color-success: var(--koda-success);
+  --color-warning: var(--koda-warning);
+  --color-destructive: var(--koda-danger);
+  --color-destructive-foreground: #ffffff;
+  --color-ring: var(--koda-accent);
+  --color-window-close: #ff5f57;
+  --color-window-min: #febc2e;
+  --color-window-max: #28c840;
+  --color-tunnel-remote: #7c3aed;
+  --color-tunnel-dynamic: #0d9488;
+  --color-tunnel-dynamic-text: #2dd4bf;
+  --color-promo-start: #f59e0b;
+  --color-promo-end: #ea580c;
+
+  /* Fonts */
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "JetBrains Mono", "Source Code Pro", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  /* Shared Font Size Scale */
+  --text-3xs: 0.5625rem;
+  --text-2xs: 0.625rem;
+  --text-label: 0.6875rem;
+  --text-ui: 0.8125rem;
+
+  /* Border Radius */
+  --radius-sm: 0.25rem;
+  --radius-md: 0.375rem;
+  --radius-lg: 0.5rem;
+  --radius-xl: 0.75rem;
+  --radius-2xl: 1rem;
+  --radius-full: 9999px;
+
+  /* Animations */
+  --animate-koda-spin: koda-spin 0.75s linear infinite;
+  --animate-ka-spin: ka-spin 1s linear infinite;
+
+  @keyframes koda-spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+
+  @keyframes ka-spin {
+    from {
+      transform: rotate(0deg);
+    }
+    to {
+      transform: rotate(360deg);
+    }
+  }
+}
+
+@layer base {
+  .xterm .xterm-decoration-overview-ruler {
+    display: none;
+  }
+
+  ::-webkit-scrollbar {
+    width: 4px;
+    height: 4px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: color-mix(in oklab, var(--koda-text-muted) 28%, transparent);
+    border-radius: 9999px;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: color-mix(in oklab, var(--koda-text-muted) 50%, transparent);
+  }
+
+  ::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+
+  @supports not selector(::-webkit-scrollbar) {
+    * {
+      scrollbar-width: thin;
+      scrollbar-color: color-mix(in oklab, var(--koda-text-muted) 28%, transparent) transparent;
+    }
+  }
+}

@@ -40,6 +40,7 @@ import {
 import { isProActive } from "../sync";
 import { SUPPORTED_LANGUAGES, useI18n, type Language } from "../i18n";
 import { TERMINAL_THEMES, type TerminalTheme } from "../themes";
+import { Button } from "../../../../core/ui";
 import { applyKodaTheme, getStoredKodaTheme, type KodaThemeId } from "../../../../core/ui/theme";
 import { ThemePicker } from "../../../../core/ui/ThemePicker";
 import type { User, Workspace } from "../types";
@@ -97,7 +98,7 @@ function getSubscriptionDaysRemaining(user: User): number | null {
 
 function GoogleLogo({ size = 16 }: { size?: number }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" style={{ flexShrink: 0 }}>
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" className="shrink-0">
       <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z" />
       <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24z" />
       <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14z" />
@@ -108,7 +109,7 @@ function GoogleLogo({ size = 16 }: { size?: number }) {
 
 function GitHubLogo({ size = 16 }: { size?: number }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style={{ flexShrink: 0 }}>
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className="shrink-0">
       <path fillRule="evenodd" clipRule="evenodd" d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0 0 24 12c0-6.63-5.37-12-12-12z" />
     </svg>
   );
@@ -136,26 +137,26 @@ function ThemeThumb({ theme }: { theme: TerminalTheme }) {
   const bg = theme.xterm.background ?? "#141729";
   return (
     <div
-      className="theme-thumb"
+      className="w-19.5 h-12.5 rounded-lg border-[1.5px] py-2.25 px-1.75 flex flex-col justify-between shrink-0 box-border"
       style={{
         backgroundColor: bg,
         borderColor: theme.kind === "light" ? "rgba(15, 23, 42, 0.18)" : theme.accent + "66",
       }}
       aria-hidden="true"
     >
-      <div className="theme-thumb-row">
-        <span style={{ backgroundColor: c2, width: "38%" }} />
-        <span style={{ backgroundColor: c1, width: "54%" }} />
+      <div className="flex items-center gap-1">
+        <span className="h-1.25 rounded-full block" style={{ backgroundColor: c2, width: "38%" }} />
+        <span className="h-1.25 rounded-full block" style={{ backgroundColor: c1, width: "54%" }} />
       </div>
-      <div className="theme-thumb-row">
-        <span style={{ backgroundColor: c1, width: "68%" }} />
-        <span style={{ backgroundColor: c2, width: "22%" }} />
+      <div className="flex items-center gap-1">
+        <span className="h-1.25 rounded-full block" style={{ backgroundColor: c1, width: "68%" }} />
+        <span className="h-1.25 rounded-full block" style={{ backgroundColor: c2, width: "22%" }} />
       </div>
-      <div className="theme-thumb-row">
-        <span style={{ backgroundColor: c3, width: "16%" }} />
-        <span style={{ backgroundColor: c2, width: "30%" }} />
-        <span style={{ backgroundColor: c1, width: "20%" }} />
-        <span className="theme-thumb-cursor" style={{ backgroundColor: theme.accent }} />
+      <div className="flex items-center gap-1">
+        <span className="h-1.25 rounded-full block" style={{ backgroundColor: c3, width: "16%" }} />
+        <span className="h-1.25 rounded-full block" style={{ backgroundColor: c2, width: "30%" }} />
+        <span className="h-1.25 rounded-full block" style={{ backgroundColor: c1, width: "20%" }} />
+        <span className="w-0.75 h-1.75 rounded-[1px] block" style={{ backgroundColor: theme.accent }} />
       </div>
     </div>
   );
@@ -753,122 +754,122 @@ export default function SettingsView({
         role="dialog"
         aria-modal="true"
         aria-label={t("settings.title")}
-        className="w-[90vw] h-[90vh] max-w-[90vw] max-h-[90vh] rounded-xl bg-[var(--koda-surface)] border border-[var(--koda-border)] shadow-2xl overflow-hidden flex flex-col text-[var(--koda-text)]"
+        className="w-[90vw] h-[90vh] max-w-[90vw] max-h-[90vh] rounded-xl bg-surface border border-border shadow-2xl overflow-hidden flex flex-col text-foreground"
         onMouseDown={(e) => e.stopPropagation()}
       >
         <div
-          className="flex min-h-13 items-center justify-between border-b border-[var(--koda-border)] px-5 bg-[var(--koda-bg)] shrink-0"
+          className="flex min-h-13 items-center justify-between border-b border-border px-5 bg-background shrink-0"
         >
           <div className="flex items-center gap-2.5">
-            <div className="p-1.5 rounded-lg bg-[var(--koda-accent)]/15 border border-[var(--koda-accent)]/30 text-[var(--koda-accent)] flex items-center justify-center">
-              <span className="material-symbols-outlined text-[16px]">settings</span>
+            <div className="p-1.5 rounded-lg bg-primary/15 border border-primary/30 text-primary flex items-center justify-center">
+              <span className="material-symbols-outlined text-base">settings</span>
             </div>
             <div>
-              <h2 className="text-sm font-semibold text-[var(--koda-text)] m-0 flex items-center gap-2">
+              <h2 className="text-sm font-semibold text-foreground m-0 flex items-center gap-2">
                 {t("settings.title")}
               </h2>
-              <p className="text-[11px] text-[var(--koda-text-muted)] hidden sm:block m-0">
+              <p className="text-label text-muted-foreground hidden sm:block m-0">
                 Configure theme appearance, sessions, account, backup, and updates
               </p>
             </div>
           </div>
           <div className="flex items-center gap-2">
-            <kbd className="hidden sm:inline-block rounded bg-[var(--koda-elevated)] px-1.5 py-0.5 text-[10px] text-[var(--koda-text-muted)] font-mono border border-[var(--koda-border-strong)]">
+            <kbd className="hidden sm:inline-block rounded bg-elevated px-1.5 py-0.5 text-2xs text-muted-foreground font-mono border border-border-strong">
               ESC
             </kbd>
             <button
               type="button"
               onClick={onClose}
               aria-label={t("settings.close")}
-              className="p-1.5 rounded-lg border-0 bg-transparent text-[var(--koda-text-muted)] hover:text-white hover:bg-[var(--koda-hover)] transition-colors cursor-pointer flex items-center justify-center"
+              className="p-1.5 rounded-lg border-0 bg-transparent text-muted-foreground hover:text-white hover:bg-hover transition-colors cursor-pointer flex items-center justify-center"
             >
-              <span className="material-symbols-outlined text-[16px]">close</span>
+              <span className="material-symbols-outlined text-base">close</span>
             </button>
           </div>
         </div>
 
         <div className="flex flex-col md:flex-row flex-1 min-h-0">
-          <aside className="w-full md:w-48 border-b md:border-b-0 md:border-r border-[var(--koda-border)] bg-[var(--koda-bg)] p-2 md:p-2.5 flex flex-row md:flex-col gap-1 overflow-x-auto md:overflow-y-auto shrink-0">
+          <aside className="w-full md:w-48 border-b md:border-b-0 md:border-r border-border bg-background p-2 md:p-2.5 flex flex-row md:flex-col gap-1 overflow-x-auto md:overflow-y-auto shrink-0">
             <button
               type="button"
               className={`flex items-center gap-2.5 px-3 py-2 rounded-lg border-0 text-xs font-medium transition-colors text-left cursor-pointer shrink-0 ${
                 tab === "themes"
-                  ? "bg-[var(--koda-accent)] text-white shadow-xs"
-                  : "bg-transparent text-[var(--koda-text-muted)] hover:text-[var(--koda-text)] hover:bg-[var(--koda-elevated)]"
+                  ? "bg-primary text-white shadow-xs"
+                  : "bg-transparent text-muted-foreground hover:text-foreground hover:bg-elevated"
               }`}
               onClick={() => setTab("themes")}
             >
-              <span className="material-symbols-outlined text-[16px]">palette</span>
+              <span className="material-symbols-outlined text-base">palette</span>
               <span>{t("settings.tab.appearance")}</span>
             </button>
             <button
               type="button"
               className={`flex items-center gap-2.5 px-3 py-2 rounded-lg border-0 text-xs font-medium transition-colors text-left cursor-pointer shrink-0 ${
                 tab === "sessions"
-                  ? "bg-[var(--koda-accent)] text-white shadow-xs"
-                  : "bg-transparent text-[var(--koda-text-muted)] hover:text-[var(--koda-text)] hover:bg-[var(--koda-elevated)]"
+                  ? "bg-primary text-white shadow-xs"
+                  : "bg-transparent text-muted-foreground hover:text-foreground hover:bg-elevated"
               }`}
               onClick={() => setTab("sessions")}
             >
-              <span className="material-symbols-outlined text-[16px]">devices</span>
+              <span className="material-symbols-outlined text-base">devices</span>
               <span>{t("settings.tab.sessions")}</span>
             </button>
             <button
               type="button"
               className={`flex items-center gap-2.5 px-3 py-2 rounded-lg border-0 text-xs font-medium transition-colors text-left cursor-pointer shrink-0 ${
                 tab === "users"
-                  ? "bg-[var(--koda-accent)] text-white shadow-xs"
-                  : "bg-transparent text-[var(--koda-text-muted)] hover:text-[var(--koda-text)] hover:bg-[var(--koda-elevated)]"
+                  ? "bg-primary text-white shadow-xs"
+                  : "bg-transparent text-muted-foreground hover:text-foreground hover:bg-elevated"
               }`}
               onClick={() => setTab("users")}
             >
-              <span className="material-symbols-outlined text-[16px]">person</span>
+              <span className="material-symbols-outlined text-base">person</span>
               <span>{t("settings.tab.users")}</span>
             </button>
             <button
               type="button"
               className={`flex items-center gap-2.5 px-3 py-2 rounded-lg border-0 text-xs font-medium transition-colors text-left cursor-pointer shrink-0 ${
                 tab === "export"
-                  ? "bg-[var(--koda-accent)] text-white shadow-xs"
-                  : "bg-transparent text-[var(--koda-text-muted)] hover:text-[var(--koda-text)] hover:bg-[var(--koda-elevated)]"
+                  ? "bg-primary text-white shadow-xs"
+                  : "bg-transparent text-muted-foreground hover:text-foreground hover:bg-elevated"
               }`}
               onClick={() => setTab("export")}
             >
-              <span className="material-symbols-outlined text-[16px]">inventory_2</span>
+              <span className="material-symbols-outlined text-base">inventory_2</span>
               <span>{t("settings.tab.export")}</span>
             </button>
             <button
               type="button"
               className={`flex items-center justify-between gap-2 px-3 py-2 rounded-lg border-0 text-xs font-medium transition-colors text-left cursor-pointer shrink-0 ${
                 tab === "about"
-                  ? "bg-[var(--koda-accent)] text-white shadow-xs"
-                  : "bg-transparent text-[var(--koda-text-muted)] hover:text-[var(--koda-text)] hover:bg-[var(--koda-elevated)]"
+                  ? "bg-primary text-white shadow-xs"
+                  : "bg-transparent text-muted-foreground hover:text-foreground hover:bg-elevated"
               }`}
               onClick={() => setTab("about")}
             >
               <span className="flex items-center gap-2.5">
-                <span className="material-symbols-outlined text-[16px]">info</span>
+                <span className="material-symbols-outlined text-base">info</span>
                 <span>Version</span>
               </span>
               {updateInfo?.hasUpdate && (
                 <span
-                  className={`w-2 h-2 rounded-full ${
-                    tab === "about" ? "bg-emerald-300" : "bg-emerald-400"
+                  className={`size-2 rounded-full ${
+                    tab === "about" ? "bg-success/80" : "bg-success"
                   }`}
                 />
               )}
             </button>
           </aside>
 
-          <div className="flex-1 overflow-y-auto p-6 md:p-8 bg-[var(--koda-surface)]">
+          <div className="flex-1 overflow-y-auto p-6 md:p-8 bg-surface">
             {tab === "themes" ? (
-              <div className="appearance-panel space-y-4">
-                <div className="bg-[var(--koda-bg)] border border-[var(--koda-border)] rounded-xl p-4 space-y-3">
+              <div className="flex flex-col gap-4.5 space-y-4">
+                <div className="bg-background border border-border rounded-xl p-4 space-y-3">
                   <div>
-                    <div className="text-xs font-semibold uppercase tracking-wider text-[var(--koda-text)]">
+                    <div className="text-xs font-semibold uppercase tracking-wider text-foreground">
                       Koda Color Themes
                     </div>
-                    <div className="text-[11px] text-[var(--koda-text-muted)] mt-0.5">
+                    <div className="text-label text-muted-foreground mt-0.5">
                       Shared across Koda API, Koda DB, and Koda Term (6 dark, 4 light).
                     </div>
                   </div>
@@ -880,23 +881,27 @@ export default function SettingsView({
                     }}
                   />
                 </div>
-                <div className="settings-lang-card bg-[var(--koda-bg)] border border-[var(--koda-border)] rounded-xl p-4">
-                  <div className="settings-lang-row">
+                <div className="bg-background border border-border rounded-xl p-4">
+                  <div className="flex items-center justify-between gap-3.5 flex-wrap">
                     <div>
-                      <div className="text-xs font-semibold text-[var(--koda-text)]">{t("settings.language.title")}</div>
-                      <div className="text-[11px] text-[var(--koda-text-muted)]">{t("settings.language.sub")}</div>
+                      <div className="text-xs font-semibold text-foreground">{t("settings.language.title")}</div>
+                      <div className="text-label text-muted-foreground">{t("settings.language.sub")}</div>
                     </div>
-                    <div className="settings-lang-pills" role="radiogroup" aria-label={t("settings.language.title")}>
+                    <div className="flex items-center gap-2 flex-wrap" role="radiogroup" aria-label={t("settings.language.title")}>
                       {SUPPORTED_LANGUAGES.map((opt) => (
                         <button
                           key={opt.code}
                           type="button"
                           role="radio"
                           aria-checked={language === opt.code}
-                          className={`settings-lang-btn ${language === opt.code ? "active" : ""}`}
+                          className={`inline-flex items-center gap-1.75 px-3 py-1.5 rounded-[9px] border text-xs cursor-pointer transition-colors ${
+                            language === opt.code
+                              ? "border-primary bg-primary/14 text-primary font-semibold"
+                              : "border-border bg-background text-muted-foreground font-medium hover:text-foreground hover:border-muted-foreground"
+                          }`}
                           onClick={() => void handleSelectLanguage(opt.code)}
                         >
-                          <span className="settings-lang-code">{opt.code.toUpperCase()}</span>
+                          <span className="text-2xs font-bold tracking-[0.05em] opacity-80">{opt.code.toUpperCase()}</span>
                           <span>{opt.nativeName}</span>
                         </button>
                       ))}
@@ -905,8 +910,8 @@ export default function SettingsView({
                 </div>
 
                 <div>
-                  <div className="settings-section-title text-xs font-semibold uppercase tracking-wider text-[var(--koda-text-muted)]">{t("settings.themes.title")}</div>
-                  <div className="theme-list" role="radiogroup" aria-label={t("settings.themes.aria")}>
+                  <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-3.5">{t("settings.themes.title")}</div>
+                  <div className="grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-2" role="radiogroup" aria-label={t("settings.themes.aria")}>
                     {TERMINAL_THEMES.map((theme) => {
                       const active = theme.id === themeId;
                       return (
@@ -915,18 +920,22 @@ export default function SettingsView({
                           type="button"
                           role="radio"
                           aria-checked={active}
-                          className={`theme-item ${active ? "active" : ""}`}
+                          className={`flex items-center gap-3 w-full py-2 px-2.5 border rounded-[10px] text-left transition-colors ${
+                            active
+                              ? "bg-elevated border-border"
+                              : "bg-transparent border-transparent hover:bg-surface"
+                          }`}
                           onClick={() => onSelectTheme(theme.id)}
                         >
                           <ThemeThumb theme={theme} />
-                          <div className="theme-meta">
+                          <div className="flex flex-col gap-0.5 min-w-0">
                             <div
-                              className="theme-name"
+                              className="text-ui font-semibold text-foreground"
                               style={active ? { color: theme.accent } : undefined}
                             >
                               {theme.name}
                             </div>
-                            <div className="theme-sub">
+                            <div className="text-label text-muted-foreground">
                               {theme.tag ? (
                                 <span style={active ? { color: theme.accent } : undefined}>
                                   {theme.tag}
@@ -945,52 +954,52 @@ export default function SettingsView({
                 </div>
               </div>
             ) : tab === "sessions" ? (
-              <div className="sessions-panel">
-                <div className="sessions-head">
+              <div className="flex flex-col gap-3.5">
+                <div className="flex items-start justify-between gap-3">
                   <div>
-                    <div className="settings-section-title text-xs font-semibold uppercase tracking-wider text-[var(--koda-text-muted)]" style={{ marginBottom: 4 }}>
+                    <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">
                       {t("settings.sessions.title")}
                     </div>
-                    <div className="sessions-sub">
+                    <div className="text-xs text-muted-foreground">
                       {t("settings.sessions.sub")}
                     </div>
                   </div>
                   <button
                     type="button"
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[var(--koda-border-strong)] bg-[var(--koda-surface)] hover:bg-[var(--koda-hover)] text-[var(--koda-text)] text-[11px] font-medium transition-colors cursor-pointer disabled:opacity-50"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-border-strong bg-surface hover:bg-hover text-foreground text-label font-medium transition-colors cursor-pointer disabled:opacity-50"
                     onClick={() => void fetchSessions()}
                     disabled={loadingSessions}
                   >
-                    <span className="material-symbols-outlined text-[14px]">refresh</span>
+                    <span className="material-symbols-outlined text-sm">refresh</span>
                     <span>{loadingSessions ? t("common.refreshing") : t("common.refresh")}</span>
                   </button>
                 </div>
 
-                <div className="sessions-overview-card">
-                  <div className="sessions-overview-top">
+                <div className="border border-border rounded-xl bg-surface p-4 flex flex-col gap-3.5">
+                  <div className="flex items-center justify-between gap-3 flex-wrap">
                     <div>
-                      <div className="sessions-count-row">
-                        <span className="sessions-label">{t("settings.sessions.title")}</span>
-                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[var(--koda-accent)]/15 text-[var(--koda-accent)] border border-[var(--koda-accent)]/30">{sessions.length} / 3</span>
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-bold uppercase tracking-[0.04em] text-foreground">{t("settings.sessions.title")}</span>
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-2xs font-semibold bg-primary/15 text-primary border border-primary/30">{sessions.length} / 3</span>
                       </div>
-                      <div className="sessions-hint">
+                      <div className="text-label text-muted-foreground mt-1">
                         {t("settings.sessions.hint")}
                       </div>
                     </div>
                     {sessions.some((s) => !s.is_current) && (
                       <button
                         type="button"
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-rose-500/30 bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 text-xs font-medium transition-colors cursor-pointer disabled:opacity-50"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-destructive/30 bg-destructive/10 hover:bg-destructive/20 text-destructive text-xs font-medium transition-colors cursor-pointer disabled:opacity-50"
                         onClick={() => void handleRevokeAllOther()}
                         disabled={revokingAll}
                       >
-                        <span className="material-symbols-outlined text-[14px]">logout</span>
+                        <span className="material-symbols-outlined text-sm">logout</span>
                         <span>{revokingAll ? t("settings.sessions.signingOut") : t("settings.sessions.signOutAll")}</span>
                       </button>
                     )}
                   </div>
 
-                  <div className="sessions-slots">
+                  <div className="grid grid-cols-3 gap-2">
                     {[0, 1, 2].map((slotIdx) => {
                       const slot = sessions[slotIdx];
                       const occupied = Boolean(slot);
@@ -998,16 +1007,16 @@ export default function SettingsView({
                       return (
                         <div
                           key={slotIdx}
-                          className={`sessions-slot ${occupied ? (current ? "current" : "occupied") : ""}`}
+                          className={`flex items-center gap-2 p-2.5 rounded-[10px] border min-w-0 ${occupied ? (current ? "border-solid opacity-100 border-primary bg-primary/14" : "border-solid opacity-100 border-border bg-elevated") : "border-dashed opacity-70 border-border bg-elevated"}`}
                         >
-                          <span className={`sessions-dot ${occupied ? (current ? "current" : "occupied") : ""}`} />
-                          <div className="sessions-slot-meta">
-                            <div className="sessions-slot-name">
+                          <span className={`size-2 rounded-full shrink-0 ${occupied ? (current ? "bg-primary" : "bg-success") : "bg-muted-foreground"}`} />
+                          <div className="min-w-0 flex-1">
+                            <div className="text-label font-semibold text-foreground truncate">
                               {occupied
                                 ? slot.device_name || `${t("settings.tab.sessions")} ${slotIdx + 1}`
                                 : t("settings.sessions.slotAvailable", { n: slotIdx + 1 })}
                             </div>
-                            <div className="sessions-slot-sub">
+                            <div className="text-2xs text-muted-foreground truncate">
                               {occupied
                                 ? current
                                   ? t("settings.sessions.currentSession")
@@ -1022,38 +1031,38 @@ export default function SettingsView({
                 </div>
 
                 {sessionsError && (
-                  <div className="flex items-center gap-2 rounded-lg border border-rose-800/40 bg-rose-950/25 px-3 py-2 text-[11px] text-rose-300">{sessionsError}</div>
+                  <div className="flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/15 px-3 py-2 text-label text-destructive">{sessionsError}</div>
                 )}
 
-                <div className="sessions-list-title">
+                <div className="text-label font-bold uppercase tracking-[0.04em] text-muted-foreground">
                   {t("settings.sessions.connectedDevices", { count: sessions.length })}
                 </div>
 
                 {loadingSessions && sessions.length === 0 ? (
-                  <div className="bg-[var(--koda-bg)] border border-[var(--koda-border)] rounded-xl p-6 text-xs text-[var(--koda-text-muted)] text-center">{t("settings.sessions.loading")}</div>
+                  <div className="bg-background border border-border rounded-xl p-6 text-xs text-muted-foreground text-center">{t("settings.sessions.loading")}</div>
                 ) : sessions.length === 0 ? (
-                  <div className="bg-[var(--koda-bg)] border border-[var(--koda-border)] rounded-xl p-6 text-xs text-[var(--koda-text-muted)] text-center">{t("settings.sessions.empty")}</div>
+                  <div className="bg-background border border-border rounded-xl p-6 text-xs text-muted-foreground text-center">{t("settings.sessions.empty")}</div>
                 ) : (
-                  <div className="sessions-list">
+                  <div className="flex flex-col gap-2">
                     {sessions.map((sess) => {
                       const busy = revokingId === sess.id;
                       return (
                         <div
                           key={sess.id}
-                          className={`sessions-item ${sess.is_current ? "current" : ""}`}
+                          className={`flex items-center justify-between gap-3 px-3.5 py-3 rounded-xl border bg-surface ${sess.is_current ? "border-primary" : "border-border"}`}
                         >
-                          <div className="sessions-item-left">
-                            <div className={`sessions-device-icon ${sess.is_current ? "current" : ""}`}>
-                              <span className="material-symbols-outlined text-[16px]">terminal</span>
+                          <div className="flex items-center gap-3 min-w-0">
+                            <div className={`size-9 rounded-[10px] flex items-center justify-center shrink-0 ${sess.is_current ? "bg-primary/14 text-primary" : "bg-elevated text-muted-foreground"}`}>
+                              <span className="material-symbols-outlined text-base">terminal</span>
                             </div>
-                            <div className="sessions-item-meta">
-                              <div className="sessions-item-title">
+                            <div className="flex flex-col gap-0.75 min-w-0">
+                              <div className="flex items-center gap-2 text-ui font-semibold text-foreground flex-wrap">
                                 <span>{sess.device_name || t("settings.sessions.desktopClient")}</span>
                                 {sess.is_current && (
-                                  <span className="sessions-current-badge">{t("settings.sessions.currentDevice")}</span>
+                                  <span className="text-2xs font-semibold py-0.5 px-1.75 rounded-full bg-success/14 text-success border border-success/30">{t("settings.sessions.currentDevice")}</span>
                                 )}
                               </div>
-                              <div className="sessions-item-details">
+                              <div className="flex items-center gap-3 text-label text-muted-foreground flex-wrap">
                                 {sess.ip_address && <span>{sess.ip_address}</span>}
                                 {sess.last_active_at && (
                                   <span>
@@ -1068,11 +1077,11 @@ export default function SettingsView({
                           {!sess.is_current && (
                             <button
                               type="button"
-                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-rose-500/30 bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 text-xs font-medium transition-colors cursor-pointer disabled:opacity-50"
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-destructive/30 bg-destructive/10 hover:bg-destructive/20 text-destructive text-xs font-medium transition-colors cursor-pointer disabled:opacity-50"
                               onClick={() => void handleRevokeSession(sess.id)}
                               disabled={busy}
                             >
-                              <span className="material-symbols-outlined text-[14px]">logout</span>
+                              <span className="material-symbols-outlined text-sm">logout</span>
                               <span>{busy ? t("settings.sessions.signingOut") : t("settings.sessions.signOut")}</span>
                             </button>
                           )}
@@ -1083,30 +1092,30 @@ export default function SettingsView({
                 )}
               </div>
             ) : tab === "users" ? (
-              <div className="user-panel">
+              <div className="flex flex-col gap-3.5">
                 <div>
-                  <div className="settings-section-title text-xs font-semibold uppercase tracking-wider text-[var(--koda-text-muted)]" style={{ marginBottom: 4 }}>
+                  <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">
                     {t("settings.users.title")}
                   </div>
-                  <div className="sessions-sub">
+                  <div className="text-xs text-muted-foreground">
                     {t("settings.users.sub")}
                   </div>
                 </div>
 
                 {/* Subscription Plan */}
-                <div className="user-card user-plan-card">
-                  <div className="user-plan-info">
-                    <div className="user-card-title-row">
-                      <span className="text-xs font-semibold text-[var(--koda-text)]">{t("settings.users.planTitle")}</span>
+                <div className="border border-border rounded-xl p-4 bg-surface flex flex-col gap-3 flex-row items-center justify-between gap-3.5 flex-wrap">
+                  <div className="flex flex-col gap-1 min-w-0 flex-1">
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-semibold text-foreground">{t("settings.users.planTitle")}</span>
                       {proActive ? (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">{t("settings.users.planPro")}</span>
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-2xs font-semibold bg-success/15 text-success border border-success/30">{t("settings.users.planPro")}</span>
                       ) : proExpired ? (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-rose-500/15 text-rose-400 border border-rose-500/30">{t("settings.users.planProExpired")}</span>
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-2xs font-semibold bg-destructive/15 text-destructive border border-destructive/30">{t("settings.users.planProExpired")}</span>
                       ) : (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-zinc-500/15 text-[var(--koda-text)] border border-zinc-500/30">{t("settings.users.planFree")}</span>
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-2xs font-semibold bg-muted text-foreground border border-border-strong">{t("settings.users.planFree")}</span>
                       )}
                     </div>
-                    <div className="text-[11px] text-[var(--koda-text-muted)]">
+                    <div className="text-label text-muted-foreground">
                       {proActive ? (
                         formattedSubscriptionEnd ? (
                           <>
@@ -1126,7 +1135,7 @@ export default function SettingsView({
                         formattedSubscriptionEnd ? (
                           <>
                             {t("settings.users.expiredOn")}{" "}
-                            <strong className="user-text-error">{formattedSubscriptionEnd}</strong>.{" "}
+                            <strong className="text-destructive">{formattedSubscriptionEnd}</strong>.{" "}
                             {t("settings.users.renewToRestore")}
                           </>
                         ) : (
@@ -1138,15 +1147,15 @@ export default function SettingsView({
                     </div>
                   </div>
                   {onUpgradeToPro && (
-                    <button
-                      type="button"
-                      className={`btn ${proExpired ? "sessions-danger-btn" : "btn-primary"} user-plan-btn`}
+                    <Button
+                      variant={proExpired ? "destructive" : "default"}
+                      className="inline-flex items-center gap-1.5 shrink-0"
                       onClick={() => {
                         onClose();
                         onUpgradeToPro();
                       }}
                     >
-                      <span className="material-symbols-outlined text-[14px]">workspace_premium</span>
+                      <span className="material-symbols-outlined text-sm">workspace_premium</span>
                       <span>
                         {proActive
                           ? t("settings.users.extendPro")
@@ -1154,32 +1163,32 @@ export default function SettingsView({
                             ? t("settings.users.renewPro")
                             : t("settings.users.upgradeToPro")}
                       </span>
-                    </button>
+                    </Button>
                   )}
                 </div>
 
                 {/* Display Name */}
-                <div className="bg-[var(--koda-bg)] border border-[var(--koda-border)] rounded-xl p-4">
+                <div className="bg-background border border-border rounded-xl p-4">
                   <div>
-                    <div className="text-xs font-semibold text-[var(--koda-text)]">{t("settings.users.displayName")}</div>
-                    <div className="text-[11px] text-[var(--koda-text-muted)]">
+                    <div className="text-xs font-semibold text-foreground">{t("settings.users.displayName")}</div>
+                    <div className="text-label text-muted-foreground">
                       {t("settings.users.displayNameSub")}
                     </div>
                   </div>
                   {nameMessage && (
-                    <div className={`about-status ${nameMessage.type}`}>{nameMessage.text}</div>
+                    <div className={`rounded-[10px] px-3 py-2.5 text-xs border ${nameMessage.type === "success" ? "bg-success/12 border-success/30 text-success" : "bg-destructive/12 border-destructive/30 text-destructive"}`}>{nameMessage.text}</div>
                   )}
-                  <form onSubmit={(e) => void handleSaveName(e)} className="user-inline-form">
+                  <form onSubmit={(e) => void handleSaveName(e)} className="flex items-center gap-2.5">
                     <input
                       type="text"
-                      className="w-full rounded-lg border border-[var(--koda-border-strong)] bg-[var(--koda-surface-alt)] px-3 py-2 text-xs text-[var(--koda-text)] placeholder:text-zinc-500 focus:outline-none focus:border-[var(--koda-accent)]"
+                      className="w-full rounded-lg border border-border-strong bg-surface-alt px-3 py-2 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-primary focus-visible:ring-2 focus-visible:ring-ring/40"
                       value={name}
                       onChange={(e) => setName(e.target.value)}
                       placeholder={t("settings.users.displayNamePlaceholder")}
                     />
                     <button
                       type="submit"
-                      className="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-lg border-0 bg-[var(--koda-accent)] hover:bg-[var(--koda-accent-hover)] text-white text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
+                      className="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-lg border-0 bg-primary hover:bg-primary-hover text-white text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
                       disabled={isSavingName || !name.trim() || name.trim() === user.name}
                     >
                       {isSavingName ? t("common.saving") : t("settings.users.saveName")}
@@ -1188,34 +1197,34 @@ export default function SettingsView({
                 </div>
 
                 {/* Email Address with OTP Change Workflow */}
-                <div className="bg-[var(--koda-bg)] border border-[var(--koda-border)] rounded-xl p-4">
-                  <div className="user-card-head">
+                <div className="bg-background border border-border rounded-xl p-4">
+                  <div className="flex items-start justify-between gap-3">
                     <div>
-                      <div className="text-xs font-semibold text-[var(--koda-text)]">{t("settings.users.emailTitle")}</div>
-                      <div className="text-[11px] text-[var(--koda-text-muted)]">
+                      <div className="text-xs font-semibold text-foreground">{t("settings.users.emailTitle")}</div>
+                      <div className="text-label text-muted-foreground">
                         {t("settings.users.emailSub")}
                       </div>
                     </div>
                     {user.email_verified ? (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">{t("settings.users.verified")}</span>
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-2xs font-semibold bg-success/15 text-success border border-success/30">{t("settings.users.verified")}</span>
                     ) : (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/15 text-amber-400 border border-amber-500/30">{t("settings.users.unverified")}</span>
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-2xs font-semibold bg-warning/15 text-warning border border-warning/30">{t("settings.users.unverified")}</span>
                     )}
                   </div>
                   {emailMessage && (
-                    <div className={`about-status ${emailMessage.type}`}>{emailMessage.text}</div>
+                    <div className={`rounded-[10px] px-3 py-2.5 text-xs border ${emailMessage.type === "success" ? "bg-success/12 border-success/30 text-success" : "bg-destructive/12 border-destructive/30 text-destructive"}`}>{emailMessage.text}</div>
                   )}
-                  <div className="user-inline-form">
+                  <div className="flex items-center gap-2.5">
                     <input
                       type="email"
-                      className="w-full rounded-lg border border-[var(--koda-border)] bg-[var(--koda-surface-alt)] px-3 py-2 text-xs text-zinc-500 cursor-not-allowed"
+                      className="w-full rounded-lg border border-border bg-surface-alt px-3 py-2 text-xs text-muted-foreground cursor-not-allowed"
                       disabled
                       value={user.email}
                     />
                     {!isEditingEmail && (
                       <button
                         type="button"
-                        className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--koda-border-strong)] bg-[var(--koda-elevated)] hover:bg-[var(--koda-hover)] text-[var(--koda-text)] text-xs font-medium transition-colors cursor-pointer disabled:opacity-50"
+                        className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg border border-border-strong bg-elevated hover:bg-hover text-foreground text-xs font-medium transition-colors cursor-pointer disabled:opacity-50"
                         onClick={() => {
                           setIsEditingEmail(true);
                           setEmailMessage(null);
@@ -1227,12 +1236,12 @@ export default function SettingsView({
                   </div>
 
                   {isEditingEmail && !otpSent && (
-                    <form onSubmit={(e) => void handleRequestOtp(e)} className="bg-[var(--koda-surface-alt)] border border-[var(--koda-border)] rounded-xl p-4 space-y-3">
-                      <div className="user-subform-head">
-                        <label className="block text-[11px] font-medium text-[var(--koda-text-muted)] mb-1">{t("settings.users.enterNewEmail")}</label>
+                    <form onSubmit={(e) => void handleRequestOtp(e)} className="bg-surface-alt border border-border rounded-xl p-4 space-y-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <label className="block text-label font-medium text-muted-foreground mb-1">{t("settings.users.enterNewEmail")}</label>
                         <button
                           type="button"
-                          className="p-0 border-0 bg-transparent text-[var(--koda-accent)] hover:text-[var(--koda-accent-hover)] text-[11px] font-medium underline underline-offset-2 cursor-pointer"
+                          className="p-0 border-0 bg-transparent text-primary hover:text-primary-hover text-label font-medium underline underline-offset-2 cursor-pointer"
                           onClick={() => {
                             setIsEditingEmail(false);
                             setNewEmail("");
@@ -1242,18 +1251,18 @@ export default function SettingsView({
                           {t("common.cancel")}
                         </button>
                       </div>
-                      <div className="user-inline-form">
+                      <div className="flex items-center gap-2.5">
                         <input
                           type="email"
                           required
-                          className="w-full rounded-lg border border-[var(--koda-border-strong)] bg-[var(--koda-surface-alt)] px-3 py-2 text-xs text-[var(--koda-text)] placeholder:text-zinc-500 focus:outline-none focus:border-[var(--koda-accent)]"
+                          className="w-full rounded-lg border border-border-strong bg-surface-alt px-3 py-2 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-primary focus-visible:ring-2 focus-visible:ring-ring/40"
                           value={newEmail}
                           onChange={(e) => setNewEmail(e.target.value)}
                           placeholder="new.email@example.com"
                         />
                         <button
                           type="submit"
-                          className="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-lg border-0 bg-[var(--koda-accent)] hover:bg-[var(--koda-accent-hover)] text-white text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
+                          className="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-lg border-0 bg-primary hover:bg-primary-hover text-white text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
                           disabled={isSendingOtp || !newEmail.trim()}
                         >
                           {isSendingOtp ? t("settings.users.sendingCode") : t("settings.users.sendOtp")}
@@ -1263,14 +1272,14 @@ export default function SettingsView({
                   )}
 
                   {isEditingEmail && otpSent && (
-                    <form onSubmit={(e) => void handleVerifyEmail(e)} className="bg-[var(--koda-surface-alt)] border border-[var(--koda-border)] rounded-xl p-4 space-y-3">
-                      <div className="user-subform-head">
-                        <label className="block text-[11px] font-medium text-[var(--koda-text-muted)] mb-1">
+                    <form onSubmit={(e) => void handleVerifyEmail(e)} className="bg-surface-alt border border-border rounded-xl p-4 space-y-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <label className="block text-label font-medium text-muted-foreground mb-1">
                           {t("settings.users.enterOtpLabel")} <strong>{newEmail}</strong>
                         </label>
                         <button
                           type="button"
-                          className="p-0 border-0 bg-transparent text-[var(--koda-accent)] hover:text-[var(--koda-accent-hover)] text-[11px] font-medium underline underline-offset-2 cursor-pointer"
+                          className="p-0 border-0 bg-transparent text-primary hover:text-primary-hover text-label font-medium underline underline-offset-2 cursor-pointer"
                           onClick={() => {
                             setOtpSent(false);
                             setOtpCode("");
@@ -1280,19 +1289,19 @@ export default function SettingsView({
                           {t("settings.users.changeEmailAddr")}
                         </button>
                       </div>
-                      <div className="user-inline-form">
+                      <div className="flex items-center gap-2.5">
                         <input
                           type="text"
                           required
                           maxLength={6}
-                          className="w-full rounded-lg border border-[var(--koda-border-strong)] bg-[var(--koda-surface-alt)] px-3 py-2 text-xs font-mono tracking-widest text-[var(--koda-text)] placeholder:text-zinc-500 focus:outline-none focus:border-[var(--koda-accent)]"
+                          className="w-full rounded-lg border border-border-strong bg-surface-alt px-3 py-2 text-xs font-mono tracking-widest text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-primary focus-visible:ring-2 focus-visible:ring-ring/40"
                           value={otpCode}
                           onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, ""))}
                           placeholder="123456"
                         />
                         <button
                           type="submit"
-                          className="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-lg border-0 bg-[var(--koda-accent)] hover:bg-[var(--koda-accent-hover)] text-white text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
+                          className="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-lg border-0 bg-primary hover:bg-primary-hover text-white text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
                           disabled={isVerifyingEmail || otpCode.length !== 6}
                         >
                           {isVerifyingEmail ? t("auth.verifying") : t("settings.users.verifyUpdateEmail")}
@@ -1303,31 +1312,31 @@ export default function SettingsView({
                 </div>
 
                 {/* Change Password */}
-                <div className="bg-[var(--koda-bg)] border border-[var(--koda-border)] rounded-xl p-4">
+                <div className="bg-background border border-border rounded-xl p-4">
                   <div>
-                    <div className="text-xs font-semibold text-[var(--koda-text)]">{t("settings.users.changePassword")}</div>
-                    <div className="text-[11px] text-[var(--koda-text-muted)]">
+                    <div className="text-xs font-semibold text-foreground">{t("settings.users.changePassword")}</div>
+                    <div className="text-label text-muted-foreground">
                       {t("settings.users.changePasswordSub")}
                     </div>
                   </div>
                   {passwordMessage && (
-                    <div className={`about-status ${passwordMessage.type}`}>{passwordMessage.text}</div>
+                    <div className={`rounded-[10px] px-3 py-2.5 text-xs border ${passwordMessage.type === "success" ? "bg-success/12 border-success/30 text-success" : "bg-destructive/12 border-destructive/30 text-destructive"}`}>{passwordMessage.text}</div>
                   )}
-                  <form onSubmit={(e) => void handleUpdatePassword(e)} className="user-pass-form">
+                  <form onSubmit={(e) => void handleUpdatePassword(e)} className="flex flex-col gap-2.5">
                     <div className="space-y-1">
-                      <label className="block text-[11px] font-medium text-[var(--koda-text-muted)] mb-1">{t("settings.users.currentPassword")}</label>
-                      <div className="user-pass-wrap">
+                      <label className="block text-label font-medium text-muted-foreground mb-1">{t("settings.users.currentPassword")}</label>
+                      <div className="relative flex items-center">
                         <input
                           type={showOldPass ? "text" : "password"}
                           required
-                          className="w-full rounded-lg border border-[var(--koda-border-strong)] bg-[var(--koda-surface-alt)] px-3 py-2 text-xs text-[var(--koda-text)] placeholder:text-zinc-500 focus:outline-none focus:border-[var(--koda-accent)]"
+                          className="w-full rounded-lg border border-border-strong bg-surface-alt px-3 py-2 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-primary focus-visible:ring-2 focus-visible:ring-ring/40"
                           value={oldPassword}
                           onChange={(e) => setOldPassword(e.target.value)}
                           placeholder="••••••••"
                         />
                         <button
                           type="button"
-                          className="user-pass-toggle"
+                          className="absolute right-2 bg-transparent border-0 p-1 text-muted-foreground cursor-pointer inline-flex items-center justify-center hover:text-foreground"
                           onClick={() => setShowOldPass((v) => !v)}
                           aria-label={showOldPass ? t("settings.users.hidePassword") : t("settings.users.showPassword")}
                         >
@@ -1336,21 +1345,21 @@ export default function SettingsView({
                       </div>
                     </div>
 
-                    <div className="user-pass-grid">
+                    <div className="grid grid-cols-2 gap-2.5">
                       <div className="space-y-1">
-                        <label className="block text-[11px] font-medium text-[var(--koda-text-muted)] mb-1">{t("settings.users.newPassword")}</label>
-                        <div className="user-pass-wrap">
+                        <label className="block text-label font-medium text-muted-foreground mb-1">{t("settings.users.newPassword")}</label>
+                        <div className="relative flex items-center">
                           <input
                             type={showNewPass ? "text" : "password"}
                             required
-                            className="w-full rounded-lg border border-[var(--koda-border-strong)] bg-[var(--koda-surface-alt)] px-3 py-2 text-xs text-[var(--koda-text)] placeholder:text-zinc-500 focus:outline-none focus:border-[var(--koda-accent)]"
+                            className="w-full rounded-lg border border-border-strong bg-surface-alt px-3 py-2 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-primary focus-visible:ring-2 focus-visible:ring-ring/40"
                             value={newPassword}
                             onChange={(e) => setNewPassword(e.target.value)}
                             placeholder="••••••••"
                           />
                           <button
                             type="button"
-                            className="user-pass-toggle"
+                            className="absolute right-2 bg-transparent border-0 p-1 text-muted-foreground cursor-pointer inline-flex items-center justify-center hover:text-foreground"
                             onClick={() => setShowNewPass((v) => !v)}
                             aria-label={showNewPass ? t("settings.users.hidePassword") : t("settings.users.showPassword")}
                           >
@@ -1360,19 +1369,19 @@ export default function SettingsView({
                       </div>
 
                       <div className="space-y-1">
-                        <label className="block text-[11px] font-medium text-[var(--koda-text-muted)] mb-1">{t("settings.users.confirmNewPassword")}</label>
-                        <div className="user-pass-wrap">
+                        <label className="block text-label font-medium text-muted-foreground mb-1">{t("settings.users.confirmNewPassword")}</label>
+                        <div className="relative flex items-center">
                           <input
                             type={showConfirmPass ? "text" : "password"}
                             required
-                            className="w-full rounded-lg border border-[var(--koda-border-strong)] bg-[var(--koda-surface-alt)] px-3 py-2 text-xs text-[var(--koda-text)] placeholder:text-zinc-500 focus:outline-none focus:border-[var(--koda-accent)]"
+                            className="w-full rounded-lg border border-border-strong bg-surface-alt px-3 py-2 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-primary focus-visible:ring-2 focus-visible:ring-ring/40"
                             value={confirmPassword}
                             onChange={(e) => setConfirmPassword(e.target.value)}
                             placeholder="••••••••"
                           />
                           <button
                             type="button"
-                            className="user-pass-toggle"
+                            className="absolute right-2 bg-transparent border-0 p-1 text-muted-foreground cursor-pointer inline-flex items-center justify-center hover:text-foreground"
                             onClick={() => setShowConfirmPass((v) => !v)}
                             aria-label={showConfirmPass ? t("settings.users.hidePassword") : t("settings.users.showPassword")}
                           >
@@ -1382,10 +1391,10 @@ export default function SettingsView({
                       </div>
                     </div>
 
-                    <div className="user-form-actions">
+                    <div className="flex justify-end pt-1">
                       <button
                         type="submit"
-                        className="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-lg border-0 bg-[var(--koda-accent)] hover:bg-[var(--koda-accent-hover)] text-white text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
+                        className="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-lg border-0 bg-primary hover:bg-primary-hover text-white text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
                         disabled={isUpdatingPassword || !oldPassword || !newPassword || !confirmPassword}
                       >
                         {isUpdatingPassword ? t("settings.users.updatingPassword") : t("settings.users.updatePassword")}
@@ -1395,33 +1404,33 @@ export default function SettingsView({
                 </div>
 
                 {/* Connected Login Methods */}
-                <div className="bg-[var(--koda-bg)] border border-[var(--koda-border)] rounded-xl p-4">
-                  <div className="user-card-head">
+                <div className="bg-background border border-border rounded-xl p-4">
+                  <div className="flex items-start justify-between gap-3">
                     <div>
-                      <div className="text-xs font-semibold text-[var(--koda-text)]">{t("settings.users.connectedMethods")}</div>
-                      <div className="text-[11px] text-[var(--koda-text-muted)]">
+                      <div className="text-xs font-semibold text-foreground">{t("settings.users.connectedMethods")}</div>
+                      <div className="text-label text-muted-foreground">
                         {t("settings.users.connectedMethodsSub")}
                       </div>
                     </div>
-                    {loadingLinks && <span className="text-[11px] text-[var(--koda-text-muted)]">{t("common.loading")}</span>}
+                    {loadingLinks && <span className="text-label text-muted-foreground">{t("common.loading")}</span>}
                   </div>
                   {linkMessage && (
-                    <div className={`about-status ${linkMessage.type}`}>{linkMessage.text}</div>
+                    <div className={`rounded-[10px] px-3 py-2.5 text-xs border ${linkMessage.type === "success" ? "bg-success/12 border-success/30 text-success" : "bg-destructive/12 border-destructive/30 text-destructive"}`}>{linkMessage.text}</div>
                   )}
-                  <div className="user-methods-list">
-                    <div className="user-method-row">
+                  <div className="flex flex-col gap-2">
+                    <div className="flex items-center justify-between gap-3 px-3 py-2.5 border border-border rounded-[10px] bg-background">
                       <div>
-                        <div className="user-method-name">{t("settings.users.emailPassword")}</div>
-                        <div className="text-[11px] text-[var(--koda-text-muted)]">
+                        <div className="text-xs font-semibold text-foreground">{t("settings.users.emailPassword")}</div>
+                        <div className="text-label text-muted-foreground">
                           {hasPassword ? t("settings.users.passwordActive") : t("settings.users.noPasswordSet")}
                         </div>
                       </div>
                       {hasPassword ? (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">{t("settings.users.connected")}</span>
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-2xs font-semibold bg-success/15 text-success border border-success/30">{t("settings.users.connected")}</span>
                       ) : (
                         <button
                           type="button"
-                          className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--koda-border-strong)] bg-[var(--koda-elevated)] hover:bg-[var(--koda-hover)] text-[var(--koda-text)] text-xs font-medium transition-colors cursor-pointer disabled:opacity-50"
+                          className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg border border-border-strong bg-elevated hover:bg-hover text-foreground text-xs font-medium transition-colors cursor-pointer disabled:opacity-50"
                           onClick={() => setShowSetPassword((v) => !v)}
                         >
                           {t("settings.users.setPassword")}
@@ -1430,28 +1439,28 @@ export default function SettingsView({
                     </div>
 
                     {showSetPassword && !hasPassword && (
-                      <form onSubmit={(e) => void handleSetPassword(e)} className="user-inline-form">
+                      <form onSubmit={(e) => void handleSetPassword(e)} className="flex items-center gap-2.5">
                         <input
                           type="password"
-                          className="w-full rounded-lg border border-[var(--koda-border-strong)] bg-[var(--koda-surface-alt)] px-3 py-2 text-xs text-[var(--koda-text)] placeholder:text-zinc-500 focus:outline-none focus:border-[var(--koda-accent)]"
+                          className="w-full rounded-lg border border-border-strong bg-surface-alt px-3 py-2 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-primary focus-visible:ring-2 focus-visible:ring-ring/40"
                           value={setPwdValue}
                           onChange={(e) => setSetPwdValue(e.target.value)}
                           placeholder={t("settings.users.newPasswordMin")}
                         />
-                        <button type="submit" className="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-lg border-0 bg-[var(--koda-accent)] hover:bg-[var(--koda-accent-hover)] text-white text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50" disabled={settingPwd}>
+                        <button type="submit" className="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-lg border-0 bg-primary hover:bg-primary-hover text-white text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50" disabled={settingPwd}>
                           {settingPwd ? t("common.saving") : t("common.save")}
                         </button>
                       </form>
                     )}
 
-                    <div className="user-method-row">
-                      <div className="user-method-left">
-                        <div className="user-oauth-icon">
+                    <div className="flex items-center justify-between gap-3 px-3 py-2.5 border border-border rounded-[10px] bg-background">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <div className="size-7.5 rounded-lg bg-surface border border-border flex items-center justify-center text-foreground shrink-0">
                           <GoogleLogo size={16} />
                         </div>
                         <div>
-                          <div className="user-method-name">Google</div>
-                          <div className="text-[11px] text-[var(--koda-text-muted)]">
+                          <div className="text-xs font-semibold text-foreground">Google</div>
+                          <div className="text-label text-muted-foreground">
                             {googleIdentity
                               ? googleIdentity.provider_email || t("settings.users.connected")
                               : t("settings.users.notConnected")}
@@ -1461,7 +1470,7 @@ export default function SettingsView({
                       {googleIdentity ? (
                         <button
                           type="button"
-                          className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--koda-border-strong)] bg-[var(--koda-elevated)] hover:bg-[var(--koda-hover)] text-[var(--koda-text)] text-xs font-medium transition-colors cursor-pointer disabled:opacity-50"
+                          className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg border border-border-strong bg-elevated hover:bg-hover text-foreground text-xs font-medium transition-colors cursor-pointer disabled:opacity-50"
                           disabled={linkBusy !== null}
                           onClick={() => void handleUnlinkOAuth("google")}
                         >
@@ -1470,7 +1479,7 @@ export default function SettingsView({
                       ) : (
                         <button
                           type="button"
-                          className="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-lg border-0 bg-[var(--koda-accent)] hover:bg-[var(--koda-accent-hover)] text-white text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
+                          className="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-lg border-0 bg-primary hover:bg-primary-hover text-white text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
                           disabled={linkBusy !== null}
                           onClick={() => void handleLinkOAuth("google")}
                         >
@@ -1479,14 +1488,14 @@ export default function SettingsView({
                       )}
                     </div>
 
-                    <div className="user-method-row">
-                      <div className="user-method-left">
-                        <div className="user-oauth-icon">
+                    <div className="flex items-center justify-between gap-3 px-3 py-2.5 border border-border rounded-[10px] bg-background">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <div className="size-7.5 rounded-lg bg-surface border border-border flex items-center justify-center text-foreground shrink-0">
                           <GitHubLogo size={16} />
                         </div>
                         <div>
-                          <div className="user-method-name">GitHub</div>
-                          <div className="text-[11px] text-[var(--koda-text-muted)]">
+                          <div className="text-xs font-semibold text-foreground">GitHub</div>
+                          <div className="text-label text-muted-foreground">
                             {githubIdentity
                               ? githubIdentity.provider_username ||
                                 githubIdentity.provider_email ||
@@ -1498,7 +1507,7 @@ export default function SettingsView({
                       {githubIdentity ? (
                         <button
                           type="button"
-                          className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--koda-border-strong)] bg-[var(--koda-elevated)] hover:bg-[var(--koda-hover)] text-[var(--koda-text)] text-xs font-medium transition-colors cursor-pointer disabled:opacity-50"
+                          className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg border border-border-strong bg-elevated hover:bg-hover text-foreground text-xs font-medium transition-colors cursor-pointer disabled:opacity-50"
                           disabled={linkBusy !== null}
                           onClick={() => void handleUnlinkOAuth("github")}
                         >
@@ -1507,7 +1516,7 @@ export default function SettingsView({
                       ) : (
                         <button
                           type="button"
-                          className="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-lg border-0 bg-[var(--koda-accent)] hover:bg-[var(--koda-accent-hover)] text-white text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
+                          className="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-lg border-0 bg-primary hover:bg-primary-hover text-white text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
                           disabled={linkBusy !== null}
                           onClick={() => void handleLinkOAuth("github")}
                         >
@@ -1519,16 +1528,16 @@ export default function SettingsView({
                 </div>
 
                 {/* Recovery Code (E2EE Key) Card */}
-                <div className="bg-[var(--koda-bg)] border border-[var(--koda-border)] rounded-xl p-4">
-                  <div className="user-card-head" style={{ flexDirection: "column", alignItems: "flex-start" }}>
-                    <div className="text-xs font-semibold text-[var(--koda-text)]">{t("settings.users.recoveryTitle")}</div>
-                    <div className="text-[11px] text-[var(--koda-text-muted)]">{t("settings.users.recoverySub")}</div>
+                <div className="bg-background border border-border rounded-xl p-4">
+                  <div className="flex items-start justify-between gap-3 flex-col items-start">
+                    <div className="text-xs font-semibold text-foreground">{t("settings.users.recoveryTitle")}</div>
+                    <div className="text-label text-muted-foreground">{t("settings.users.recoverySub")}</div>
                   </div>
 
-                  <div className="rc-actions">
+                  <div className="flex items-center gap-2 flex-wrap mt-3">
                     <button
                       type="button"
-                      className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--koda-border-strong)] bg-[var(--koda-elevated)] hover:bg-[var(--koda-hover)] text-[var(--koda-text)] text-xs font-medium transition-colors cursor-pointer disabled:opacity-50"
+                      className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg border border-border-strong bg-elevated hover:bg-hover text-foreground text-xs font-medium transition-colors cursor-pointer disabled:opacity-50"
                       disabled={recoveryBusy}
                       onClick={() => {
                         setRecoveryMessage(null);
@@ -1545,7 +1554,7 @@ export default function SettingsView({
                     </button>
                     <button
                       type="button"
-                      className="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-lg border-0 bg-[var(--koda-accent)] hover:bg-[var(--koda-accent-hover)] text-white text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
+                      className="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-lg border-0 bg-primary hover:bg-primary-hover text-white text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
                       disabled={recoveryBusy}
                       onClick={() => {
                         setRecoveryMessage(null);
@@ -1557,16 +1566,16 @@ export default function SettingsView({
                   </div>
 
                   {recoveryMessage && (
-                    <div className={`user-inline-msg ${recoveryMessage.type}`} style={{ marginTop: 10 }}>
+                    <div className={`user-inline-msg ${recoveryMessage.type} mt-2.5`}>
                       {recoveryMessage.text}
                     </div>
                   )}
 
                   {recoveryMode === "verify" && !recoveryCode && (
-                    <div className="bg-[var(--koda-surface-alt)] border border-[var(--koda-border)] rounded-xl p-4 space-y-2.5">
+                    <div className="bg-surface-alt border border-border rounded-xl p-4 space-y-2.5">
                       {hasPassword ? (
                         <form
-                          className="rc-verify-form"
+                          className="flex flex-col gap-2.5"
                           onSubmit={async (e) => {
                             e.preventDefault();
                             if (!recoveryPassword.trim()) return;
@@ -1587,14 +1596,14 @@ export default function SettingsView({
                             }
                           }}
                         >
-                          <div className="text-[11px] text-[var(--koda-text-muted)]" style={{ marginBottom: 8 }}>
+                          <div className="text-label text-muted-foreground mb-2">
                             {t("settings.users.verifyPasswordPrompt")}
                           </div>
-                          <div className="rc-verify-row">
-                            <div className="user-password-wrap" style={{ flex: 1 }}>
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <div className="user-password-wrap flex-1">
                               <input
                                 type={showRecoveryPass ? "text" : "password"}
-                                className="w-full rounded-lg border border-[var(--koda-border-strong)] bg-[var(--koda-surface-alt)] px-3 py-2 text-xs text-[var(--koda-text)] placeholder:text-zinc-500 focus:outline-none focus:border-[var(--koda-accent)]"
+                                className="w-full rounded-lg border border-border-strong bg-surface-alt px-3 py-2 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-primary focus-visible:ring-2 focus-visible:ring-ring/40"
                                 placeholder={t("auth.password")}
                                 value={recoveryPassword}
                                 onChange={(e) => setRecoveryPassword(e.target.value)}
@@ -1611,14 +1620,14 @@ export default function SettingsView({
                             </div>
                             <button
                               type="submit"
-                              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-lg border-0 bg-[var(--koda-accent)] hover:bg-[var(--koda-accent-hover)] text-white text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
+                              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-lg border-0 bg-primary hover:bg-primary-hover text-white text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
                               disabled={recoveryBusy || !recoveryPassword.trim()}
                             >
                               {recoveryBusy ? t("auth.verifying") : t("settings.users.verifyAndView")}
                             </button>
                             <button
                               type="button"
-                              className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--koda-border-strong)] bg-[var(--koda-elevated)] hover:bg-[var(--koda-hover)] text-[var(--koda-text)] text-xs font-medium transition-colors cursor-pointer disabled:opacity-50"
+                              className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg border border-border-strong bg-elevated hover:bg-hover text-foreground text-xs font-medium transition-colors cursor-pointer disabled:opacity-50"
                               disabled={recoveryBusy}
                               onClick={() => setRecoveryMode("idle")}
                             >
@@ -1628,14 +1637,14 @@ export default function SettingsView({
                         </form>
                       ) : (
                         <div>
-                          <div className="text-[11px] text-[var(--koda-text-muted)]" style={{ marginBottom: 8 }}>
+                          <div className="text-label text-muted-foreground mb-2">
                             {t("settings.users.verifyOAuthPrompt")}
                           </div>
-                          <div className="rc-actions">
+                          <div className="flex items-center gap-2 flex-wrap mt-3">
                             {googleIdentity && (
                               <button
                                 type="button"
-                                className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--koda-border-strong)] bg-[var(--koda-elevated)] hover:bg-[var(--koda-hover)] text-[var(--koda-text)] text-xs font-medium transition-colors cursor-pointer disabled:opacity-50"
+                                className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg border border-border-strong bg-elevated hover:bg-hover text-foreground text-xs font-medium transition-colors cursor-pointer disabled:opacity-50"
                                 disabled={recoveryBusy}
                                 onClick={async () => {
                                   setRecoveryBusy(true);
@@ -1660,7 +1669,7 @@ export default function SettingsView({
                             {githubIdentity && (
                               <button
                                 type="button"
-                                className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--koda-border-strong)] bg-[var(--koda-elevated)] hover:bg-[var(--koda-hover)] text-[var(--koda-text)] text-xs font-medium transition-colors cursor-pointer disabled:opacity-50"
+                                className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg border border-border-strong bg-elevated hover:bg-hover text-foreground text-xs font-medium transition-colors cursor-pointer disabled:opacity-50"
                                 disabled={recoveryBusy}
                                 onClick={async () => {
                                   setRecoveryBusy(true);
@@ -1684,7 +1693,7 @@ export default function SettingsView({
                             )}
                             <button
                               type="button"
-                              className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--koda-border-strong)] bg-[var(--koda-elevated)] hover:bg-[var(--koda-hover)] text-[var(--koda-text)] text-xs font-medium transition-colors cursor-pointer disabled:opacity-50"
+                              className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg border border-border-strong bg-elevated hover:bg-hover text-foreground text-xs font-medium transition-colors cursor-pointer disabled:opacity-50"
                               disabled={recoveryBusy}
                               onClick={() => setRecoveryMode("idle")}
                             >
@@ -1697,14 +1706,14 @@ export default function SettingsView({
                   )}
 
                   {recoveryMode === "rotate" && (
-                    <div className="rc-panel warn">
-                      <div className="text-[11px] text-[var(--koda-text-muted)]" style={{ marginBottom: 10, color: "#fbbf24" }}>
+                    <div className="mt-3 p-3 rounded-[10px] border border-warning/35 bg-warning/6">
+                      <div className="text-label text-warning mb-2.5">
                         {t("settings.users.rotateConfirm")}
                       </div>
-                      <div className="rc-actions">
+                      <div className="flex items-center gap-2 flex-wrap mt-3">
                         <button
                           type="button"
-                          className="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-lg border-0 bg-[var(--koda-accent)] hover:bg-[var(--koda-accent-hover)] text-white text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
+                          className="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-lg border-0 bg-primary hover:bg-primary-hover text-white text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
                           disabled={recoveryBusy}
                           onClick={async () => {
                             setRecoveryBusy(true);
@@ -1731,7 +1740,7 @@ export default function SettingsView({
                         </button>
                         <button
                           type="button"
-                          className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--koda-border-strong)] bg-[var(--koda-elevated)] hover:bg-[var(--koda-hover)] text-[var(--koda-text)] text-xs font-medium transition-colors cursor-pointer disabled:opacity-50"
+                          className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg border border-border-strong bg-elevated hover:bg-hover text-foreground text-xs font-medium transition-colors cursor-pointer disabled:opacity-50"
                           disabled={recoveryBusy}
                           onClick={() => setRecoveryMode("idle")}
                         >
@@ -1742,144 +1751,144 @@ export default function SettingsView({
                   )}
 
                   {recoveryCode && (
-                    <div className="rc-code-box">
-                      <code className="mono rc-code-text">{recoveryCode}</code>
+                    <div className="mt-3 py-2.5 px-3 rounded-[10px] bg-background border border-primary/35 flex items-center justify-between gap-2.5 flex-wrap">
+                      <code className="font-mono text-ui tracking-[0.04em] text-foreground select-text break-all">{recoveryCode}</code>
                       <button
                         type="button"
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[var(--koda-border-strong)] bg-[var(--koda-elevated)] hover:bg-[var(--koda-hover)] text-[var(--koda-text)] text-[11px] font-medium transition-colors cursor-pointer disabled:opacity-50"
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-border-strong bg-elevated hover:bg-hover text-foreground text-label font-medium transition-colors cursor-pointer disabled:opacity-50"
                         onClick={() => {
                           navigator.clipboard.writeText(recoveryCode).catch(() => {});
                           setRecoveryCopied(true);
                           window.setTimeout(() => setRecoveryCopied(false), 1600);
                         }}
                       >
-                        <span className="material-symbols-outlined text-[12px]">content_copy</span> {recoveryCopied ? t("common.copied") : t("common.copy")}
+                        <span className="material-symbols-outlined text-xs">content_copy</span> {recoveryCopied ? t("common.copied") : t("common.copy")}
                       </button>
                     </div>
                   )}
                 </div>
               </div>
             ) : tab === "export" ? (
-              <div className="export-panel">
-                <div className="settings-section-title text-xs font-semibold uppercase tracking-wider text-[var(--koda-text-muted)]">{t("settings.export.title")}</div>
-                <div className="bg-[var(--koda-bg)] border border-[var(--koda-border)] rounded-xl p-4">
-                  <div className="user-card-head" style={{ flexDirection: "column", alignItems: "flex-start" }}>
-                    <div className="text-xs font-semibold text-[var(--koda-text)]">{t("settings.export.scope")}</div>
-                    <div className="text-[11px] text-[var(--koda-text-muted)]">{t("settings.export.sub")}</div>
+              <div className="flex flex-col gap-3.5">
+                <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-3.5">{t("settings.export.title")}</div>
+                <div className="bg-background border border-border rounded-xl p-4">
+                  <div className="flex items-start justify-between gap-3 flex-col items-start">
+                    <div className="text-xs font-semibold text-foreground">{t("settings.export.scope")}</div>
+                    <div className="text-label text-muted-foreground">{t("settings.export.sub")}</div>
                   </div>
-                  <div className="export-scope-row" style={{ marginTop: 10 }}>
-                    <button
-                      type="button"
-                      className={`btn sm ${exportScope === "current" ? "btn-primary" : ""}`}
+                  <div className="flex gap-2 flex-wrap mt-2.5">
+                    <Button
+                      size="sm"
+                      variant={exportScope === "current" ? "default" : "secondary"}
                       onClick={() => setExportScope("current")}
                     >
                       {t("settings.export.currentWorkspace", { name: activeWorkspaceName })}
-                    </button>
+                    </Button>
                     {workspaces.length > 1 && (
-                      <button
-                        type="button"
-                        className={`btn sm ${exportScope === "all" ? "btn-primary" : ""}`}
+                      <Button
+                        size="sm"
+                        variant={exportScope === "all" ? "default" : "secondary"}
                         onClick={() => setExportScope("all")}
                       >
                         {t("settings.export.allWorkspaces", { count: String(workspaces.length) })}
-                      </button>
+                      </Button>
                     )}
                   </div>
                 </div>
 
-                <div className="bg-[var(--koda-bg)] border border-[var(--koda-border)] rounded-xl p-4">
-                  <div className="user-card-head" style={{ flexDirection: "column", alignItems: "flex-start", marginBottom: 10 }}>
-                    <div className="text-xs font-semibold text-[var(--koda-text)]">{t("settings.export.itemsTitle")}</div>
+                <div className="bg-background border border-border rounded-xl p-4">
+                  <div className="flex items-start justify-between gap-3 flex-col items-start mb-2.5">
+                    <div className="text-xs font-semibold text-foreground">{t("settings.export.itemsTitle")}</div>
                   </div>
-                  <div className="export-check-list">
-                    <label className="export-check-item bg-[var(--koda-bg)] border border-[var(--koda-border)] rounded-xl">
+                  <div className="flex flex-col gap-2">
+                    <label className="flex items-center gap-3 px-3.5 py-3 rounded-[10px] bg-background border border-border cursor-pointer transition-colors hover:border-primary bg-background border border-border rounded-xl">
                       <input
                         type="checkbox"
                         checked={exportHosts}
                         onChange={(e) => setExportHosts(e.target.checked)}
                       />
-                      <div className="export-check-meta">
-                        <div className="export-check-head">
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center justify-between gap-2 text-ui font-semibold text-foreground">
                           <span>{t("settings.export.hosts")}</span>
-                          <span className="export-count-pill">
+                          <span className="text-label font-semibold py-px px-1.75 rounded-full bg-white/7 text-muted-foreground shrink-0">
                             {t("settings.export.count", { count: String(exportCounts.hosts) })}
                           </span>
                         </div>
-                        <div className="text-[11px] text-[var(--koda-text-muted)]">{t("settings.export.hostsDesc")}</div>
+                        <div className="text-label text-muted-foreground">{t("settings.export.hostsDesc")}</div>
                       </div>
                     </label>
 
-                    <label className="export-check-item bg-[var(--koda-bg)] border border-[var(--koda-border)] rounded-xl">
+                    <label className="flex items-center gap-3 px-3.5 py-3 rounded-[10px] bg-background border border-border cursor-pointer transition-colors hover:border-primary bg-background border border-border rounded-xl">
                       <input
                         type="checkbox"
                         checked={exportIdentities}
                         onChange={(e) => setExportIdentities(e.target.checked)}
                       />
-                      <div className="export-check-meta">
-                        <div className="export-check-head">
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center justify-between gap-2 text-ui font-semibold text-foreground">
                           <span>{t("settings.export.identities")}</span>
-                          <span className="export-count-pill">
+                          <span className="text-label font-semibold py-px px-1.75 rounded-full bg-white/7 text-muted-foreground shrink-0">
                             {t("settings.export.count", { count: String(exportCounts.identities) })}
                           </span>
                         </div>
-                        <div className="text-[11px] text-[var(--koda-text-muted)]">{t("settings.export.identitiesDesc")}</div>
+                        <div className="text-label text-muted-foreground">{t("settings.export.identitiesDesc")}</div>
                       </div>
                     </label>
 
-                    <label className="export-check-item bg-[var(--koda-bg)] border border-[var(--koda-border)] rounded-xl">
+                    <label className="flex items-center gap-3 px-3.5 py-3 rounded-[10px] bg-background border border-border cursor-pointer transition-colors hover:border-primary bg-background border border-border rounded-xl">
                       <input
                         type="checkbox"
                         checked={exportKeys}
                         onChange={(e) => setExportKeys(e.target.checked)}
                       />
-                      <div className="export-check-meta">
-                        <div className="export-check-head">
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center justify-between gap-2 text-ui font-semibold text-foreground">
                           <span>{t("settings.export.keys")}</span>
-                          <span className="export-count-pill">
+                          <span className="text-label font-semibold py-px px-1.75 rounded-full bg-white/7 text-muted-foreground shrink-0">
                             {t("settings.export.count", { count: String(exportCounts.keys) })}
                           </span>
                         </div>
-                        <div className="text-[11px] text-[var(--koda-text-muted)]">{t("settings.export.keysDesc")}</div>
+                        <div className="text-label text-muted-foreground">{t("settings.export.keysDesc")}</div>
                       </div>
                     </label>
 
-                    <label className="export-check-item bg-[var(--koda-bg)] border border-[var(--koda-border)] rounded-xl">
+                    <label className="flex items-center gap-3 px-3.5 py-3 rounded-[10px] bg-background border border-border cursor-pointer transition-colors hover:border-primary bg-background border border-border rounded-xl">
                       <input
                         type="checkbox"
                         checked={exportPortForwards}
                         onChange={(e) => setExportPortForwards(e.target.checked)}
                       />
-                      <div className="export-check-meta">
-                        <div className="export-check-head">
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center justify-between gap-2 text-ui font-semibold text-foreground">
                           <span>{t("settings.export.portForwards")}</span>
-                          <span className="export-count-pill">
+                          <span className="text-label font-semibold py-px px-1.75 rounded-full bg-white/7 text-muted-foreground shrink-0">
                             {t("settings.export.count", { count: String(exportCounts.portForwards) })}
                           </span>
                         </div>
-                        <div className="text-[11px] text-[var(--koda-text-muted)]">{t("settings.export.portForwardsDesc")}</div>
+                        <div className="text-label text-muted-foreground">{t("settings.export.portForwardsDesc")}</div>
                       </div>
                     </label>
 
-                    <label className="export-check-item bg-[var(--koda-bg)] border border-[var(--koda-border)] rounded-xl">
+                    <label className="flex items-center gap-3 px-3.5 py-3 rounded-[10px] bg-background border border-border cursor-pointer transition-colors hover:border-primary bg-background border border-border rounded-xl">
                       <input
                         type="checkbox"
                         checked={exportSnippets}
                         onChange={(e) => setExportSnippets(e.target.checked)}
                       />
-                      <div className="export-check-meta">
-                        <div className="export-check-head">
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center justify-between gap-2 text-ui font-semibold text-foreground">
                           <span>{t("settings.export.snippets")}</span>
-                          <span className="export-count-pill">
+                          <span className="text-label font-semibold py-px px-1.75 rounded-full bg-white/7 text-muted-foreground shrink-0">
                             {t("settings.export.count", { count: String(exportCounts.snippets) })}
                           </span>
                         </div>
-                        <div className="text-[11px] text-[var(--koda-text-muted)]">{t("settings.export.snippetsDesc")}</div>
+                        <div className="text-label text-muted-foreground">{t("settings.export.snippetsDesc")}</div>
                       </div>
                     </label>
                   </div>
 
-                  <div style={{ marginTop: 14, paddingTop: 12, borderTop: "1px solid var(--koda-border)" }}>
-                    <label className="export-secret-row">
+                  <div className="mt-3.5 pt-3 border-t border-border">
+                    <label className="flex items-center gap-3 py-0.5 px-3.5 cursor-pointer text-xs text-foreground">
                       <input
                         type="checkbox"
                         checked={exportIncludeSecrets}
@@ -1888,20 +1897,20 @@ export default function SettingsView({
                       <span>{t("settings.export.includeSecrets")}</span>
                     </label>
                     {exportIncludeSecrets && (
-                      <div className="export-warn">{t("settings.export.includeSecretsWarn")}</div>
+                      <div className="mt-2 px-2.5 py-2 rounded-lg bg-warning/8 border border-warning/30 text-warning text-label">{t("settings.export.includeSecretsWarn")}</div>
                     )}
                   </div>
 
                   {exportMessage && (
-                    <div className={`user-inline-msg ${exportMessage.type}`} style={{ marginTop: 12 }}>
+                    <div className={`user-inline-msg ${exportMessage.type} mt-3`}>
                       {exportMessage.text}
                     </div>
                   )}
 
-                  <div className="rc-actions" style={{ marginTop: 14 }}>
+                  <div className="flex items-center gap-2 flex-wrap mt-3.5">
                     <button
                       type="button"
-                      className="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-lg border-0 bg-[var(--koda-accent)] hover:bg-[var(--koda-accent-hover)] text-white text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
+                      className="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-lg border-0 bg-primary hover:bg-primary-hover text-white text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
                       disabled={exportBusy || (!exportHosts && !exportIdentities && !exportKeys && !exportPortForwards && !exportSnippets)}
                       onClick={async () => {
                         if (!exportHosts && !exportIdentities && !exportKeys && !exportPortForwards && !exportSnippets) {
@@ -1946,12 +1955,12 @@ export default function SettingsView({
                         }
                       }}
                     >
-                      <span className="material-symbols-outlined text-[14px]">download</span>
+                      <span className="material-symbols-outlined text-sm">download</span>
                       <span>{exportBusy ? t("settings.export.exporting") : t("settings.export.downloadBtn")}</span>
                     </button>
                     <button
                       type="button"
-                      className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--koda-border-strong)] bg-[var(--koda-elevated)] hover:bg-[var(--koda-hover)] text-[var(--koda-text)] text-xs font-medium transition-colors cursor-pointer disabled:opacity-50"
+                      className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg border border-border-strong bg-elevated hover:bg-hover text-foreground text-xs font-medium transition-colors cursor-pointer disabled:opacity-50"
                       disabled={exportBusy || (!exportHosts && !exportIdentities && !exportKeys && !exportPortForwards && !exportSnippets)}
                       onClick={async () => {
                         setExportBusy(true);
@@ -1970,25 +1979,25 @@ export default function SettingsView({
                         }
                       }}
                     >
-                      <span className="material-symbols-outlined text-[14px]">content_copy</span>
+                      <span className="material-symbols-outlined text-sm">content_copy</span>
                       <span>{t("settings.export.copyBtn")}</span>
                     </button>
                   </div>
                 </div>
 
                 {/* Import Data Card */}
-                <div className="bg-[var(--koda-bg)] border border-[var(--koda-border)] rounded-xl p-4">
-                  <div className="user-card-head" style={{ flexDirection: "column", alignItems: "flex-start" }}>
-                    <div className="text-xs font-semibold text-[var(--koda-text)]">{t("settings.import.title")}</div>
-                    <div className="text-[11px] text-[var(--koda-text-muted)]">
+                <div className="bg-background border border-border rounded-xl p-4">
+                  <div className="flex items-start justify-between gap-3 flex-col items-start">
+                    <div className="text-xs font-semibold text-foreground">{t("settings.import.title")}</div>
+                    <div className="text-label text-muted-foreground">
                       {t("settings.import.sub", { name: activeWorkspaceName })}
                     </div>
                   </div>
 
-                  <div className="rc-actions">
+                  <div className="flex items-center gap-2 flex-wrap mt-3">
                     <button
                       type="button"
-                      className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--koda-border-strong)] bg-[var(--koda-elevated)] hover:bg-[var(--koda-hover)] text-[var(--koda-text)] text-xs font-medium transition-colors cursor-pointer disabled:opacity-50"
+                      className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg border border-border-strong bg-elevated hover:bg-hover text-foreground text-xs font-medium transition-colors cursor-pointer disabled:opacity-50"
                       disabled={importBusy}
                       onClick={async () => {
                         setImportMessage(null);
@@ -2043,13 +2052,13 @@ export default function SettingsView({
                         }
                       }}
                     >
-                      <span className="material-symbols-outlined text-[14px]">upload</span>
+                      <span className="material-symbols-outlined text-sm">upload</span>
                       <span>{t("settings.import.pickBtn")}</span>
                     </button>
                     {importData && (
                       <button
                         type="button"
-                        className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--koda-border-strong)] bg-[var(--koda-elevated)] hover:bg-[var(--koda-hover)] text-[var(--koda-text)] text-xs font-medium transition-colors cursor-pointer disabled:opacity-50"
+                        className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg border border-border-strong bg-elevated hover:bg-hover text-foreground text-xs font-medium transition-colors cursor-pointer disabled:opacity-50"
                         disabled={importBusy}
                         onClick={() => {
                           setImportData(null);
@@ -2063,22 +2072,22 @@ export default function SettingsView({
                   </div>
 
                   {importData && (
-                    <div className="bg-[var(--koda-surface-alt)] border border-[var(--koda-border)] rounded-xl p-4 space-y-2.5">
-                      <div className="user-card-sub mono" style={{ marginBottom: 10 }}>
+                    <div className="bg-surface-alt border border-border rounded-xl p-4 space-y-2.5">
+                      <div className="text-label text-muted-foreground mt-0.5 font-mono mb-2.5">
                         {importFileName}
                       </div>
-                      <div className="export-check-list">
+                      <div className="flex flex-col gap-2">
                         {importData.hosts.length > 0 && (
-                          <label className="export-check-item bg-[var(--koda-bg)] border border-[var(--koda-border)] rounded-xl">
+                          <label className="flex items-center gap-3 px-3.5 py-3 rounded-[10px] bg-background border border-border cursor-pointer transition-colors hover:border-primary bg-background border border-border rounded-xl">
                             <input
                               type="checkbox"
                               checked={importHosts}
                               onChange={(e) => setImportHosts(e.target.checked)}
                             />
-                            <div className="export-check-meta">
-                              <div className="export-check-head">
+                            <div className="flex-1 min-w-0">
+                              <div className="flex items-center justify-between gap-2 text-ui font-semibold text-foreground">
                                 <span>{t("settings.export.hosts")}</span>
-                                <span className="export-count-pill">
+                                <span className="text-label font-semibold py-px px-1.75 rounded-full bg-white/7 text-muted-foreground shrink-0">
                                   {t("settings.export.count", { count: String(importData.hosts.length) })}
                                 </span>
                               </div>
@@ -2086,16 +2095,16 @@ export default function SettingsView({
                           </label>
                         )}
                         {importData.identities.length > 0 && (
-                          <label className="export-check-item bg-[var(--koda-bg)] border border-[var(--koda-border)] rounded-xl">
+                          <label className="flex items-center gap-3 px-3.5 py-3 rounded-[10px] bg-background border border-border cursor-pointer transition-colors hover:border-primary bg-background border border-border rounded-xl">
                             <input
                               type="checkbox"
                               checked={importIdentities}
                               onChange={(e) => setImportIdentities(e.target.checked)}
                             />
-                            <div className="export-check-meta">
-                              <div className="export-check-head">
+                            <div className="flex-1 min-w-0">
+                              <div className="flex items-center justify-between gap-2 text-ui font-semibold text-foreground">
                                 <span>{t("settings.export.identities")}</span>
-                                <span className="export-count-pill">
+                                <span className="text-label font-semibold py-px px-1.75 rounded-full bg-white/7 text-muted-foreground shrink-0">
                                   {t("settings.export.count", { count: String(importData.identities.length) })}
                                 </span>
                               </div>
@@ -2103,16 +2112,16 @@ export default function SettingsView({
                           </label>
                         )}
                         {importData.keys.length > 0 && (
-                          <label className="export-check-item bg-[var(--koda-bg)] border border-[var(--koda-border)] rounded-xl">
+                          <label className="flex items-center gap-3 px-3.5 py-3 rounded-[10px] bg-background border border-border cursor-pointer transition-colors hover:border-primary bg-background border border-border rounded-xl">
                             <input
                               type="checkbox"
                               checked={importKeys}
                               onChange={(e) => setImportKeys(e.target.checked)}
                             />
-                            <div className="export-check-meta">
-                              <div className="export-check-head">
+                            <div className="flex-1 min-w-0">
+                              <div className="flex items-center justify-between gap-2 text-ui font-semibold text-foreground">
                                 <span>{t("settings.export.keys")}</span>
-                                <span className="export-count-pill">
+                                <span className="text-label font-semibold py-px px-1.75 rounded-full bg-white/7 text-muted-foreground shrink-0">
                                   {t("settings.export.count", { count: String(importData.keys.length) })}
                                 </span>
                               </div>
@@ -2120,16 +2129,16 @@ export default function SettingsView({
                           </label>
                         )}
                         {importData.portForwards.length > 0 && (
-                          <label className="export-check-item bg-[var(--koda-bg)] border border-[var(--koda-border)] rounded-xl">
+                          <label className="flex items-center gap-3 px-3.5 py-3 rounded-[10px] bg-background border border-border cursor-pointer transition-colors hover:border-primary bg-background border border-border rounded-xl">
                             <input
                               type="checkbox"
                               checked={importPortForwards}
                               onChange={(e) => setImportPortForwards(e.target.checked)}
                             />
-                            <div className="export-check-meta">
-                              <div className="export-check-head">
+                            <div className="flex-1 min-w-0">
+                              <div className="flex items-center justify-between gap-2 text-ui font-semibold text-foreground">
                                 <span>{t("settings.export.portForwards")}</span>
-                                <span className="export-count-pill">
+                                <span className="text-label font-semibold py-px px-1.75 rounded-full bg-white/7 text-muted-foreground shrink-0">
                                   {t("settings.export.count", { count: String(importData.portForwards.length) })}
                                 </span>
                               </div>
@@ -2137,16 +2146,16 @@ export default function SettingsView({
                           </label>
                         )}
                         {importData.snippets.length > 0 && (
-                          <label className="export-check-item bg-[var(--koda-bg)] border border-[var(--koda-border)] rounded-xl">
+                          <label className="flex items-center gap-3 px-3.5 py-3 rounded-[10px] bg-background border border-border cursor-pointer transition-colors hover:border-primary bg-background border border-border rounded-xl">
                             <input
                               type="checkbox"
                               checked={importSnippets}
                               onChange={(e) => setImportSnippets(e.target.checked)}
                             />
-                            <div className="export-check-meta">
-                              <div className="export-check-head">
+                            <div className="flex-1 min-w-0">
+                              <div className="flex items-center justify-between gap-2 text-ui font-semibold text-foreground">
                                 <span>{t("settings.export.snippets")}</span>
-                                <span className="export-count-pill">
+                                <span className="text-label font-semibold py-px px-1.75 rounded-full bg-white/7 text-muted-foreground shrink-0">
                                   {t("settings.export.count", { count: String(importData.snippets.length) })}
                                 </span>
                               </div>
@@ -2155,31 +2164,31 @@ export default function SettingsView({
                         )}
                       </div>
 
-                      <div style={{ marginTop: 12 }}>
-                        <div className="text-[11px] text-[var(--koda-text-muted)]" style={{ marginBottom: 6, fontWeight: 600 }}>
+                      <div className="mt-3">
+                        <div className="text-label text-muted-foreground mb-1.5 font-semibold">
                           {t("settings.import.mode")}
                         </div>
-                        <div className="kc-seg">
+                        <div className="grid grid-cols-3 border border-border rounded-lg overflow-hidden bg-surface">
                           {(["skip", "overwrite", "duplicate"] as const).map((m) => (
                             <button
                               key={m}
                               type="button"
-                              className={`kc-seg-btn ${importMode === m ? "active" : ""}`}
+                              className={`border-0 bg-transparent py-2 px-1.5 text-xs font-semibold text-muted-foreground border-r border-border last:border-r-0 hover:text-foreground cursor-pointer ${importMode === m ? "active" : ""}`}
                               onClick={() => setImportMode(m)}
                             >
                               {t(`settings.import.mode.${m}`)}
                             </button>
                           ))}
                         </div>
-                        <div className="text-[11px] text-[var(--koda-text-muted)]" style={{ marginTop: 6 }}>
+                        <div className="text-label text-muted-foreground mt-1.5">
                           {t(`settings.import.modeDesc.${importMode}`)}
                         </div>
                       </div>
 
-                      <div className="rc-actions">
+                      <div className="flex items-center gap-2 flex-wrap mt-3">
                         <button
                           type="button"
-                          className="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-lg border-0 bg-[var(--koda-accent)] hover:bg-[var(--koda-accent-hover)] text-white text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
+                          className="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-lg border-0 bg-primary hover:bg-primary-hover text-white text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
                           disabled={
                             importBusy ||
                             (!(importHosts && importData.hosts.length > 0) &&
@@ -2485,7 +2494,7 @@ export default function SettingsView({
                             }
                           }}
                         >
-                          <span className="material-symbols-outlined text-[14px]">upload</span>
+                          <span className="material-symbols-outlined text-sm">upload</span>
                           <span>{importBusy ? t("settings.import.importing") : t("settings.import.importBtn")}</span>
                         </button>
                       </div>
@@ -2493,28 +2502,28 @@ export default function SettingsView({
                   )}
 
                   {importMessage && (
-                    <div className={`user-inline-msg ${importMessage.type}`} style={{ marginTop: 12 }}>
+                    <div className={`user-inline-msg ${importMessage.type} mt-3`}>
                       {importMessage.text}
                     </div>
                   )}
                 </div>
               </div>
             ) : (
-              <div className="about-panel">
-                <div className="settings-section-title text-xs font-semibold uppercase tracking-wider text-[var(--koda-text-muted)]">{t("settings.about.title")}</div>
+              <div className="flex flex-col gap-3">
+                <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-3.5">{t("settings.about.title")}</div>
 
-                <div className="bg-[var(--koda-bg)] border border-[var(--koda-border)] rounded-xl p-5">
-                  <div className="about-header">
-                    <img src="/icon.png" alt="Koda Term" className="about-logo" />
-                    <div className="about-meta">
-                      <div className="about-name">{appInfo?.name ?? "Koda Term"}</div>
-                      <div className="about-desc">{t("settings.about.desc")}</div>
-                      <div className="about-badges">
-                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[var(--koda-accent)]/15 text-[var(--koda-accent)] border border-[var(--koda-accent)]/30">
+                <div className="bg-background border border-border rounded-xl p-5">
+                  <div className="flex items-center gap-3.5">
+                    <img src="/icon.png" alt="Koda Term" className="size-12 rounded-xl object-cover shrink-0" />
+                    <div className="flex flex-col gap-1 min-w-0">
+                      <div className="text-base font-bold text-foreground">{appInfo?.name ?? "Koda Term"}</div>
+                      <div className="text-xs text-muted-foreground">{t("settings.about.desc")}</div>
+                      <div className="flex flex-wrap gap-1.5 mt-1">
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-2xs font-semibold bg-primary/15 text-primary border border-primary/30">
                           {formatVersion(appInfo?.version)}
                         </span>
                         {appInfo && appInfo.platformOS !== "-" && (
-                          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium bg-[var(--koda-elevated)] text-[var(--koda-text-muted)] border border-[var(--koda-border-strong)]">
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-2xs font-medium bg-elevated text-muted-foreground border border-border-strong">
                             {appInfo.platformOS} · {appInfo.arch} ({appInfo.packageType})
                           </span>
                         )}
@@ -2522,53 +2531,53 @@ export default function SettingsView({
                     </div>
                   </div>
 
-                  <div className="about-actions">
+                  <div className="mt-3.5 flex gap-2">
                     <button
                       type="button"
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border-0 bg-[var(--koda-accent)] hover:bg-[var(--koda-accent-hover)] text-white text-xs font-semibold shadow-sm shadow-blue-600/20 transition-colors cursor-pointer disabled:opacity-50"
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border-0 bg-primary hover:bg-primary-hover text-white text-xs font-semibold shadow-sm shadow-blue-600/20 transition-colors cursor-pointer disabled:opacity-50"
                       onClick={() => void handleCheckUpdate()}
                       disabled={checking}
                     >
-                      <span className="material-symbols-outlined text-[14px]">refresh</span>
+                      <span className="material-symbols-outlined text-sm">refresh</span>
                       <span>{checking ? t("settings.about.checking") : t("settings.about.checkUpdates")}</span>
                     </button>
                   </div>
                 </div>
 
                 {updateError && (
-                  <div className="flex items-center gap-2 rounded-lg border border-rose-800/40 bg-rose-950/25 px-3 py-2 text-[11px] text-rose-300">{updateError}</div>
+                  <div className="flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/15 px-3 py-2 text-label text-destructive">{updateError}</div>
                 )}
 
                 {updateInfo && !updateInfo.hasUpdate && (
-                  <div className="flex items-center gap-2 rounded-lg border border-emerald-800/40 bg-emerald-950/25 px-3 py-2 text-[11px] text-emerald-300">
+                  <div className="flex items-center gap-2 rounded-lg border border-success/30 bg-success/15 px-3 py-2 text-label text-success">
                     {t("settings.about.upToDate", { version: formatVersion(updateInfo.currentVersion) })}
                   </div>
                 )}
 
                 {updateInfo && updateInfo.hasUpdate && (
-                  <div className="bg-[var(--koda-bg)] border border-[var(--koda-border)] rounded-xl p-5">
-                    <div className="about-update-head">
+                  <div className="bg-background border border-border rounded-xl p-5">
+                    <div className="flex justify-between items-start gap-2.5">
                       <div>
-                        <div className="about-update-title">
+                        <div className="text-sm font-semibold text-foreground">
                           {t("settings.about.updateAvailable", { version: formatVersion(updateInfo.latestVersion) })}
                         </div>
                         {updateInfo.releaseTitle && (
-                          <div className="about-update-sub">{updateInfo.releaseTitle}</div>
+                          <div className="text-xs text-muted-foreground mt-0.5">{updateInfo.releaseTitle}</div>
                         )}
                       </div>
                       {updateInfo.assetSize > 0 && (
-                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium bg-[var(--koda-elevated)] text-[var(--koda-text-muted)] border border-[var(--koda-border-strong)]">
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-2xs font-medium bg-elevated text-muted-foreground border border-border-strong">
                           {formatBytes(updateInfo.assetSize)}
                         </span>
                       )}
                     </div>
 
                     {updateInfo.releaseNotes && (
-                      <pre className="rounded-xl bg-[var(--koda-surface-alt)] border border-[var(--koda-border)] p-3 text-[11px] text-[var(--koda-text)] font-sans leading-relaxed">{updateInfo.releaseNotes}</pre>
+                      <pre className="rounded-xl bg-surface-alt border border-border p-3 text-label text-foreground font-sans leading-relaxed">{updateInfo.releaseNotes}</pre>
                     )}
 
-                    <div className="about-update-foot">
-                      <span className="about-published">
+                    <div className="flex items-center justify-between gap-2.5">
+                      <span className="text-label text-muted-foreground">
                         {updateInfo.publishedAt
                           ? t("settings.about.released", { date: updateInfo.publishedAt })
                           : ""}
@@ -2576,7 +2585,7 @@ export default function SettingsView({
                       {updateInfo.downloadUrl && (
                         <button
                           type="button"
-                          className="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-lg border-0 bg-[var(--koda-accent)] hover:bg-[var(--koda-accent-hover)] text-white text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
+                          className="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-lg border-0 bg-primary hover:bg-primary-hover text-white text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
                           onClick={() => void handleDownload()}
                           disabled={downloading}
                         >
@@ -2587,16 +2596,20 @@ export default function SettingsView({
                   </div>
                 )}
 
-                <div className="about-divider" />
+                <div className="h-px bg-border my-1" />
 
-                <div className="about-pref-card">
+                <div className="flex items-center justify-between gap-4 py-3.5 px-4 border border-border rounded-xl bg-background">
                   <div>
-                    <div className="about-pref-title">{t("settings.about.startupTitle")}</div>
-                    <div className="about-pref-desc">{t("settings.about.startupDesc")}</div>
+                    <div className="text-ui font-semibold text-foreground">{t("settings.about.startupTitle")}</div>
+                    <div className="text-label text-muted-foreground mt-0.5 leading-snug">{t("settings.about.startupDesc")}</div>
                   </div>
                   <button
                     type="button"
-                    className={`about-toggle-btn ${checkStartup ? "enabled" : ""}`}
+                    className={`shrink-0 px-3 py-1.5 rounded-lg border text-xs font-medium cursor-pointer transition-colors ${
+                      checkStartup
+                        ? "bg-success/16 border-success text-success"
+                        : "border-border bg-surface text-muted-foreground hover:text-foreground"
+                    }`}
                     onClick={() => {
                       const next = !checkStartup;
                       setCheckStartup(next);
@@ -2607,14 +2620,18 @@ export default function SettingsView({
                   </button>
                 </div>
 
-                <div className="about-pref-card">
+                <div className="flex items-center justify-between gap-4 py-3.5 px-4 border border-border rounded-xl bg-background">
                   <div>
-                    <div className="about-pref-title">{t("settings.about.periodicTitle")}</div>
-                    <div className="about-pref-desc">{t("settings.about.periodicDesc")}</div>
+                    <div className="text-ui font-semibold text-foreground">{t("settings.about.periodicTitle")}</div>
+                    <div className="text-label text-muted-foreground mt-0.5 leading-snug">{t("settings.about.periodicDesc")}</div>
                   </div>
                   <button
                     type="button"
-                    className={`about-toggle-btn ${checkPeriodic ? "enabled" : ""}`}
+                    className={`shrink-0 px-3 py-1.5 rounded-lg border text-xs font-medium cursor-pointer transition-colors ${
+                      checkPeriodic
+                        ? "bg-success/16 border-success text-success"
+                        : "border-border bg-surface text-muted-foreground hover:text-foreground"
+                    }`}
                     onClick={() => {
                       const next = !checkPeriodic;
                       setCheckPeriodic(next);

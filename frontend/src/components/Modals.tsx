@@ -1,13 +1,31 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import {
+  Button,
+  Dialog,
+  DialogBody,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  Input,
+  Label,
+} from "../../../../core/ui";
 import { useI18n } from "../i18n";
 import type { Folder, Host, HostAuthType, KeychainItem, Snippet } from "../types";
 import { uid } from "../types";
 import { Icon } from "./Icon";
 
 function Overlay({ onClose, children }: { onClose: () => void; children: React.ReactNode }) {
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [onClose]);
+
   return (
-    <div className="overlay" onMouseDown={onClose}>
-      <div onMouseDown={(e) => e.stopPropagation()}>{children}</div>
+    <div className="fixed inset-0 bg-black/55 flex justify-center items-start pt-[12vh] z-100" onMouseDown={onClose}>
+      <div role="dialog" aria-modal="true" onMouseDown={(e) => e.stopPropagation()}>{children}</div>
     </div>
   );
 }
@@ -101,7 +119,7 @@ export function HostModal({ workspaceId, folders, keychainItems, initial, defaul
   return (
     <Overlay onClose={onClose}>
       <form
-        className="modal"
+        className="w-110 max-w-[calc(100vw-32px)] bg-surface border border-border rounded-xl p-4.5 shadow-[0_20px_50px_rgba(0,0,0,0.55)]"
         onSubmit={(e) => {
           e.preventDefault();
           if (!valid) return;
@@ -126,20 +144,26 @@ export function HostModal({ workspaceId, folders, keychainItems, initial, defaul
           });
         }}
       >
-        <h2>{initial ? t("modal.editHost") : t("modal.newHost")}</h2>
-        <div className="field"><label>{t("modal.name")}</label><input autoFocus value={f.name} onChange={set("name")} placeholder="api-prod-1" /></div>
-        <div className="row2">
-          <div className="field" style={{ flex: 3 }}><label>{t("modal.hostIp")}</label><input value={f.host} onChange={set("host")} placeholder="10.0.0.5" /></div>
-          <div className="field" style={{ flex: 1 }}><label>{t("modal.port")}</label><input value={f.port} onChange={set("port")} /></div>
+        <h2 className="text-base font-semibold mb-3">{initial ? t("modal.editHost") : t("modal.newHost")}</h2>
+        <div className="mb-2.5"><label className="block text-label text-muted-foreground mb-1">{t("modal.name")}</label><input autoFocus value={f.name} onChange={set("name")} placeholder="api-prod-1" /></div>
+        <div className="flex gap-2">
+          <div className="mb-2.5 flex-3"><label className="block text-label text-muted-foreground mb-1">{t("modal.hostIp")}</label><input value={f.host} onChange={set("host")} placeholder="10.0.0.5" /></div>
+          <div className="mb-2.5 flex-1"><label className="block text-label text-muted-foreground mb-1">{t("modal.port")}</label><input value={f.port} onChange={set("port")} /></div>
         </div>
-        <div className="field">
-          <label>{t("modal.authType")}</label>
-          <div className="kc-seg" style={{ gridTemplateColumns: "repeat(4, 1fr)" }}>
-            {AUTH_TYPE_OPTIONS.map((opt) => (
+        <div className="mb-2.5">
+          <label className="block text-label text-muted-foreground mb-1">{t("modal.authType")}</label>
+          <div className="grid grid-cols-4 border border-border rounded-lg overflow-hidden bg-surface">
+            {AUTH_TYPE_OPTIONS.map((opt, idx) => (
               <button
                 key={opt.value}
                 type="button"
-                className={`kc-seg-btn ${f.authType === opt.value ? "active" : ""}`}
+                className={`border-0 py-2 px-1.5 text-xs font-semibold ${
+                  idx < AUTH_TYPE_OPTIONS.length - 1 ? "border-r border-border" : ""
+                } ${
+                  f.authType === opt.value
+                    ? "bg-primary text-white"
+                    : "bg-transparent text-muted-foreground hover:text-foreground"
+                }`}
                 onClick={() => setF((prev) => ({ ...prev, authType: opt.value }))}
               >
                 {t(opt.labelKey)}
@@ -148,8 +172,8 @@ export function HostModal({ workspaceId, folders, keychainItems, initial, defaul
           </div>
         </div>
         {f.authType === "keychain" && (
-          <div className="field">
-            <label>{t("modal.keychainLabel")}</label>
+          <div className="mb-2.5">
+            <label className="block text-label text-muted-foreground mb-1">{t("modal.keychainLabel")}</label>
             <select value={f.keychainId} onChange={set("keychainId")}>
               <option value="">{t("modal.keychainNone")}</option>
               {keychainItems.map((kc) => (
@@ -162,17 +186,17 @@ export function HostModal({ workspaceId, folders, keychainItems, initial, defaul
             </select>
           </div>
         )}
-        <div className="row2">
-          <div className="field" style={{ flex: 1 }}>
-            <label>{t("modal.user")}{selectedKeychain?.username ? ` ${t("modal.fromKeychain")}` : ""}</label>
+        <div className="flex gap-2">
+          <div className="mb-2.5 flex-1">
+            <label className="block text-label text-muted-foreground mb-1">{t("modal.user")}{selectedKeychain?.username ? ` ${t("modal.fromKeychain")}` : ""}</label>
             <input
               value={f.user}
               onChange={set("user")}
               disabled={!!selectedKeychain?.username}
             />
           </div>
-          <div className="field" style={{ flex: 1 }}>
-            <label>{t("modal.group")}</label>
+          <div className="mb-2.5 flex-1">
+            <label className="block text-label text-muted-foreground mb-1">{t("modal.group")}</label>
             <select value={f.folderId} onChange={set("folderId")}>
               <option value=""></option>
               {folderOptions(folders).map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
@@ -180,16 +204,17 @@ export function HostModal({ workspaceId, folders, keychainItems, initial, defaul
           </div>
         </div>
         {f.authType === "password" && (
-          <div className="field">
-            <label>{t("modal.auth.password")}</label>
-            <div className="kc-input-wrap">
+          <div className="mb-2.5">
+            <label className="block text-label text-muted-foreground mb-1">{t("modal.auth.password")}</label>
+            <div className="relative flex items-center">
               <input
+                className="pr-9"
                 type={showPass ? "text" : "password"}
                 value={f.password}
                 onChange={set("password")}
                 placeholder={t("modal.sshPasswordPlaceholder")}
               />
-              <button type="button" className="kc-input-eye" onClick={() => setShowPass((v) => !v)}>
+              <button type="button" className="absolute right-1.5 bg-transparent border-0 text-muted-foreground p-1 inline-flex rounded-md hover:text-foreground hover:bg-border cursor-pointer" onClick={() => setShowPass((v) => !v)}>
                 <Icon name={showPass ? "eyeOff" : "eye"} size={15} />
               </button>
             </div>
@@ -197,12 +222,12 @@ export function HostModal({ workspaceId, folders, keychainItems, initial, defaul
         )}
         {f.authType === "private_key" && (
           <>
-            <div className="field">
-              <div className="kc-field-head">
-                <label>{t("modal.privateKeyLabel")}</label>
-                <button type="button" className="btn sm" onClick={() => privFileRef.current?.click()}>
+            <div className="mb-2.5">
+              <div className="flex items-center justify-between gap-2 mb-1.5">
+                <label className="block text-label text-muted-foreground m-0">{t("modal.privateKeyLabel")}</label>
+                <Button variant="secondary" size="sm" onClick={() => privFileRef.current?.click()}>
                   <Icon name="upload" size={12} /> {t("modal.importFile")}
-                </button>
+                </Button>
                 <input
                   ref={privFileRef}
                   type="file"
@@ -211,23 +236,24 @@ export function HostModal({ workspaceId, folders, keychainItems, initial, defaul
                 />
               </div>
               <textarea
-                className="mono"
+                className="font-mono"
                 rows={5}
                 placeholder="-----BEGIN OPENSSH PRIVATE KEY-----&#10;...&#10;-----END OPENSSH PRIVATE KEY-----"
                 value={f.privateKey}
                 onChange={set("privateKey")}
               />
             </div>
-            <div className="field">
-              <label>{t("modal.passphraseOptional")}</label>
-              <div className="kc-input-wrap">
+            <div className="mb-2.5">
+              <label className="block text-label text-muted-foreground mb-1">{t("modal.passphraseOptional")}</label>
+              <div className="relative flex items-center">
                 <input
+                  className="pr-9"
                   type={showPassphrase ? "text" : "password"}
                   value={f.passphrase}
                   onChange={set("passphrase")}
                   placeholder={t("modal.keyPassphrasePlaceholder")}
                 />
-                <button type="button" className="kc-input-eye" onClick={() => setShowPassphrase((v) => !v)}>
+                <button type="button" className="absolute right-1.5 bg-transparent border-0 text-muted-foreground p-1 inline-flex rounded-md hover:text-foreground hover:bg-border cursor-pointer" onClick={() => setShowPassphrase((v) => !v)}>
                   <Icon name={showPassphrase ? "eyeOff" : "eye"} size={15} />
                 </button>
               </div>
@@ -235,14 +261,14 @@ export function HostModal({ workspaceId, folders, keychainItems, initial, defaul
           </>
         )}
         {f.authType === "identity_file" && (
-          <div className="field">
-            <label>{t("modal.identityFile")}</label>
+          <div className="mb-2.5">
+            <label className="block text-label text-muted-foreground mb-1">{t("modal.identityFile")}</label>
             <input value={f.identity} onChange={set("identity")} placeholder="~/.ssh/id_ed25519" />
           </div>
         )}
-        <div className="footer">
-          <button type="button" className="btn" onClick={onClose}>{t("common.cancel")}</button>
-          <button type="submit" className="btn primary" disabled={!valid}>{t("common.save")}</button>
+        <div className="flex justify-end gap-2 mt-3.5">
+          <Button variant="secondary" onClick={onClose}>{t("common.cancel")}</Button>
+          <Button type="submit" disabled={!valid}>{t("common.save")}</Button>
         </div>
       </form>
     </Overlay>
@@ -264,9 +290,8 @@ export function FolderModal({ workspaceId, folders, initial, defaultParentId, on
   const [parentId, setParentId] = useState(initial ? initial.parentId ?? "" : defaultParentId ?? "");
   const availableFolders = initial ? folders.filter((f) => f.id !== initial.id) : folders;
   return (
-    <Overlay onClose={onClose}>
+    <Dialog open onClose={onClose} className="max-w-110" ariaLabel={initial ? t("modal.editGroup") : t("modal.newGroup")}>
       <form
-        className="modal"
         onSubmit={(e) => {
           e.preventDefault();
           if (name.trim()) {
@@ -279,37 +304,52 @@ export function FolderModal({ workspaceId, folders, initial, defaultParentId, on
           }
         }}
       >
-        <h2>{initial ? t("modal.editGroup") : t("modal.newGroup")}</h2>
-        <div className="field"><label>{t("modal.name")}</label><input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="Production" /></div>
-        <div className="field">
-          <label>{t("modal.group")}</label>
-          <select value={parentId} onChange={(e) => setParentId(e.target.value)}>
-            <option value=""></option>
-            {folderOptions(availableFolders).map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
-          </select>
-        </div>
-        <div className="footer">
-          <button type="button" className="btn" onClick={onClose}>{t("common.cancel")}</button>
-          <button type="submit" className="btn primary" disabled={!name.trim()}>{initial ? t("common.save") : t("common.create")}</button>
-        </div>
+        <DialogHeader>
+          <DialogTitle>{initial ? t("modal.editGroup") : t("modal.newGroup")}</DialogTitle>
+        </DialogHeader>
+        <DialogBody className="space-y-3">
+          <div className="space-y-1.5">
+            <Label htmlFor="folder-name">{t("modal.name")}</Label>
+            <Input
+              id="folder-name"
+              autoFocus
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="Production"
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="folder-parent">{t("modal.group")}</Label>
+            <select id="folder-parent" value={parentId} onChange={(e) => setParentId(e.target.value)}>
+              <option value=""></option>
+              {folderOptions(availableFolders).map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
+            </select>
+          </div>
+        </DialogBody>
+        <DialogFooter>
+          <Button variant="secondary" onClick={onClose}>{t("common.cancel")}</Button>
+          <Button type="submit" disabled={!name.trim()}>{initial ? t("common.save") : t("common.create")}</Button>
+        </DialogFooter>
       </form>
-    </Overlay>
+    </Dialog>
   );
 }
 
 export function ConfirmModal({ title, message, onClose, onConfirm }: { title: string; message: string; onClose: () => void; onConfirm: () => void }) {
   const { t } = useI18n();
   return (
-    <Overlay onClose={onClose}>
-      <div className="modal">
-        <h2>{title}</h2>
-        <p className="muted">{message}</p>
-        <div className="footer">
-          <button className="btn" onClick={onClose}>{t("common.cancel")}</button>
-          <button className="btn danger" autoFocus onClick={onConfirm}>{t("common.delete")}</button>
-        </div>
-      </div>
-    </Overlay>
+    <Dialog open onClose={onClose} className="max-w-105" ariaLabel={title}>
+      <DialogHeader>
+        <DialogTitle>{title}</DialogTitle>
+      </DialogHeader>
+      <DialogBody>
+        <p className="m-0 text-xs text-muted-foreground leading-relaxed">{message}</p>
+      </DialogBody>
+      <DialogFooter>
+        <Button variant="secondary" onClick={onClose}>{t("common.cancel")}</Button>
+        <Button variant="destructive" autoFocus onClick={onConfirm}>{t("common.delete")}</Button>
+      </DialogFooter>
+    </Dialog>
   );
 }
 
@@ -320,7 +360,7 @@ export function Palette({ snippets, onClose, onRun }: { snippets: Snippet[]; onC
   const items = snippets.filter((s) => (s.label + s.cmd).toLowerCase().includes(q.toLowerCase()));
   return (
     <Overlay onClose={onClose}>
-      <div className="modal palette">
+      <div className="w-130 max-w-[calc(100vw-32px)] bg-surface border border-border rounded-xl p-2.5 shadow-[0_20px_50px_rgba(0,0,0,0.55)]">
         <input
           autoFocus
           placeholder={t("modal.runSnippetPlaceholder")}
@@ -333,10 +373,15 @@ export function Palette({ snippets, onClose, onRun }: { snippets: Snippet[]; onC
             else if (e.key === "Enter" && items[sel]) onRun(items[sel].cmd);
           }}
         />
-        <ul>
+        <ul className="list-none mt-2 mb-0 p-0 max-h-80 overflow-y-auto">
           {items.map((s, i) => (
-            <li key={s.cmd} className={i === sel ? "sel" : ""} onClick={() => onRun(s.cmd)}>
-              <span>{s.label}</span><code>{s.cmd}</code>
+            <li
+              key={s.cmd}
+              className={`flex justify-between gap-3 py-2 px-2.5 rounded-md cursor-pointer ${i === sel ? "bg-primary/14" : ""}`}
+              onClick={() => onRun(s.cmd)}
+            >
+              <span>{s.label}</span>
+              <code className="font-mono text-muted-foreground text-xs">{s.cmd}</code>
             </li>
           ))}
         </ul>

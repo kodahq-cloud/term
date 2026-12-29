@@ -1,5 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
+  Button,
+  Dialog,
+  DialogBody,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "../../../../core/ui";
+import {
   cancelInvoice,
   checkPaymentStatus,
   createInvoice,
@@ -315,96 +324,86 @@ export default function UpgradeModal({ isPro, workspaceId, onClose, onUpgraded, 
   };
 
   return (
-    <div className="overlay" onMouseDown={onClose}>
-      <div className="modal upg-modal" onMouseDown={(e) => e.stopPropagation()}>
-        <div className="upg-head">
-          <div>
-            <h2>{isPro ? t("upg.extendTitle") : t("upg.upgradeTitle")}</h2>
-            <p className="muted">{t("upg.subtitle")}</p>
-          </div>
-          <button type="button" className="icon-btn" onClick={onClose} aria-label={t("common.close")}>
-            <Icon name="x" size={16} />
-          </button>
+    <Dialog open onClose={onClose} className="max-w-[600px]" ariaLabel={isPro ? t("upg.extendTitle") : t("upg.upgradeTitle")}>
+      <DialogHeader>
+        <div>
+          <DialogTitle>{isPro ? t("upg.extendTitle") : t("upg.upgradeTitle")}</DialogTitle>
+          <DialogDescription>{t("upg.subtitle")}</DialogDescription>
         </div>
+        <Button variant="ghost" size="icon" onClick={onClose} aria-label={t("common.close")}>
+          <Icon name="x" size={16} />
+        </Button>
+      </DialogHeader>
 
-        {error && <div className="error-box">{error}</div>}
-        {successMsg && <div className="ws-notice ws-notice-ok">{successMsg}</div>}
+      <DialogBody className="flex flex-col gap-3.5">
+        {error && <div className="rounded-lg border border-destructive/30 bg-destructive/10 text-destructive px-2.5 py-2 mb-2.5">{error}</div>}
+        {successMsg && <div className="rounded-lg px-3.5 py-2.5 text-xs border border-success/35 bg-success/12 text-success">{successMsg}</div>}
 
         {successMsg ? (
-          <div className="upg-done">
+          <div className="flex flex-col items-center gap-3 py-6 px-3 text-success text-center">
             <Icon name="award" size={32} />
-            <div className="strong">{successMsg}</div>
-            <button type="button" className="btn primary" onClick={onClose}>{t("common.done")}</button>
+            <div className="font-semibold">{successMsg}</div>
+            <Button onClick={onClose}>{t("common.done")}</Button>
           </div>
         ) : invoice && paymentTx ? (
-          <div className="upg-payment-box">
-            <div className="upg-pay-summary">
+          <div className="flex flex-col gap-3">
+            <div className="flex justify-between items-center p-3 border border-border rounded-lg bg-background">
               <div>
-                <div className="muted">{t("inv.col.id")}</div>
-                <code className="mono">{invoice.id}</code>
+                <div className="text-muted-foreground">{t("inv.col.id")}</div>
+                <code className="font-mono">{invoice.id}</code>
               </div>
-              <div style={{ textAlign: "right" }}>
-                <div className="muted">{t("upg.totalPayment")}</div>
-                <strong className="mono">{formatIDR(Number(paymentTx.amount || grandTotal))}</strong>
+              <div className="text-right">
+                <div className="text-muted-foreground">{t("upg.totalPayment")}</div>
+                <strong className="font-mono">{formatIDR(Number(paymentTx.amount || grandTotal))}</strong>
               </div>
             </div>
 
             {paymentTx.vaNumber && (
-              <div className="upg-va-card">
-                <div className="muted">{t("upg.vaNumber")}</div>
-                <div className="upg-va-row">
-                  <code className="mono upg-va-num">{paymentTx.vaNumber}</code>
-                  <button type="button" className="btn sm" onClick={() => copyValue("va", paymentTx.vaNumber)}>
+              <div className="p-3 border border-border rounded-lg bg-background flex flex-col gap-1.5">
+                <div className="text-muted-foreground">{t("upg.vaNumber")}</div>
+                <div className="flex justify-between items-center gap-2.5">
+                  <code className="font-mono text-lg font-bold tracking-[0.04em]">{paymentTx.vaNumber}</code>
+                  <Button variant="secondary" size="sm" onClick={() => copyValue("va", paymentTx.vaNumber)}>
                     <Icon name="copy" size={12} /> {copiedKey === "va" ? t("common.copied") : t("common.copy")}
-                  </button>
+                  </Button>
                 </div>
               </div>
             )}
 
             {paymentTx.qrString && (
-              <div className="upg-va-card">
-                <div className="muted">{t("upg.qrisPayload")}</div>
-                <div className="upg-va-row">
-                  <code className="mono" style={{ fontSize: 11, wordBreak: "break-all" }}>{paymentTx.qrString}</code>
-                  <button type="button" className="btn sm" onClick={() => copyValue("qr", paymentTx.qrString)}>
+              <div className="p-3 border border-border rounded-lg bg-background flex flex-col gap-1.5">
+                <div className="text-muted-foreground">{t("upg.qrisPayload")}</div>
+                <div className="flex justify-between items-center gap-2.5">
+                  <code className="font-mono text-label break-all">{paymentTx.qrString}</code>
+                  <Button variant="secondary" size="sm" onClick={() => copyValue("qr", paymentTx.qrString)}>
                     <Icon name="copy" size={12} /> {copiedKey === "qr" ? t("common.copied") : t("common.copy")}
-                  </button>
+                  </Button>
                 </div>
               </div>
             )}
 
-            <div className="upg-pay-actions">
-              <button type="button" className="btn" disabled={busy} onClick={() => void handleCancel()}>
+            <div className="flex justify-between items-center gap-2.5 mt-1">
+              <Button variant="secondary" disabled={busy} onClick={() => void handleCancel()}>
                 {t("upg.cancelInvoice")}
-              </button>
-              <div style={{ display: "flex", gap: 8 }}>
+              </Button>
+              <div className="flex gap-2">
                 {paymentTx.paymentUrl && (
-                  <button
-                    type="button"
-                    className="btn"
-                    onClick={() => void openDownloadURL("", paymentTx.paymentUrl)}
-                  >
+                  <Button variant="secondary" onClick={() => void openDownloadURL("", paymentTx.paymentUrl)}>
                     {t("upg.openPaymentPage")}
-                  </button>
+                  </Button>
                 )}
-                <button
-                  type="button"
-                  className="btn primary"
-                  disabled={checking}
-                  onClick={() => void handleCheckStatus()}
-                >
+                <Button disabled={checking} onClick={() => void handleCheckStatus()}>
                   <Icon name="refresh" size={13} /> {checking ? t("settings.about.checking") : t("upg.checkStatus")}
-                </button>
+                </Button>
               </div>
             </div>
           </div>
         ) : loadingPlans ? (
-          <div className="upg-loading muted">{t("upg.loadingPlans")}</div>
+          <div className="py-9 px-3 text-center text-muted-foreground">{t("upg.loadingPlans")}</div>
         ) : paidPlans.length === 0 ? (
-          <div className="upg-loading muted">{t("upg.noPlans")}</div>
+          <div className="py-9 px-3 text-center text-muted-foreground">{t("upg.noPlans")}</div>
         ) : (
-          <div className="upg-body">
-            {/* Plan & billing period selector */}
+          <div className="flex flex-col gap-3.5">
             {(() => {
               const freePlan = plans.find((p) => p.type?.toLowerCase() === "free") || null;
               const allOptions = paidPlans.flatMap((plan) => {
@@ -428,10 +427,14 @@ export default function UpgradeModal({ isPro, workspaceId, onClose, onUpgraded, 
               };
               return (
                 <>
-                  <div className="upg-plan-tabs">
+                  <div className="inline-flex gap-1 p-1 rounded-[10px] border border-border bg-background self-start">
                     <button
                       type="button"
-                      className={`upg-plan-tab ${effectiveTab === "free" ? "active" : ""}`}
+                      className={`border rounded-[7px] py-1.25 px-3.5 text-xs font-semibold cursor-pointer transition-colors ${
+                        effectiveTab === "free"
+                          ? "bg-primary/14 text-primary border-primary"
+                          : "bg-transparent border-transparent text-muted-foreground hover:text-foreground"
+                      }`}
                       onClick={() => handleSelectTab("free")}
                     >
                       {t("upg.tabFree")}
@@ -439,7 +442,11 @@ export default function UpgradeModal({ isPro, workspaceId, onClose, onUpgraded, 
                     {proOpts.length > 0 && (
                       <button
                         type="button"
-                        className={`upg-plan-tab ${effectiveTab === "pro" ? "active" : ""}`}
+                        className={`border rounded-[7px] py-1.25 px-3.5 text-xs font-semibold cursor-pointer transition-colors ${
+                          effectiveTab === "pro"
+                            ? "bg-primary/14 text-primary border-primary"
+                            : "bg-transparent border-transparent text-muted-foreground hover:text-foreground"
+                        }`}
                         onClick={() => handleSelectTab("pro")}
                       >
                         {t("upg.tabPro")}
@@ -448,7 +455,11 @@ export default function UpgradeModal({ isPro, workspaceId, onClose, onUpgraded, 
                     {bundleOpts.length > 0 && (
                       <button
                         type="button"
-                        className={`upg-plan-tab ${effectiveTab === "all" ? "active" : ""}`}
+                        className={`border rounded-[7px] py-1.25 px-3.5 text-xs font-semibold cursor-pointer transition-colors ${
+                          effectiveTab === "all"
+                            ? "bg-primary/14 text-primary border-primary"
+                            : "bg-transparent border-transparent text-muted-foreground hover:text-foreground"
+                        }`}
                         onClick={() => handleSelectTab("all")}
                       >
                         {t("upg.tabAll")}
@@ -456,15 +467,17 @@ export default function UpgradeModal({ isPro, workspaceId, onClose, onUpgraded, 
                     )}
                   </div>
                   {effectiveTab === "free" ? (
-                    <div className="upg-plan-card" style={{ gap: 10 }}>
-                      <div className="upg-plan-top">
-                        <span className="strong">{freePlan?.name || t("upg.tabFree")}</span>
-                        <span className="upg-disc-badge">{t("settings.users.planFree")}</span>
+                    <div className="text-left bg-background border border-border rounded-[10px] py-3 px-3.5 flex flex-col gap-2.5">
+                      <div className="flex justify-between items-center gap-2">
+                        <span className="font-semibold">{freePlan?.name || t("upg.tabFree")}</span>
+                        <span className="text-2xs font-bold py-0.5 px-1.5 rounded-full bg-success/16 text-success">
+                          {t("settings.users.planFree")}
+                        </span>
                       </div>
-                      <div className="upg-plan-price">
-                        <span className="mono strong">Rp 0</span>
+                      <div className="flex items-baseline gap-2 text-lg">
+                        <span className="font-mono font-semibold">Rp 0</span>
                       </div>
-                      <ul className="upg-features">
+                      <ul className="list-none m-0 py-2.5 px-3 border border-border rounded-lg bg-surface grid grid-cols-[repeat(auto-fit,minmax(210px,1fr))] gap-x-3 gap-y-1.5 text-xs text-muted-foreground">
                         {(freePlan?.features && freePlan.features.length > 0
                           ? freePlan.features
                           : [
@@ -473,253 +486,249 @@ export default function UpgradeModal({ isPro, workspaceId, onClose, onUpgraded, 
                               t("upg.defaultFreeFeat3"),
                             ]
                         ).map((feat) => (
-                          <li key={feat}>
-                            <span className="upg-feat-dot" />
+                          <li key={feat} className="flex items-center gap-2">
+                            <span className="size-1.5 rounded-full bg-primary shrink-0" />
                             <span>{feat}</span>
                           </li>
                         ))}
                       </ul>
-                      <button
-                        type="button"
-                        className="btn primary"
-                        onClick={onClose}
-                        style={{ marginTop: 4, width: "100%", justifyContent: "center" }}
-                      >
+                      <Button className="mt-1 w-full" onClick={onClose}>
                         {isPro ? t("common.close") : t("upg.continueFree")}
-                      </button>
+                      </Button>
                     </div>
                   ) : (
-                  <div className="upg-plans-grid">
-                    {visibleOpts.map(({ plan, pr }) => {
-                      const selected = !isTrialVoucher && selectedPricing?.id === pr.id;
-                      const orig = Number(pr.originalPricePerSeat || 0);
-                      const disc = Number(pr.discountedPricePerSeat || 0);
-                      const pct = orig > disc && orig > 0
-                        ? Math.round(pr.discountPercentage || ((orig - disc) / orig) * 100)
-                        : 0;
-                      return (
-                        <button
-                          key={pr.id}
-                          type="button"
-                          className={`upg-plan-card ${selected ? "active" : ""}`}
-                          onClick={() => handleSelectPlanCard(pr)}
-                        >
-                          <div className="upg-plan-top">
-                            <span className="strong">{plan.name} · {formatPeriodLabel(pr.billingPeriod, pr.durationDays)}</span>
-                            {pct > 0 && <span className="upg-disc-badge">-{pct}%</span>}
-                          </div>
-                          <div className="upg-plan-price">
-                            <span className="mono strong">{formatIDR(disc)}</span>
-                            {orig > disc && <span className="mono upg-orig-price">{formatIDR(orig)}</span>}
-                          </div>
-                          {pr.durationDays > 0 && (
-                            <div className="muted" style={{ fontSize: 11 }}>{t("upg.daysAccess", { days: pr.durationDays })}</div>
-                          )}
-                        </button>
-                      );
-                    })}
-                  </div>
+                    <div className="grid grid-cols-2 gap-2.5">
+                      {visibleOpts.map(({ plan, pr }) => {
+                        const selected = !isTrialVoucher && selectedPricing?.id === pr.id;
+                        const orig = Number(pr.originalPricePerSeat || 0);
+                        const disc = Number(pr.discountedPricePerSeat || 0);
+                        const pct = orig > disc && orig > 0
+                          ? Math.round(pr.discountPercentage || ((orig - disc) / orig) * 100)
+                          : 0;
+                        return (
+                          <button
+                            key={pr.id}
+                            type="button"
+                            className={`text-left border rounded-[10px] py-3 px-3.5 flex flex-col gap-1.5 transition-colors cursor-pointer ${
+                              selected
+                                ? "border-primary bg-primary/14"
+                                : "bg-background border-border hover:border-primary"
+                            }`}
+                            onClick={() => handleSelectPlanCard(pr)}
+                          >
+                            <div className="flex justify-between items-center gap-2">
+                              <span className="font-semibold">{plan.name} · {formatPeriodLabel(pr.billingPeriod, pr.durationDays)}</span>
+                              {pct > 0 && (
+                                <span className="text-2xs font-bold py-0.5 px-1.5 rounded-full bg-success/16 text-success">
+                                  -{pct}%
+                                </span>
+                              )}
+                            </div>
+                            <div className="flex items-baseline gap-2 text-lg">
+                              <span className="font-mono font-semibold">{formatIDR(disc)}</span>
+                              {orig > disc && <span className="font-mono text-xs text-muted-foreground line-through">{formatIDR(orig)}</span>}
+                            </div>
+                            {pr.durationDays > 0 && (
+                              <div className="text-muted-foreground text-label">{t("upg.daysAccess", { days: pr.durationDays })}</div>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
                   )}
                 </>
               );
             })()}
 
             {planTab !== "free" && activePlan && activePlan.features?.length > 0 && (
-              <ul className="upg-features">
+              <ul className="list-none m-0 py-2.5 px-3 border border-border rounded-lg bg-background grid grid-cols-[repeat(auto-fit,minmax(210px,1fr))] gap-x-3 gap-y-1.5 text-xs text-muted-foreground">
                 {activePlan.features.map((feat) => (
-                  <li key={feat}>
-                    <span className="upg-feat-dot" />
+                  <li key={feat} className="flex items-center gap-2">
+                    <span className="size-1.5 rounded-full bg-primary shrink-0" />
                     <span>{feat}</span>
                   </li>
                 ))}
               </ul>
             )}
 
-            {/* Voucher code */}
             {planTab !== "free" && (
-            <>
-            <div className="upg-voucher-row">
-              <input
-                type="text"
-                placeholder={t("upg.voucherPlaceholder")}
-                value={voucherCode}
-                disabled={busy || Boolean(voucherResult?.valid)}
-                onChange={(e) => setVoucherCode(e.target.value.toUpperCase())}
-              />
-              {voucherResult?.valid ? (
-                <button
-                  type="button"
-                  className="btn"
-                  style={{ color: "#f87171", borderColor: "rgba(248,113,113,0.4)" }}
-                  onClick={() => {
-                    setVoucherCode("");
-                    setVoucherResult(null);
-                    setError("");
-                  }}
-                >
-                  {t("common.delete")}
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  className="btn"
-                  disabled={busy || !voucherCode.trim() || !selectedPricing}
-                  onClick={() => void handleApplyVoucher()}
-                >
-                  {t("common.apply")}
-                </button>
-              )}
-            </div>
-            {voucherResult?.valid && (
-              <div className="ws-notice ws-notice-ok" style={{ marginTop: -4 }}>
-                {isTrialVoucher
-                  ? t("upg.voucherTrialApplied", {
-                      code: voucherResult.code,
-                      trial: trialDays > 0 ? t("upg.period.days", { days: trialDays }) : t("upg.freeTrialShort").toLowerCase(),
-                    })
-                  : t("upg.voucherDiscountApplied", {
-                      code: voucherResult.code,
-                      amount: formatIDR(voucherDiscountAmount),
-                    })}
-              </div>
-            )}
-
-            {/* Payment methods */}
-            {selectedAmount > 0 && (
-              <div className="field">
-                <label>{t("upg.paymentMethod")}</label>
-                {loadingMethods ? (
-                  <div className="muted" style={{ fontSize: 12 }}>{t("upg.loadingMethods")}</div>
-                ) : groupedMethods.length === 0 ? (
-                  <div className="muted" style={{ fontSize: 12 }}>{t("upg.noMethods")}</div>
-                ) : (
-                  <div className="upg-methods">
-                    {groupedMethods.map((g) => (
-                      <div key={g.label} className="upg-method-group">
-                        <div className="upg-group-label">{g.label}</div>
-                        <div className="upg-method-list">
-                          {g.items.map((pm) => {
-                            const active = selectedMethod === pm.paymentMethod;
-                            const fee = Number(pm.totalFee || 0);
-                            return (
-                              <button
-                                key={pm.paymentMethod}
-                                type="button"
-                                className={`upg-method-btn ${active ? "active" : ""}`}
-                                onClick={() => setSelectedMethod(pm.paymentMethod)}
-                              >
-                                <span className="upg-method-main">
-                                  {pm.paymentImage ? (
-                                    <img
-                                      src={pm.paymentImage}
-                                      alt={pm.paymentName || pm.paymentMethod}
-                                      className="upg-method-logo"
-                                    />
-                                  ) : (
-                                    <span className="upg-method-logo-fallback">
-                                      <Icon name="receipt" size={14} />
-                                    </span>
-                                  )}
-                                  <span className="upg-method-name">{pm.paymentName || pm.paymentMethod}</span>
-                                </span>
-                                <span className="muted mono" style={{ fontSize: 11, flexShrink: 0 }}>
-                                  {fee > 0 ? `+${formatIDR(fee)}` : t("common.free")}
-                                </span>
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    ))}
+              <>
+                <div className="flex gap-2">
+                  <input
+                    className="flex-1"
+                    type="text"
+                    placeholder={t("upg.voucherPlaceholder")}
+                    value={voucherCode}
+                    disabled={busy || Boolean(voucherResult?.valid)}
+                    onChange={(e) => setVoucherCode(e.target.value.toUpperCase())}
+                  />
+                  {voucherResult?.valid ? (
+                    <Button
+                      variant="outline"
+                      className="text-destructive border-destructive/40"
+                      onClick={() => {
+                        setVoucherCode("");
+                        setVoucherResult(null);
+                        setError("");
+                      }}
+                    >
+                      {t("common.delete")}
+                    </Button>
+                  ) : (
+                    <Button
+                      variant="secondary"
+                      disabled={busy || !voucherCode.trim() || !selectedPricing}
+                      onClick={() => void handleApplyVoucher()}
+                    >
+                      {t("common.apply")}
+                    </Button>
+                  )}
+                </div>
+                {voucherResult?.valid && (
+                  <div className="rounded-lg px-3.5 py-2.5 text-xs border border-success/35 bg-success/12 text-success -mt-1">
+                    {isTrialVoucher
+                      ? t("upg.voucherTrialApplied", {
+                          code: voucherResult.code,
+                          trial: trialDays > 0 ? t("upg.period.days", { days: trialDays }) : t("upg.freeTrialShort").toLowerCase(),
+                        })
+                      : t("upg.voucherDiscountApplied", {
+                          code: voucherResult.code,
+                          amount: formatIDR(voucherDiscountAmount),
+                        })}
                   </div>
                 )}
-              </div>
-            )}
-            </>
+
+                {selectedAmount > 0 && (
+                  <div className="flex flex-col gap-1.5">
+                    <label className="text-label text-muted-foreground">{t("upg.paymentMethod")}</label>
+                    {loadingMethods ? (
+                      <div className="text-muted-foreground text-xs">{t("upg.loadingMethods")}</div>
+                    ) : groupedMethods.length === 0 ? (
+                      <div className="text-muted-foreground text-xs">{t("upg.noMethods")}</div>
+                    ) : (
+                      <div className="flex flex-col gap-2.5 max-h-45 overflow-y-auto pr-1">
+                        {groupedMethods.map((g) => (
+                          <div key={g.label}>
+                            <div className="text-label font-semibold text-muted-foreground uppercase tracking-[0.04em] mb-1.5">{g.label}</div>
+                            <div className="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] gap-1.5">
+                              {g.items.map((pm) => {
+                                const active = selectedMethod === pm.paymentMethod;
+                                const fee = Number(pm.totalFee || 0);
+                                return (
+                                  <button
+                                    key={pm.paymentMethod}
+                                    type="button"
+                                    className={`flex justify-between items-center gap-2 border rounded-lg py-2 px-2.5 text-xs cursor-pointer transition-colors ${
+                                      active
+                                        ? "border-primary bg-primary/14 text-foreground"
+                                        : "bg-background border-border hover:border-primary"
+                                    }`}
+                                    onClick={() => setSelectedMethod(pm.paymentMethod)}
+                                  >
+                                    <span className="flex items-center gap-2 min-w-0">
+                                      {pm.paymentImage ? (
+                                        <img
+                                          src={pm.paymentImage}
+                                          alt={pm.paymentName || pm.paymentMethod}
+                                          className="h-5 w-9 object-contain bg-white rounded p-0.5 shrink-0"
+                                        />
+                                      ) : (
+                                        <span className="inline-flex items-center justify-center h-5 w-6 text-primary shrink-0">
+                                          <Icon name="receipt" size={14} />
+                                        </span>
+                                      )}
+                                      <span className="truncate">{pm.paymentName || pm.paymentMethod}</span>
+                                    </span>
+                                    <span className="text-muted-foreground font-mono text-label shrink-0">
+                                      {fee > 0 ? `+${formatIDR(fee)}` : t("common.free")}
+                                    </span>
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </>
             )}
 
             {pendingPricing && (
               <div
                 role="alertdialog"
                 aria-modal="true"
-                className="upg-payment-box"
-                style={{
-                  border: "1px solid rgba(245, 158, 11, 0.45)",
-                  background: "rgba(245, 158, 11, 0.1)",
-                  borderRadius: 10,
-                  padding: "10px 12px",
-                  gap: 8,
-                }}
+                className="flex flex-col gap-2 rounded-[10px] border border-warning/45 bg-warning/10 py-2.5 px-3"
               >
-                <div style={{ fontSize: 12.5, color: "#fcd34d" }}>
+                <div className="text-xs text-warning">
                   {t("upg.switchPlanWarning", { code: voucherResult?.code || voucherCode.trim().toUpperCase() })}
                 </div>
-                <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
-                  <button type="button" className="btn sm" onClick={() => setPendingPricing(null)}>
+                <div className="flex justify-end gap-2">
+                  <Button variant="secondary" size="sm" onClick={() => setPendingPricing(null)}>
                     {t("upg.keepVoucher")}
-                  </button>
-                  <button type="button" className="btn sm primary" onClick={confirmSwitchPlan}>
+                  </Button>
+                  <Button size="sm" onClick={confirmSwitchPlan}>
                     {t("upg.removeSelectPlan")}
-                  </button>
+                  </Button>
                 </div>
               </div>
             )}
 
-            {/* Summary & submit */}
             {isTrialVoucher ? (
-              <div className="upg-summary">
-                <div className="upg-sum-row total">
+              <div className="border-t border-border pt-2.5 flex flex-col gap-1.5 text-xs">
+                <div className="flex justify-between items-center font-bold text-sm pt-1.5 border-t border-dashed border-border">
                   <span>{t("upg.freeTrial")}</span>
-                  <span style={{ color: "#34d399" }}>
+                  <span className="text-success">
                     {trialDays > 0 ? t("upg.freeDays", { days: trialDays }) : t("upg.freeTrialShort")}
                   </span>
                 </div>
               </div>
             ) : (
-              <div className="upg-summary">
-                <div className="upg-sum-row">
-                  <span className="muted">{t("upg.subtotal")}</span>
-                  <span className="mono">{formatIDR(hasDirectDiscount ? baseAmount : originalPrice || baseAmount)}</span>
+              <div className="border-t border-border pt-2.5 flex flex-col gap-1.5 text-xs">
+                <div className="flex justify-between items-center">
+                  <span className="text-muted-foreground">{t("upg.subtotal")}</span>
+                  <span className="font-mono">{formatIDR(hasDirectDiscount ? baseAmount : originalPrice || baseAmount)}</span>
                 </div>
                 {voucherDiscountAmount > 0 && (
-                  <div className="upg-sum-row">
-                    <span className="muted">{t("upg.voucherDiscount")}</span>
-                    <span className="mono" style={{ color: "#34d399" }}>-{formatIDR(voucherDiscountAmount)}</span>
+                  <div className="flex justify-between items-center">
+                    <span className="text-muted-foreground">{t("upg.voucherDiscount")}</span>
+                    <span className="font-mono text-success">-{formatIDR(voucherDiscountAmount)}</span>
                   </div>
                 )}
                 {paymentFee > 0 && (
-                  <div className="upg-sum-row">
-                    <span className="muted">{t("upg.paymentFee")}</span>
-                    <span className="mono">{formatIDR(paymentFee)}</span>
+                  <div className="flex justify-between items-center">
+                    <span className="text-muted-foreground">{t("upg.paymentFee")}</span>
+                    <span className="font-mono">{formatIDR(paymentFee)}</span>
                   </div>
                 )}
-                <div className="upg-sum-row total">
+                <div className="flex justify-between items-center font-bold text-sm pt-1.5 border-t border-dashed border-border">
                   <span>{t("upg.total")}</span>
-                  <span className="mono">{formatIDR(grandTotal)}</span>
+                  <span className="font-mono">{formatIDR(grandTotal)}</span>
                 </div>
               </div>
             )}
-
-            <div className="footer">
-              <button type="button" className="btn" onClick={onClose}>{t("common.cancel")}</button>
-              <button
-                type="button"
-                className="btn primary"
-                disabled={busy || !selectedPricing || (selectedAmount > 0 && !selectedMethod)}
-                onClick={() => void handleCheckout()}
-              >
-                {busy
-                  ? t("common.processing")
-                  : isTrialVoucher
-                    ? t("upg.activateFreeTrial")
-                    : selectedAmount <= 0
-                      ? t("upg.activatePlan")
-                      : t("upg.continuePayment")}
-              </button>
-            </div>
           </div>
         )}
-      </div>
-    </div>
+      </DialogBody>
+
+      {!successMsg && !(invoice && paymentTx) && !loadingPlans && paidPlans.length > 0 && (
+        <DialogFooter>
+          <Button variant="secondary" onClick={onClose}>{t("common.cancel")}</Button>
+          <Button
+            disabled={busy || !selectedPricing || (selectedAmount > 0 && !selectedMethod)}
+            onClick={() => void handleCheckout()}
+          >
+            {busy
+              ? t("common.processing")
+              : isTrialVoucher
+                ? t("upg.activateFreeTrial")
+                : selectedAmount <= 0
+                  ? t("upg.activatePlan")
+                  : t("upg.continuePayment")}
+          </Button>
+        </DialogFooter>
+      )}
+    </Dialog>
   );
 }

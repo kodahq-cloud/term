@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Button } from "../../../../core/ui";
 import TerminalPane from "../TerminalPane";
 import {
   deleteFolder,
@@ -324,103 +325,131 @@ export default function HostsView({ workspaceId, snippets, themeId, isPro, isAct
   const isFolderEmpty = !isSearching && visibleGroups.length === 0 && visibleHosts.length === 0;
 
   return (
-    <div className="hosts-explorer">
+    <div className="flex-1 size-full flex flex-col min-w-0 min-h-0">
       {/* Top tab bar appears when at least one terminal tab is open */}
       {tabs.length > 0 && (
-        <div className="tabbar">
-          <div className="tabs">
+        <div className="flex items-stretch shrink-0 bg-surface border-b border-border h-9.5 w-full min-w-0">
+          <div className="flex flex-1 overflow-x-auto">
             <div
-              className={`tab ${showingExplorer ? "active" : ""}`}
+              className={`flex items-center gap-2 pl-3.5 pr-3 border-r border-border border-t-2 cursor-pointer whitespace-nowrap ${
+                showingExplorer ? "border-t-primary text-foreground bg-background" : "border-t-transparent text-muted-foreground"
+              }`}
               onClick={() => setActiveTab(null)}
             >
               <Icon name="server" size={14} />
               <span>{t("nav.hosts")}</span>
             </div>
-            {tabs.map((t) => (
-              <div
-                key={t.id}
-                className={`tab ${t.id === activeTab ? "active" : ""}`}
-                onClick={() => setActiveTab(t.id)}
-              >
-                <span className={`dot ${status[t.focused] ?? "idle"}`} />
-                <span>{t.title}</span>
-                <button
-                  className="x"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    closeTab(t.id);
-                  }}
+            {tabs.map((t) => {
+              const st = status[t.focused] ?? "idle";
+              const dotCls =
+                st === "connected"
+                  ? "size-2 rounded-full shrink-0 inline-block bg-success"
+                  : st === "connecting"
+                    ? "size-2.5 rounded-full shrink-0 inline-block bg-transparent border-2 border-warning/30 border-t-warning animate-koda-spin"
+                    : st === "error"
+                      ? "size-2 rounded-full shrink-0 inline-block bg-destructive"
+                      : "size-2 rounded-full shrink-0 inline-block bg-muted-foreground";
+              return (
+                <div
+                  key={t.id}
+                  className={`flex items-center gap-2 pl-3.5 pr-3 border-r border-border border-t-2 cursor-pointer whitespace-nowrap ${
+                    t.id === activeTab ? "border-t-primary text-foreground bg-background" : "border-t-transparent text-muted-foreground"
+                  }`}
+                  onClick={() => setActiveTab(t.id)}
                 >
-                  <Icon name="x" size={12} />
-                </button>
-              </div>
-            ))}
+                  <span className={dotCls} />
+                  <span>{t.title}</span>
+                  <button
+                    className="bg-transparent border-0 text-muted-foreground p-0.5 flex rounded hover:text-destructive cursor-pointer"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      closeTab(t.id);
+                    }}
+                  >
+                    <Icon name="x" size={12} />
+                  </button>
+                </div>
+              );
+            })}
           </div>
           {current && (
-            <div className="toolbar">
-              <button
-                className={`btn sm ${sftp ? "active" : ""}`}
+            <div className="flex items-center gap-1.5 px-2.5">
+              <Button
+                size="sm"
+                variant={sftp ? "default" : "secondary"}
                 onClick={() => setSftp((s) => !s)}
               >
                 <Icon name="sftp" size={14} /> SFTP
-              </button>
+              </Button>
             </div>
           )}
         </div>
       )}
 
       {/* Hosts Explorer (no extra sidebar) */}
-      <div className="explorer-body" style={{ display: showingExplorer ? "flex" : "none" }}>
-        <form className="explorer-search" onSubmit={handleQuickConnect}>
+      <div className={`flex-1 flex-col min-w-0 min-h-0 px-5 pt-3.5 pb-5 gap-3 ${showingExplorer ? "flex" : "hidden"}`}>
+        <form
+          className="flex items-center gap-2.5 bg-surface border border-border rounded-[10px] py-1.5 pl-3 pr-2 text-muted-foreground focus-within:border-primary focus-within:shadow-[0_0_0_1px_color-mix(in_srgb,var(--koda-accent)_40%,transparent)]"
+          onSubmit={handleQuickConnect}
+        >
           <Icon name="search" size={15} />
           <input
+            className="border-0 bg-transparent py-1 px-0.5 shadow-none flex-1 min-w-0 focus:border-0 focus:shadow-none"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder={t("hosts.searchPlaceholder")}
           />
           {search && (
-            <button
-              type="button"
-              className="icon-btn"
+            <Button
+              variant="ghost"
+              size="icon"
+              className="size-7"
               onClick={() => setSearch("")}
               title={t("common.clearSearch")}
             >
               <Icon name="x" size={14} />
-            </button>
+            </Button>
           )}
-          <button
+          <Button
             type="submit"
-            className="btn sm"
+            variant="secondary"
+            size="sm"
             disabled={!parseQuickConnect(search)}
           >
             {t("hosts.connect")}
-          </button>
+          </Button>
         </form>
 
-        <div className="explorer-actions">
-          <div className="explorer-actions-left">
-            <button className="btn primary sm" onClick={() => setHostModal({ folderId: currentFolderId })}>
+        <div className="flex items-center justify-between gap-3 flex-wrap">
+          <div className="flex items-center gap-2">
+            <Button size="sm" onClick={() => setHostModal({ folderId: currentFolderId })}>
               <Icon name="plus" size={14} /> {t("hosts.newHost")}
-            </button>
-            <button className="btn sm" onClick={() => setFolderModal({ parentId: currentFolderId })}>
+            </Button>
+            <Button variant="secondary" size="sm" onClick={() => setFolderModal({ parentId: currentFolderId })}>
               <Icon name="folder" size={14} /> {t("hosts.newGroup")}
-            </button>
-            <button className="btn sm" onClick={() => openTab(null)}>
+            </Button>
+            <Button variant="secondary" size="sm" onClick={() => openTab(null)}>
               <Icon name="terminal" size={14} /> {t("hosts.terminal")}
-            </button>
+            </Button>
           </div>
 
           {!isSearching && breadcrumbs.length > 0 && (
-            <div className="explorer-crumbs">
-              <button type="button" className="crumb" onClick={() => setCurrentFolderId(null)}>
+            <div className="flex items-center gap-1 text-xs text-muted-foreground">
+              <button
+                type="button"
+                className="bg-transparent border-0 py-0.5 px-1.5 rounded-md text-muted-foreground hover:bg-surface hover:text-foreground"
+                onClick={() => setCurrentFolderId(null)}
+              >
                 {t("nav.hosts")}
               </button>
               {breadcrumbs.map((b, idx) => (
-                <span key={b.id} className="crumb-wrap">
+                <span key={b.id} className="inline-flex items-center gap-1">
                   <Icon name="chevronRight" size={12} />
                   <button
                     type="button"
-                    className={`crumb ${idx === breadcrumbs.length - 1 ? "current" : ""}`}
+                    className={`bg-transparent border-0 py-0.5 px-1.5 rounded-md hover:bg-surface hover:text-foreground ${
+                      idx === breadcrumbs.length - 1 ? "text-foreground font-semibold" : "text-muted-foreground"
+                    }`}
                     onClick={() => setCurrentFolderId(b.id)}
                   >
                     {b.name}
@@ -431,43 +460,42 @@ export default function HostsView({ workspaceId, snippets, themeId, isPro, isAct
           )}
         </div>
 
-        <div className="explorer-scroll">
+        <div className="flex-1 overflow-y-auto min-h-0 flex flex-col gap-5 pt-1">
           {isCompletelyEmpty && !isSearching ? (
-            <div className="explorer-empty">
-              <div className="explorer-empty-icon">
+            <div className="flex-1 flex flex-col items-center justify-center gap-2.5 text-center py-8 px-4">
+              <div className="size-13.5 rounded-[14px] bg-surface border border-border inline-flex items-center justify-center text-primary mb-1">
                 <Icon name="server" size={26} />
               </div>
-              <h2>{t("hosts.createHost")}</h2>
-              <p className="muted">{t("hosts.createHostDesc")}</p>
-              <form className="explorer-empty-form" onSubmit={handleEmptyCreate}>
+              <h2 className="text-lg font-semibold m-0">{t("hosts.createHost")}</h2>
+              <p className="text-muted-foreground mt-0 mb-2 max-w-85">{t("hosts.createHostDesc")}</p>
+              <form className="w-full max-w-80 flex flex-col gap-2.5" onSubmit={handleEmptyCreate}>
                 <input
                   value={quickHost}
                   onChange={(e) => setQuickHost(e.target.value)}
                   placeholder={t("hosts.quickHostPlaceholder")}
                 />
-                <div className="explorer-empty-actions">
-                  <button type="submit" className="btn primary">
+                <div className="flex items-center justify-center gap-2">
+                  <Button type="submit">
                     <Icon name="plus" size={14} /> {t("hosts.newHost")}
-                  </button>
-                  <button
-                    type="button"
-                    className="btn"
+                  </Button>
+                  <Button
+                    variant="secondary"
                     onClick={() => setFolderModal({ parentId: currentFolderId })}
                   >
                     <Icon name="folder" size={14} /> {t("hosts.newGroup")}
-                  </button>
+                  </Button>
                 </div>
               </form>
             </div>
           ) : isSearching ? (
-            <section className="explorer-section">
-              <div className="explorer-section-title">
+            <section className="flex flex-col gap-2.5">
+              <div className="text-xs font-semibold text-muted-foreground tracking-[0.02em]">
                 {t("hosts.searchResults", { count: visibleHosts.length })}
               </div>
               {visibleHosts.length === 0 ? (
-                <div className="muted">{t("hosts.noMatches", { query: search.trim() })}</div>
+                <div className="text-muted-foreground">{t("hosts.noMatches", { query: search.trim() })}</div>
               ) : (
-                <div className="explorer-grid">
+                <div className="grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-2.5">
                   {visibleHosts.map((h) => {
                     const kc = h.keychainId ? keychainMap.get(h.keychainId) : undefined;
                     const displayUser = kc?.username ? kc.username : h.user;
@@ -475,7 +503,7 @@ export default function HostsView({ workspaceId, snippets, themeId, isPro, isAct
                     return (
                       <div
                         key={h.id}
-                        className="ex-card host"
+                        className="group flex items-center gap-3 py-3 px-3.5 rounded-[10px] bg-elevated border border-border cursor-pointer min-w-0 transition-colors hover:border-primary hover:bg-hover"
                         onClick={() => openTab(h)}
                         onContextMenu={(e) => {
                           e.preventDefault();
@@ -483,25 +511,26 @@ export default function HostsView({ workspaceId, snippets, themeId, isPro, isAct
                           setCtxMenu({ x: e.clientX, y: e.clientY, target: { kind: "host", host: h } });
                         }}
                       >
-                        <div className="ex-card-icon host">
+                        <div className="size-9.5 rounded-[10px] inline-flex items-center justify-center shrink-0 bg-primary/16 text-primary border border-primary/32">
                           <Icon name="server" size={18} />
                         </div>
-                        <div className="ex-card-meta">
-                          <div className="ex-card-name">
+                        <div className="flex-1 min-w-0 flex flex-col gap-0.5">
+                          <div className="font-semibold text-ui text-foreground flex items-center gap-1.5 min-w-0">
                             {st !== "idle" && <span className={`dot ${st}`} />}
                             <span className="truncate">{h.name}</span>
                             {kc && (
-                              <span className="host-kc-tag" title={`Keychain: ${kc.name}`}>
+                              <span className="inline-flex items-center text-primary opacity-85 shrink-0" title={`Keychain: ${kc.name}`}>
                                 <Icon name={kc.kind === "private_key" ? "key" : "lock"} size={11} />
                               </span>
                             )}
                           </div>
-                          <div className="ex-card-sub mono truncate">
+                          <div className="text-label text-muted-foreground font-mono truncate">
                             {displayUser}@{h.host}:{h.port}
                           </div>
                         </div>
-                        <div className="ex-card-actions">
+                        <div className="hidden group-hover:flex gap-0.5 shrink-0">
                           <button
+                            className="bg-transparent border-0 p-1.25 rounded-md text-muted-foreground flex hover:bg-border hover:text-primary"
                             title={t("common.edit")}
                             onClick={(e) => {
                               e.stopPropagation();
@@ -511,6 +540,7 @@ export default function HostsView({ workspaceId, snippets, themeId, isPro, isAct
                             <Icon name="edit" size={13} />
                           </button>
                           <button
+                            className="bg-transparent border-0 p-1.25 rounded-md text-muted-foreground flex hover:bg-border hover:text-primary"
                             title={t("common.delete")}
                             onClick={(e) => {
                               e.stopPropagation();
@@ -527,33 +557,33 @@ export default function HostsView({ workspaceId, snippets, themeId, isPro, isAct
               )}
             </section>
           ) : isFolderEmpty ? (
-            <div className="explorer-empty">
-              <div className="explorer-empty-icon">
+            <div className="flex-1 flex flex-col items-center justify-center gap-2.5 text-center py-8 px-4">
+              <div className="size-13.5 rounded-[14px] bg-surface border border-border inline-flex items-center justify-center text-primary mb-1">
                 <Icon name="folder" size={24} />
               </div>
-              <h2>{t("hosts.emptyGroup")}</h2>
-              <p className="muted">{t("hosts.emptyGroupDesc")}</p>
-              <div className="explorer-empty-actions">
-                <button className="btn primary" onClick={() => setHostModal({ folderId: currentFolderId })}>
+              <h2 className="text-lg font-semibold m-0">{t("hosts.emptyGroup")}</h2>
+              <p className="text-muted-foreground mt-0 mb-2 max-w-85">{t("hosts.emptyGroupDesc")}</p>
+              <div className="flex items-center justify-center gap-2">
+                <Button onClick={() => setHostModal({ folderId: currentFolderId })}>
                   <Icon name="plus" size={14} /> {t("hosts.newHost")}
-                </button>
-                <button className="btn" onClick={() => setFolderModal({ parentId: currentFolderId })}>
+                </Button>
+                <Button variant="secondary" onClick={() => setFolderModal({ parentId: currentFolderId })}>
                   <Icon name="folder" size={14} /> {t("hosts.newGroup")}
-                </button>
+                </Button>
               </div>
             </div>
           ) : (
             <>
               {visibleGroups.length > 0 && (
-                <section className="explorer-section">
-                  <div className="explorer-section-title">{t("hosts.groups")}</div>
-                  <div className="explorer-grid">
+                <section className="flex flex-col gap-2.5">
+                  <div className="text-xs font-semibold text-muted-foreground tracking-[0.02em]">{t("hosts.groups")}</div>
+                  <div className="grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-2.5">
                     {visibleGroups.map((g) => {
                       const count = countHostsInFolder(g.id);
                       return (
                         <div
                           key={g.id}
-                          className="ex-card group"
+                          className="group flex items-center gap-3 py-3 px-3.5 rounded-[10px] bg-elevated border border-border cursor-pointer min-w-0 transition-colors hover:border-primary hover:bg-hover"
                           onClick={() => setCurrentFolderId(g.id)}
                           onContextMenu={(e) => {
                             e.preventDefault();
@@ -561,17 +591,18 @@ export default function HostsView({ workspaceId, snippets, themeId, isPro, isAct
                             setCtxMenu({ x: e.clientX, y: e.clientY, target: { kind: "folder", folder: g } });
                           }}
                         >
-                          <div className="ex-card-icon group">
+                          <div className="size-9.5 rounded-[10px] inline-flex items-center justify-center shrink-0 bg-white/6 text-foreground border border-border">
                             <Icon name="folder" size={18} />
                           </div>
-                          <div className="ex-card-meta">
-                            <div className="ex-card-name truncate">{g.name}</div>
-                            <div className="ex-card-sub">
+                          <div className="flex-1 min-w-0 flex flex-col gap-0.5">
+                            <div className="font-semibold text-ui text-foreground truncate">{g.name}</div>
+                            <div className="text-label text-muted-foreground">
                               {count} {count === 1 ? t("hosts.hostSingular") : t("hosts.hostPlural")}
                             </div>
                           </div>
-                          <div className="ex-card-actions">
+                          <div className="hidden group-hover:flex gap-0.5 shrink-0">
                             <button
+                              className="bg-transparent border-0 p-1.25 rounded-md text-muted-foreground flex hover:bg-border hover:text-primary"
                               title={t("hosts.newSubGroup")}
                               onClick={(e) => {
                                 e.stopPropagation();
@@ -581,6 +612,7 @@ export default function HostsView({ workspaceId, snippets, themeId, isPro, isAct
                               <Icon name="folder" size={13} />
                             </button>
                             <button
+                              className="bg-transparent border-0 p-1.25 rounded-md text-muted-foreground flex hover:bg-border hover:text-primary"
                               title={t("hosts.newHostHere")}
                               onClick={(e) => {
                                 e.stopPropagation();
@@ -590,6 +622,7 @@ export default function HostsView({ workspaceId, snippets, themeId, isPro, isAct
                               <Icon name="plus" size={13} />
                             </button>
                             <button
+                              className="bg-transparent border-0 p-1.25 rounded-md text-muted-foreground flex hover:bg-border hover:text-primary"
                               title={t("hosts.deleteGroup")}
                               onClick={(e) => {
                                 e.stopPropagation();
@@ -607,9 +640,9 @@ export default function HostsView({ workspaceId, snippets, themeId, isPro, isAct
               )}
 
               {visibleHosts.length > 0 && (
-                <section className="explorer-section">
-                  <div className="explorer-section-title">{t("hosts.hosts")}</div>
-                  <div className="explorer-grid">
+                <section className="flex flex-col gap-2.5">
+                  <div className="text-xs font-semibold text-muted-foreground tracking-[0.02em]">{t("hosts.hosts")}</div>
+                  <div className="grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-2.5">
                     {visibleHosts.map((h) => {
                       const kc = h.keychainId ? keychainMap.get(h.keychainId) : undefined;
                       const displayUser = kc?.username ? kc.username : h.user;
@@ -617,7 +650,7 @@ export default function HostsView({ workspaceId, snippets, themeId, isPro, isAct
                       return (
                         <div
                           key={h.id}
-                          className="ex-card host"
+                          className="group flex items-center gap-3 py-3 px-3.5 rounded-[10px] bg-elevated border border-border cursor-pointer min-w-0 transition-colors hover:border-primary hover:bg-hover"
                           onClick={() => openTab(h)}
                           onContextMenu={(e) => {
                             e.preventDefault();
@@ -625,25 +658,26 @@ export default function HostsView({ workspaceId, snippets, themeId, isPro, isAct
                             setCtxMenu({ x: e.clientX, y: e.clientY, target: { kind: "host", host: h } });
                           }}
                         >
-                          <div className="ex-card-icon host">
+                          <div className="size-9.5 rounded-[10px] inline-flex items-center justify-center shrink-0 bg-primary/16 text-primary border border-primary/32">
                             <Icon name="server" size={18} />
                           </div>
-                          <div className="ex-card-meta">
-                            <div className="ex-card-name">
+                          <div className="flex-1 min-w-0 flex flex-col gap-0.5">
+                            <div className="font-semibold text-ui text-foreground flex items-center gap-1.5 min-w-0">
                               {st !== "idle" && <span className={`dot ${st}`} />}
                               <span className="truncate">{h.name}</span>
                               {kc && (
-                                <span className="host-kc-tag" title={`Keychain: ${kc.name}`}>
+                                <span className="inline-flex items-center text-primary opacity-85 shrink-0" title={`Keychain: ${kc.name}`}>
                                   <Icon name={kc.kind === "private_key" ? "key" : "lock"} size={11} />
                                 </span>
                               )}
                             </div>
-                            <div className="ex-card-sub mono truncate">
+                            <div className="text-label text-muted-foreground font-mono truncate">
                               {displayUser}@{h.host}:{h.port}
                             </div>
                           </div>
-                          <div className="ex-card-actions">
+                          <div className="hidden group-hover:flex gap-0.5 shrink-0">
                             <button
+                              className="bg-transparent border-0 p-1.25 rounded-md text-muted-foreground flex hover:bg-border hover:text-primary"
                               title={t("common.edit")}
                               onClick={(e) => {
                                 e.stopPropagation();
@@ -653,6 +687,7 @@ export default function HostsView({ workspaceId, snippets, themeId, isPro, isAct
                               <Icon name="edit" size={13} />
                             </button>
                             <button
+                              className="bg-transparent border-0 p-1.25 rounded-md text-muted-foreground flex hover:bg-border hover:text-primary"
                               title={t("common.delete")}
                               onClick={(e) => {
                                 e.stopPropagation();
@@ -674,17 +709,19 @@ export default function HostsView({ workspaceId, snippets, themeId, isPro, isAct
       </div>
 
       {/* Mounted terminal tabs (kept alive when switching back to Hosts explorer) */}
-      <div className="workspace" style={{ display: showingExplorer ? "none" : "flex" }}>
-        <div className="panes-wrap">
+      <div className={`flex-1 min-h-0 ${showingExplorer ? "hidden" : "flex"}`}>
+        <div className="flex-1 relative min-w-0">
           {tabs.map((tTab) => (
-            <div key={tTab.id} className={`tabview ${tTab.id === activeTab ? "visible" : ""}`}>
-              <div className={`panes ${tTab.dir}`}>
+            <div key={tTab.id} className={`absolute inset-0 ${tTab.id === activeTab ? "flex" : "hidden"}`}>
+              <div className={`flex-1 flex min-w-0 min-h-0 ${tTab.dir === "column" ? "flex-col" : "flex-row"}`}>
                 {tTab.panes.map((p) => {
                   const paneStatus = status[p.id] ?? "idle";
                   return (
                     <div
                       key={p.id}
-                      className={`pane ${tTab.focused === p.id && tTab.panes.length > 1 ? "focused" : ""}`}
+                      className={`flex-1 min-w-0 min-h-0 relative border ${
+                        tTab.focused === p.id && tTab.panes.length > 1 ? "border-primary/55" : "border-border"
+                      }`}
                     >
                       <TerminalPane
                         paneId={p.id}
@@ -699,13 +736,17 @@ export default function HostsView({ workspaceId, snippets, themeId, isPro, isAct
                         register={register}
                       />
                       {paneStatus === "connecting" && (
-                        <div className="term-loading" role="status" aria-live="polite">
-                          <div className="term-spinner" />
-                          <div className="term-loading-title">
+                        <div
+                          className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2.5 bg-background/88 backdrop-blur-[2px] pointer-events-none text-center p-6"
+                          role="status"
+                          aria-live="polite"
+                        >
+                          <div className="size-7.5 rounded-full border-[3px] border-warning/25 border-t-warning animate-koda-spin" />
+                          <div className="text-ui font-semibold text-foreground">
                             {p.host ? t("hosts.connectingTo", { name: p.host.name }) : t("hosts.startingTerminal")}
                           </div>
                           {p.host && (
-                            <div className="term-loading-sub mono">
+                            <div className="text-xs text-muted-foreground font-mono">
                               {p.host.user}@{p.host.host}:{p.host.port}
                             </div>
                           )}
@@ -719,10 +760,10 @@ export default function HostsView({ workspaceId, snippets, themeId, isPro, isAct
           ))}
         </div>
         {sftp && (
-          <aside className="sftp">
-            <h3>SFTP</h3>
+          <aside className="w-70 bg-surface border-l border-border p-3.5 text-muted-foreground">
+            <h3 className="m-0 mb-2 text-foreground text-sm font-semibold">SFTP</h3>
             <div>{t("hosts.sftpComingSoon")}</div>
-            <div className="dropzone">{t("hosts.dropFiles")}</div>
+            <div className="mt-3 border border-dashed border-border rounded-lg py-7 px-3 text-center">{t("hosts.dropFiles")}</div>
           </aside>
         )}
       </div>

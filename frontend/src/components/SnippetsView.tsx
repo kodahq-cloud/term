@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { Button, Dialog, DialogBody, DialogFooter, DialogHeader, DialogTitle, Input, Label } from "../../../../core/ui";
 import { deleteSnippet, insertSnippet, updateSnippet } from "../db";
 import { useI18n } from "../i18n";
 import type { Snippet } from "../types";
@@ -67,15 +68,16 @@ export default function SnippetsView({ snippets, onReload }: Props) {
   };
 
   return (
-    <div className="keychain-page">
-      <div className="kc-header">
-        <div className="kc-header-actions" style={{ alignItems: "center", gap: 12, width: "100%", flexWrap: "wrap" }}>
-          <button className="btn primary" onClick={() => setModal({ open: true })}>
+    <div className="flex-1 size-full overflow-y-auto px-8 py-7">
+      <div className="flex items-center justify-start gap-5 flex-wrap mb-4.5">
+        <div className="flex items-center gap-3 w-full flex-wrap shrink-0">
+          <Button onClick={() => setModal({ open: true })}>
             <Icon name="plus" size={14} /> {t("snippets.newSnippet")}
-          </button>
-          <div className="sn-search">
+          </Button>
+          <div className="inline-flex items-center gap-1.75 h-8.5 px-2.5 min-w-55 rounded-lg border border-border bg-elevated text-muted-foreground">
             <Icon name="search" size={14} />
             <input
+              className="flex-1 min-w-0 bg-transparent border-0 outline-none text-foreground text-xs p-0 focus:border-0 focus:shadow-none"
               placeholder={t("snippets.searchPlaceholder")}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
@@ -83,46 +85,49 @@ export default function SnippetsView({ snippets, onReload }: Props) {
             {query && (
               <button
                 type="button"
-                className="icon-btn"
+                className="bg-transparent border-0 rounded-lg size-5 inline-flex items-center justify-center text-muted-foreground hover:bg-hover hover:text-foreground"
                 title={t("common.clearSearch")}
                 onClick={() => setQuery("")}
-                style={{ width: 20, height: 20 }}
               >
                 <Icon name="x" size={12} />
               </button>
             )}
           </div>
-          <span className="muted" style={{ fontSize: 12, marginLeft: "auto" }}>
+          <span className="text-muted-foreground text-xs ml-auto">
             {t("snippets.count", { count: String(filtered.length) })}
           </span>
         </div>
       </div>
 
-      {error && <div className="pf-error-box mono" style={{ marginBottom: 12 }}>{error}</div>}
+      {error && (
+        <div className="mb-3 py-1.75 px-2.5 rounded-lg bg-destructive/10 border border-destructive/25 text-destructive text-label break-words font-mono">
+          {error}
+        </div>
+      )}
 
-      <div className="kc-section-title">{t("snippets.title")}</div>
+      <div className="m-0 text-ui font-bold text-foreground">{t("snippets.title")}</div>
 
       {filtered.length === 0 ? (
-        <div className="card kc-empty">
+        <div className="bg-surface border border-border rounded-xl mb-3.5 flex flex-col items-center justify-center gap-2 w-full min-h-65 py-14 px-6 text-center text-muted-foreground">
           <Icon name="braces" size={28} />
-          <div className="strong">{query ? t("snippets.noMatchTitle") : t("snippets.emptyTitle")}</div>
-          <div className="muted">{query ? t("snippets.noMatchDesc") : t("snippets.emptyDesc")}</div>
+          <div className="font-semibold">{query ? t("snippets.noMatchTitle") : t("snippets.emptyTitle")}</div>
+          <div className="text-muted-foreground">{query ? t("snippets.noMatchDesc") : t("snippets.emptyDesc")}</div>
           {!query && (
-            <div className="explorer-empty-actions" style={{ marginTop: 8 }}>
-              <button className="btn primary sm" onClick={() => setModal({ open: true })}>
+            <div className="flex items-center justify-center gap-2 mt-2">
+              <Button size="sm" onClick={() => setModal({ open: true })}>
                 <Icon name="plus" size={13} /> {t("snippets.newSnippet")}
-              </button>
+              </Button>
             </div>
           )}
         </div>
       ) : (
-        <div className="sn-grid">
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(280px,1fr))] gap-2.5 max-w-[1120px]">
           {filtered.map((sn, idx) => {
             const key = snippetKey(sn, idx);
             return (
               <div
                 key={key}
-                className="card sn-card"
+                className="py-3 px-3.5 bg-elevated border border-border rounded-[14px] flex items-center justify-between gap-2.5 cursor-pointer transition-colors hover:border-primary"
                 onDoubleClick={() => setModal({ open: true, snippet: sn })}
                 onContextMenu={(e) => {
                   e.preventDefault();
@@ -130,45 +135,51 @@ export default function SnippetsView({ snippets, onReload }: Props) {
                   setCtxMenu({ x: e.clientX, y: e.clientY, snippet: sn });
                 }}
               >
-                <div className="sn-card-left">
-                  <span className="kc-icon sn-icon">
+                <div className="flex items-center gap-3 min-w-0 flex-1">
+                  <span className="size-10 rounded-[10px] inline-flex items-center justify-center shrink-0 bg-primary text-white">
                     <Icon name="braces" size={18} />
                   </span>
-                  <div className="sn-card-meta">
-                    <div className="sn-name-row">
-                      <span className="strong kc-name">{sn.label}</span>
+                  <div className="flex flex-col gap-0.5 min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <span className="font-semibold text-ui leading-snug truncate">{sn.label}</span>
                       {copiedId === key && (
-                        <span className="pf-copied-tag">{t("common.copied")}</span>
+                        <span className="text-2xs py-px px-1.5 rounded-md bg-primary/18 text-primary shrink-0">
+                          {t("common.copied")}
+                        </span>
                       )}
                     </div>
-                    <span className="sn-cmd mono" title={sn.cmd}>
+                    <span className="text-label text-muted-foreground truncate font-mono" title={sn.cmd}>
                       {sn.cmd}
                     </span>
                   </div>
                 </div>
-                <div className="sn-card-actions">
-                  <button
-                    className="icon-btn"
+                <div className="flex items-center gap-0.5 shrink-0">
+                  <Button
+                    variant="ghost"
+                    size="icon"
                     title={t("snippets.copyCommand")}
                     onClick={() => copyCmd(key, sn.cmd)}
                   >
                     <Icon name="copy" size={14} />
-                  </button>
-                  <button
-                    className="icon-btn"
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="icon"
                     title={t("common.edit")}
                     onClick={() => setModal({ open: true, snippet: sn })}
                   >
                     <Icon name="edit" size={14} />
-                  </button>
-                  <button
-                    className="icon-btn danger"
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="hover:text-destructive hover:bg-destructive/15"
                     title={t("common.delete")}
                     disabled={!sn.id}
                     onClick={() => setConfirm(sn)}
                   >
                     <Icon name="trash" size={14} />
-                  </button>
+                  </Button>
                 </div>
               </div>
             );
@@ -244,43 +255,46 @@ function SnippetModal({
   };
 
   return (
-    <div className="overlay" onMouseDown={onClose}>
-      <form className="modal pf-modal" onMouseDown={(e) => e.stopPropagation()} onSubmit={submit}>
-        <h2>{initial ? t("snippets.editSnippet") : t("snippets.newSnippet")}</h2>
+    <Dialog open onClose={onClose} ariaLabel={initial ? t("snippets.editSnippet") : t("snippets.newSnippet")} className="max-w-md">
+      <form onSubmit={submit} className="flex flex-col min-h-0">
+        <DialogHeader>
+          <DialogTitle>{initial ? t("snippets.editSnippet") : t("snippets.newSnippet")}</DialogTitle>
+        </DialogHeader>
 
-        <div className="field">
-          <label>{t("snippets.label")}</label>
-          <input
-            autoFocus
-            placeholder={t("snippets.labelPlaceholder")}
-            value={label}
-            onChange={(e) => setLabel(e.target.value)}
-            required
-          />
-        </div>
+        <DialogBody className="flex flex-col gap-3">
+          <div>
+            <Label className="block mb-1">{t("snippets.label")}</Label>
+            <Input
+              autoFocus
+              placeholder={t("snippets.labelPlaceholder")}
+              value={label}
+              onChange={(e) => setLabel(e.target.value)}
+              required
+            />
+          </div>
 
-        <div className="field">
-          <label>{t("snippets.command")}</label>
-          <textarea
-            className="mono"
-            rows={4}
-            placeholder={t("snippets.commandPlaceholder")}
-            value={cmd}
-            onChange={(e) => setCmd(e.target.value)}
-            required
-            style={{ resize: "vertical" }}
-          />
-        </div>
+          <div>
+            <Label className="block mb-1">{t("snippets.command")}</Label>
+            <textarea
+              className="font-mono resize-y"
+              rows={4}
+              placeholder={t("snippets.commandPlaceholder")}
+              value={cmd}
+              onChange={(e) => setCmd(e.target.value)}
+              required
+            />
+          </div>
+        </DialogBody>
 
-        <div className="footer">
-          <button type="button" className="btn" onClick={onClose}>
+        <DialogFooter>
+          <Button variant="secondary" onClick={onClose}>
             {t("common.cancel")}
-          </button>
-          <button type="submit" className="btn primary">
+          </Button>
+          <Button type="submit">
             {t("common.save")}
-          </button>
-        </div>
+          </Button>
+        </DialogFooter>
       </form>
-    </div>
+    </Dialog>
   );
 }

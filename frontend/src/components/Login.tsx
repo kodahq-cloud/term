@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Button } from "../../../../core/ui";
 import appIcon from "../assets/icon.png";
 import { login, lastEmail, oauthLogin, register, resendOTP, verifyOTP } from "../auth";
 import { useI18n } from "../i18n";
@@ -59,7 +60,7 @@ function LoginIcon() {
 
 function SpinnerIcon({ size = 16 }: { size?: number }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" className="ka-spin" aria-hidden="true">
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" className="animate-spin" aria-hidden="true">
       <path d="M21 12a9 9 0 1 1-6.219-8.56" />
     </svg>
   );
@@ -67,7 +68,7 @@ function SpinnerIcon({ size = 16 }: { size?: number }) {
 
 function GoogleLogo({ size = 20 }: { size?: number }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" style={{ flexShrink: 0 }}>
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" className="shrink-0">
       <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z" />
       <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24z" />
       <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14z" />
@@ -78,7 +79,7 @@ function GoogleLogo({ size = 20 }: { size?: number }) {
 
 function GitHubLogo({ size = 20 }: { size?: number }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style={{ flexShrink: 0 }}>
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className="shrink-0">
       <path fillRule="evenodd" clipRule="evenodd" d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0 0 24 12c0-6.63-5.37-12-12-12z" />
     </svg>
   );
@@ -202,26 +203,30 @@ export default function Login({ onSuccess }: Props) {
   return (
     <div className={isMobile ? "shell mobile" : "shell"}>
       {!isMobile && <TopBar session={null} onSearch={() => {}} onLogout={() => {}} />}
-      <div className="ka-login-page">
-        <div className="ka-login-glow" />
+      <div className="relative flex-1 flex items-center justify-center p-4 bg-background text-foreground overflow-auto">
+        <div
+          className="fixed inset-0 pointer-events-none opacity-30 z-0"
+          style={{ background: "radial-gradient(ellipse at center, color-mix(in srgb, var(--term-primary) 15%, transparent) 0%, var(--koda-bg) 70%)" }}
+        />
         {view === "register" ? (
-          <main className="ka-reg-card">
-            <div className="ka-reg-brand">
-              <img src={appIcon} alt="Koda Term" className="ka-reg-logo" />
-              <div className="ka-reg-title">
-                Koda <span>Term</span>
+          <main className="relative z-1 w-full max-w-md bg-surface border border-border rounded-xl p-8 shadow-[0_25px_50px_-12px_rgba(0,0,0,0.35)] flex flex-col gap-2">
+            <div className="flex flex-col items-center text-center mb-6">
+              <img src={appIcon} alt="Koda Term" className="size-16 rounded-2xl object-contain mb-2 shadow-[0_10px_15px_-3px_rgba(0,0,0,0.35)]" />
+              <div className="text-lg leading-6 font-semibold text-foreground mb-1">
+                Koda <span className="text-primary font-bold">Term</span>
               </div>
-              <p className="ka-reg-sub">{t("auth.createAccountSub")}</p>
+              <p className="m-0 text-xs text-muted-foreground">{t("auth.createAccountSub")}</p>
             </div>
 
-            {error && <div className="error-box ka-login-alert">{error}</div>}
-            {info && <div className="ws-notice ws-notice-ok ka-login-alert">{info}</div>}
+            {error && <div className="rounded-lg border border-destructive/30 bg-destructive/10 text-destructive px-2.5 py-2 mb-2.5 mb-4">{error}</div>}
+            {info && <div className="rounded-lg px-3.5 py-2.5 text-xs border border-success/35 bg-success/12 text-success mb-4">{info}</div>}
 
-            <form onSubmit={submitRegister} className="ka-reg-form">
-              <div className="ka-reg-field">
-                <label htmlFor="reg-name">{t("auth.fullName")}</label>
+            <form onSubmit={submitRegister} className="flex flex-col gap-4">
+              <div className="flex flex-col gap-1">
+                <label className="text-label leading-4 tracking-[0.02em] font-semibold text-foreground" htmlFor="reg-name">{t("auth.fullName")}</label>
                 <input
                   id="reg-name"
+                  className="w-full py-2 px-3 rounded border border-border bg-surface text-foreground text-ui font-sans outline-none transition-colors placeholder:text-muted-foreground/50 focus:border-ring focus:shadow-none"
                   type="text"
                   autoFocus
                   value={name}
@@ -229,10 +234,11 @@ export default function Login({ onSuccess }: Props) {
                   placeholder="John Doe"
                 />
               </div>
-              <div className="ka-reg-field">
-                <label htmlFor="reg-email">{t("auth.emailAddress")}</label>
+              <div className="flex flex-col gap-1">
+                <label className="text-label leading-4 tracking-[0.02em] font-semibold text-foreground" htmlFor="reg-email">{t("auth.emailAddress")}</label>
                 <input
                   id="reg-email"
+                  className="w-full py-2 px-3 rounded border border-border bg-surface text-foreground text-ui font-sans outline-none transition-colors placeholder:text-muted-foreground/50 focus:border-ring focus:shadow-none"
                   type="email"
                   autoComplete="email"
                   value={email}
@@ -240,11 +246,12 @@ export default function Login({ onSuccess }: Props) {
                   placeholder="developer@example.com"
                 />
               </div>
-              <div className="ka-reg-field">
-                <label htmlFor="reg-password">{t("auth.password")}</label>
-                <div className="ka-reg-pw-wrap">
+              <div className="flex flex-col gap-1">
+                <label className="text-label leading-4 tracking-[0.02em] font-semibold text-foreground" htmlFor="reg-password">{t("auth.password")}</label>
+                <div className="relative w-full">
                   <input
                     id="reg-password"
+                    className="w-full py-2 pl-3 pr-10 rounded border border-border bg-surface text-foreground text-ui font-sans outline-none transition-colors placeholder:text-muted-foreground/50 focus:border-ring focus:shadow-none"
                     type={showPassword ? "text" : "password"}
                     autoComplete="new-password"
                     value={password}
@@ -253,7 +260,7 @@ export default function Login({ onSuccess }: Props) {
                   />
                   <button
                     type="button"
-                    className="ka-reg-eye-btn"
+                    className="absolute right-2 top-1/2 -translate-y-1/2 bg-transparent border-0 text-muted-foreground cursor-pointer p-1 flex items-center justify-center transition-colors hover:text-primary"
                     onClick={() => setShowPassword((v) => !v)}
                     aria-label={t("auth.togglePassword")}
                   >
@@ -262,22 +269,17 @@ export default function Login({ onSuccess }: Props) {
                 </div>
               </div>
 
-              <button type="submit" className="ka-reg-btn-primary" disabled={busy}>
+              <Button type="submit" className="w-full mt-2 h-10 rounded text-ui font-semibold" disabled={busy}>
                 {loading ? <SpinnerIcon size={18} /> : <span>{t("auth.register")}</span>}
-              </button>
+              </Button>
             </form>
 
-            <div className="ka-divider ka-reg-divider">
-              <span>{t("common.or")}</span>
+            <div className="relative flex items-center justify-center my-3 before:content-[''] before:absolute before:inset-x-0 before:h-px before:bg-border/60">
+              <span className="relative bg-surface px-2 text-label uppercase tracking-[0.05em] text-muted-foreground font-medium">{t("common.or")}</span>
             </div>
 
-            <div className="ka-reg-oauth-grid">
-              <button
-                type="button"
-                className="ka-reg-oauth-btn"
-                disabled={busy}
-                onClick={() => handleOAuth("google")}
-              >
+            <div className="grid grid-cols-2 gap-2.5">
+              <Button variant="outline" className="h-9 rounded border-border bg-surface text-xs font-semibold" disabled={busy} onClick={() => handleOAuth("google")}>
                 {oauthLoading === "google" ? (
                   <SpinnerIcon size={16} />
                 ) : (
@@ -286,13 +288,8 @@ export default function Login({ onSuccess }: Props) {
                     <span>Google</span>
                   </>
                 )}
-              </button>
-              <button
-                type="button"
-                className="ka-reg-oauth-btn"
-                disabled={busy}
-                onClick={() => handleOAuth("github")}
-              >
+              </Button>
+              <Button variant="outline" className="h-9 rounded border-border bg-surface text-xs font-semibold" disabled={busy} onClick={() => handleOAuth("github")}>
                 {oauthLoading === "github" ? (
                   <SpinnerIcon size={16} />
                 ) : (
@@ -301,14 +298,14 @@ export default function Login({ onSuccess }: Props) {
                     <span>GitHub</span>
                   </>
                 )}
-              </button>
+              </Button>
             </div>
 
-            <div className="ka-reg-footer">
+            <div className="mt-6 text-center text-xs text-muted-foreground">
               <span>{t("auth.alreadyHaveAccount")}</span>
               <button
                 type="button"
-                className="ka-reg-login-link"
+                className="bg-transparent border-0 text-primary text-xs font-medium ml-1 p-0 cursor-pointer hover:underline"
                 onClick={() => {
                   setError(null);
                   setInfo(null);
@@ -320,14 +317,14 @@ export default function Login({ onSuccess }: Props) {
             </div>
           </main>
         ) : (
-        <main className="ka-login-wrap">
+        <main className="relative z-1 w-full max-w-100 px-3 flex flex-col">
           {/* Brand header outside the card (matching Koda API) */}
-          <div className="ka-login-brand">
-            <img src={appIcon} alt="Koda Term" className="ka-login-logo" />
-            <h1 className="ka-login-title">
-              Koda <span>Term</span>
+          <div className="flex flex-col items-center text-center mb-8">
+            <img src={appIcon} alt="Koda Term" className="size-20 rounded-2xl object-contain mb-3 shadow-[0_20px_25px_-5px_rgba(0,0,0,0.4)]" />
+            <h1 className="m-0 text-lg leading-6 font-semibold text-foreground">
+              Koda <span className="text-primary font-bold">Term</span>
             </h1>
-            <p className="ka-login-sub">
+            <p className="m-0 mt-1 text-xs text-muted-foreground font-normal">
               {view === "otp"
                 ? t("auth.verifyOtpSub", { email })
                 : t("auth.tagline")}
@@ -335,18 +332,19 @@ export default function Login({ onSuccess }: Props) {
           </div>
 
           {/* Login / OTP Card */}
-          <div className="ka-login-card">
-            {error && <div className="error-box ka-login-alert">{error}</div>}
-            {info && <div className="ws-notice ws-notice-ok ka-login-alert">{info}</div>}
+          <div className="bg-surface border border-border rounded-xl p-6 shadow-[0_25px_50px_-12px_rgba(0,0,0,0.35)]">
+            {error && <div className="rounded-lg border border-destructive/30 bg-destructive/10 text-destructive px-2.5 py-2 mb-2.5 mb-4">{error}</div>}
+            {info && <div className="rounded-lg px-3.5 py-2.5 text-xs border border-success/35 bg-success/12 text-success mb-4">{info}</div>}
 
             {view === "otp" ? (
-              <form onSubmit={submitOTP} className="ka-login-form">
-                <div className="ka-field">
-                  <label htmlFor="otp">{t("auth.otpCode")}</label>
-                  <div className="ka-input-wrap">
-                    <span className="ka-input-icon"><LockIcon /></span>
+              <form onSubmit={submitOTP} className="flex flex-col gap-4">
+                <div className="flex flex-col gap-1">
+                  <label className="text-label leading-4 tracking-[0.02em] font-semibold text-muted-foreground" htmlFor="otp">{t("auth.otpCode")}</label>
+                  <div className="relative flex items-center">
+                    <span className="absolute left-3 flex items-center text-muted-foreground pointer-events-none"><LockIcon /></span>
                     <input
                       id="otp"
+                      className="w-full py-2 pl-9 pr-3 rounded border border-border bg-surface text-foreground text-ui font-mono outline-none transition-colors placeholder:text-muted-foreground/50 focus:border-ring focus:shadow-[0_0_0_1px_var(--koda-accent)]"
                       type="text"
                       autoFocus
                       value={otp}
@@ -355,13 +353,13 @@ export default function Login({ onSuccess }: Props) {
                     />
                   </div>
                 </div>
-                <div className="ka-otp-links">
-                  <button type="button" className="ka-link-btn" onClick={handleResendOTP}>
+                <div className="flex justify-between items-center">
+                  <button type="button" className="bg-transparent border-0 text-primary text-label font-semibold cursor-pointer p-0 hover:brightness-115 hover:underline" onClick={handleResendOTP}>
                     {t("auth.resendOtp")}
                   </button>
                   <button
                     type="button"
-                    className="ka-link-btn muted"
+                    className="bg-transparent border-0 text-muted-foreground text-label font-semibold cursor-pointer p-0 hover:brightness-115 hover:underline"
                     onClick={() => {
                       setError(null);
                       setInfo(null);
@@ -371,19 +369,20 @@ export default function Login({ onSuccess }: Props) {
                     {t("auth.backToLogin")}
                   </button>
                 </div>
-                <button type="submit" className="ka-btn-primary" disabled={busy}>
+                <Button type="submit" className="w-full h-9.5 rounded text-label tracking-[0.02em] font-semibold" disabled={busy}>
                   {loading ? t("auth.verifying") : t("auth.verifyContinue")}
-                </button>
+                </Button>
               </form>
             ) : (
               <>
-                <form onSubmit={submitLogin} className="ka-login-form">
-                  <div className="ka-field">
-                    <label htmlFor="email">{t("auth.email")}</label>
-                    <div className="ka-input-wrap">
-                      <span className="ka-input-icon"><MailIcon /></span>
+                <form onSubmit={submitLogin} className="flex flex-col gap-4">
+                  <div className="flex flex-col gap-1">
+                    <label className="text-label leading-4 tracking-[0.02em] font-semibold text-muted-foreground" htmlFor="email">{t("auth.email")}</label>
+                    <div className="relative flex items-center">
+                      <span className="absolute left-3 flex items-center text-muted-foreground pointer-events-none"><MailIcon /></span>
                       <input
                         id="email"
+                        className="w-full py-2 pl-9 pr-3 rounded border border-border bg-surface text-foreground text-ui font-mono outline-none transition-colors placeholder:text-muted-foreground/50 focus:border-ring focus:shadow-[0_0_0_1px_var(--koda-accent)]"
                         type="email"
                         autoFocus
                         autoComplete="username"
@@ -393,10 +392,10 @@ export default function Login({ onSuccess }: Props) {
                       />
                     </div>
                   </div>
-                  <div className="ka-field">
-                    <label htmlFor="password">{t("auth.password")}</label>
-                    <div className="ka-input-wrap">
-                      <span className="ka-input-icon"><LockIcon /></span>
+                  <div className="flex flex-col gap-1">
+                    <label className="text-label leading-4 tracking-[0.02em] font-semibold text-muted-foreground" htmlFor="password">{t("auth.password")}</label>
+                    <div className="relative flex items-center">
+                      <span className="absolute left-3 flex items-center text-muted-foreground pointer-events-none"><LockIcon /></span>
                       <input
                         id="password"
                         type={showPassword ? "text" : "password"}
@@ -404,11 +403,11 @@ export default function Login({ onSuccess }: Props) {
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
                         placeholder="••••••••"
-                        className="has-right"
+                        className="w-full py-2 px-9 rounded border border-border bg-surface text-foreground text-ui font-mono outline-none transition-colors placeholder:text-muted-foreground/50 focus:border-ring focus:shadow-[0_0_0_1px_var(--koda-accent)]"
                       />
                       <button
                         type="button"
-                        className="ka-eye-btn"
+                        className="absolute right-3 flex items-center justify-center bg-transparent border-0 text-muted-foreground cursor-pointer p-0 rounded transition-colors hover:text-primary"
                         onClick={() => setShowPassword((v) => !v)}
                         aria-label={t("auth.togglePassword")}
                       >
@@ -417,8 +416,8 @@ export default function Login({ onSuccess }: Props) {
                     </div>
                   </div>
 
-                  <div className="ka-actions">
-                    <button type="submit" className="ka-btn-primary" disabled={busy}>
+                  <div className="flex flex-col gap-2 mt-2">
+                    <Button type="submit" className="w-full h-9.5 rounded text-label tracking-[0.02em] font-semibold" disabled={busy}>
                       {loading ? (
                         <SpinnerIcon size={16} />
                       ) : (
@@ -427,10 +426,10 @@ export default function Login({ onSuccess }: Props) {
                           <LoginIcon />
                         </>
                       )}
-                    </button>
+                    </Button>
                     <button
                       type="button"
-                      className="ka-btn-secondary"
+                      className="w-full py-2.5 px-4 rounded border border-primary/40 bg-primary/10 text-primary text-label tracking-[0.02em] font-semibold flex items-center justify-center cursor-pointer transition-colors hover:bg-primary/20 disabled:opacity-50 disabled:cursor-not-allowed"
                       disabled={busy}
                       onClick={() => {
                         setError(null);
@@ -443,17 +442,12 @@ export default function Login({ onSuccess }: Props) {
                   </div>
                 </form>
 
-                <div className="ka-divider">
-                  <span>{t("common.or")}</span>
+                <div className="relative flex items-center justify-center my-4 before:content-[''] before:absolute before:inset-x-0 before:h-px before:bg-border/60">
+                  <span className="relative bg-surface px-2 text-label uppercase tracking-[0.05em] text-muted-foreground font-medium">{t("common.or")}</span>
                 </div>
 
-                <div className="ka-oauth-grid">
-                  <button
-                    type="button"
-                    className="ka-oauth-btn"
-                    disabled={busy}
-                    onClick={() => handleOAuth("google")}
-                  >
+                <div className="grid grid-cols-2 gap-3">
+                  <Button variant="outline" className="h-11 rounded-xl border-border bg-surface text-sm font-semibold" disabled={busy} onClick={() => handleOAuth("google")}>
                     {oauthLoading === "google" ? (
                       <SpinnerIcon size={18} />
                     ) : (
@@ -462,13 +456,8 @@ export default function Login({ onSuccess }: Props) {
                         <span>Google</span>
                       </>
                     )}
-                  </button>
-                  <button
-                    type="button"
-                    className="ka-oauth-btn"
-                    disabled={busy}
-                    onClick={() => handleOAuth("github")}
-                  >
+                  </Button>
+                  <Button variant="outline" className="h-11 rounded-xl border-border bg-surface text-sm font-semibold" disabled={busy} onClick={() => handleOAuth("github")}>
                     {oauthLoading === "github" ? (
                       <SpinnerIcon size={18} />
                     ) : (
@@ -477,7 +466,7 @@ export default function Login({ onSuccess }: Props) {
                         <span>GitHub</span>
                       </>
                     )}
-                  </button>
+                  </Button>
                 </div>
               </>
             )}

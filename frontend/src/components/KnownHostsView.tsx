@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { Button, Dialog, DialogBody, DialogFooter, DialogHeader, DialogTitle, Input, Label } from "../../../../core/ui";
 import {
   clearKnownHosts,
   deleteKnownHost,
@@ -123,24 +124,25 @@ export default function KnownHostsView() {
   };
 
   return (
-    <div className="keychain-page">
-      <div className="kc-header">
-        <div className="kc-header-actions" style={{ alignItems: "center", gap: 10, width: "100%", flexWrap: "wrap" }}>
-          <button className="btn primary" onClick={() => setModal({ open: true })}>
+    <div className="flex-1 size-full overflow-y-auto px-8 py-7">
+      <div className="flex items-center justify-start gap-5 flex-wrap mb-4.5">
+        <div className="flex items-center gap-2.5 w-full flex-wrap shrink-0">
+          <Button onClick={() => setModal({ open: true })}>
             <Icon name="plus" size={14} /> {t("knownHosts.newHost")}
-          </button>
-          <button className="btn" onClick={handleImport} disabled={importing}>
+          </Button>
+          <Button variant="secondary" onClick={handleImport} disabled={importing}>
             <Icon name="download" size={14} />
             {importing ? t("knownHosts.importing") : t("knownHosts.importSystem")}
-          </button>
+          </Button>
           {items.length > 0 && (
-            <button className="btn" onClick={() => setConfirmClear(true)}>
+            <Button variant="secondary" onClick={() => setConfirmClear(true)}>
               <Icon name="trash" size={14} /> {t("knownHosts.clearAll")}
-            </button>
+            </Button>
           )}
-          <div className="sn-search">
+          <div className="inline-flex items-center gap-1.75 h-8.5 px-2.5 min-w-55 rounded-lg border border-border bg-elevated text-muted-foreground">
             <Icon name="search" size={14} />
             <input
+              className="flex-1 min-w-0 bg-transparent border-0 outline-none text-foreground text-xs p-0 focus:border-0 focus:shadow-none"
               placeholder={t("knownHosts.searchPlaceholder")}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
@@ -148,16 +150,15 @@ export default function KnownHostsView() {
             {query && (
               <button
                 type="button"
-                className="icon-btn"
+                className="bg-transparent border-0 rounded-lg size-5 inline-flex items-center justify-center text-muted-foreground hover:bg-hover hover:text-foreground"
                 title={t("common.clearSearch")}
                 onClick={() => setQuery("")}
-                style={{ width: 20, height: 20 }}
               >
                 <Icon name="x" size={12} />
               </button>
             )}
           </div>
-          <span className="muted" style={{ fontSize: 12, marginLeft: "auto" }}>
+          <span className="text-muted-foreground text-xs ml-auto">
             {t("knownHosts.count", { count: String(filtered.length) })}
           </span>
         </div>
@@ -165,33 +166,32 @@ export default function KnownHostsView() {
 
       {notice && (
         <div
-          className={notice.ok ? "ws-notice ws-notice-ok" : "ws-notice ws-notice-err"}
-          style={{ marginBottom: 12, maxWidth: 960 }}
+          className={`mb-3 max-w-240 rounded-lg px-3.5 py-2.5 text-xs border ${notice.ok ? "border-success/35 bg-success/12 text-success" : "border-destructive/40 bg-destructive/12 text-destructive"}`}
         >
           {notice.msg}
         </div>
       )}
 
-      <div className="kc-section-title">{t("knownHosts.title")}</div>
+      <div className="m-0 text-ui font-bold text-foreground">{t("knownHosts.title")}</div>
 
       {filtered.length === 0 ? (
-        <div className="card kc-empty">
+        <div className="bg-surface border border-border rounded-xl mb-3.5 flex flex-col items-center justify-center gap-2 w-full min-h-65 py-14 px-6 text-center text-muted-foreground">
           <Icon name="fingerprint" size={28} />
-          <div className="strong">{query ? t("knownHosts.noMatchTitle") : t("knownHosts.emptyTitle")}</div>
-          <div className="muted">{query ? t("knownHosts.noMatchDesc") : t("knownHosts.emptyDesc")}</div>
+          <div className="font-semibold">{query ? t("knownHosts.noMatchTitle") : t("knownHosts.emptyTitle")}</div>
+          <div className="text-muted-foreground">{query ? t("knownHosts.noMatchDesc") : t("knownHosts.emptyDesc")}</div>
           {!query && (
-            <div className="explorer-empty-actions" style={{ marginTop: 8 }}>
-              <button className="btn primary sm" onClick={handleImport} disabled={importing}>
+            <div className="flex items-center justify-center gap-2 mt-2">
+              <Button size="sm" onClick={handleImport} disabled={importing}>
                 <Icon name="download" size={13} /> {t("knownHosts.importSystem")}
-              </button>
-              <button className="btn sm" onClick={() => setModal({ open: true })}>
+              </Button>
+              <Button variant="secondary" size="sm" onClick={() => setModal({ open: true })}>
                 <Icon name="plus" size={13} /> {t("knownHosts.newHost")}
-              </button>
+              </Button>
             </div>
           )}
         </div>
       ) : (
-        <div className="pf-grid">
+        <div className="flex flex-col gap-2.5 max-w-240">
           {filtered.map((item) => {
             const isHashed = item.host.startsWith("|1|");
             const addr = isHashed
@@ -202,68 +202,81 @@ export default function KnownHostsView() {
             return (
               <div
                 key={item.id}
-                className="card pf-card"
+                className="py-3.5 px-4 bg-elevated border border-border rounded-[14px] transition-colors hover:border-primary"
                 onContextMenu={(e) => {
                   e.preventDefault();
                   e.stopPropagation();
                   setCtxMenu({ x: e.clientX, y: e.clientY, item });
                 }}
               >
-                <div className="pf-card-head">
-                  <div className="kc-card-title" style={{ cursor: "default" }}>
-                    <span className="kc-icon kh-icon">
+                <div className="flex items-center justify-between gap-3 flex-wrap">
+                  <div className="flex items-center gap-3 min-w-0 flex-1 cursor-default">
+                    <span className="size-10 rounded-[10px] inline-flex items-center justify-center shrink-0 bg-tunnel-dynamic text-white">
                       <Icon name="fingerprint" size={18} />
                     </span>
-                    <div className="kc-card-meta">
-                      <div className="pf-title-row">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2 min-w-0">
                         <span
-                          className="strong kc-name mono"
+                          className="font-semibold text-ui leading-snug truncate font-mono"
                           title={isHashed ? `${item.host}\n${t("knownHosts.hashedHint")}` : addr}
                         >
                           {addr}
                         </span>
                         {isHashed && (
-                          <span className="kh-hashed-badge" title={t("knownHosts.hashedHint")}>
+                          <span
+                            className="text-2xs font-semibold py-px px-1.5 rounded-full bg-warning/16 text-warning shrink-0"
+                            title={t("knownHosts.hashedHint")}
+                          >
                             {t("knownHosts.hashedBadge")}
                           </span>
                         )}
-                        {item.keyType && <span className="pf-kind-badge mono">{item.keyType}</span>}
+                        {item.keyType && (
+                          <span className="text-2xs font-semibold py-px px-1.75 rounded-full bg-white/8 text-muted-foreground shrink-0 font-mono">
+                            {item.keyType}
+                          </span>
+                        )}
                         {item.source === "system" && (
-                          <span className="kh-source-badge">{t("knownHosts.sourceSystem")}</span>
+                          <span className="text-2xs font-semibold py-px px-1.5 rounded-full bg-tunnel-dynamic/16 text-tunnel-dynamic-text shrink-0">
+                            {t("knownHosts.sourceSystem")}
+                          </span>
                         )}
                       </div>
-                      <span className="kc-badge mono" title={item.fingerprint || item.publicKey}>
+                      <span className="block text-label text-muted-foreground truncate mt-0.5 font-mono" title={item.fingerprint || item.publicKey}>
                         {item.fingerprint || `${item.publicKey.slice(0, 48)}…`}
                       </span>
                     </div>
                   </div>
-                  <div className="pf-card-actions">
-                    <button
-                      className="icon-btn"
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <Button
+                      variant="ghost"
+                      size="icon"
                       title={t("knownHosts.copyFingerprint")}
                       onClick={() => copyText(item.id, item.fingerprint || item.publicKey)}
                     >
                       <Icon name="copy" size={14} />
-                    </button>
-                    <button
-                      className="icon-btn"
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon"
                       title={t("common.edit")}
                       onClick={() => setModal({ open: true, item })}
                     >
                       <Icon name="edit" size={14} />
-                    </button>
-                    <button
-                      className="icon-btn danger"
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="hover:text-destructive hover:bg-destructive/15"
                       title={t("common.delete")}
                       onClick={() => setConfirm(item)}
                     >
                       <Icon name="trash" size={14} />
-                    </button>
+                    </Button>
                   </div>
                 </div>
                 {copiedId === item.id && (
-                  <div style={{ marginTop: 8 }}>
-                    <span className="pf-copied-tag">{t("common.copied")}</span>
+                  <div className="mt-2">
+                    <span className="text-2xs py-px px-1.5 rounded-md bg-primary/18 text-primary">{t("common.copied")}</span>
                   </div>
                 )}
               </div>
@@ -356,60 +369,63 @@ function KnownHostModal({
   };
 
   return (
-    <div className="overlay" onMouseDown={onClose}>
-      <form className="modal pf-modal" onMouseDown={(e) => e.stopPropagation()} onSubmit={submit}>
-        <h2>{initial ? t("knownHosts.editHost") : t("knownHosts.newHost")}</h2>
+    <Dialog open onClose={onClose} ariaLabel={initial ? t("knownHosts.editHost") : t("knownHosts.newHost")} className="max-w-md">
+      <form onSubmit={submit} className="flex flex-col min-h-0">
+        <DialogHeader>
+          <DialogTitle>{initial ? t("knownHosts.editHost") : t("knownHosts.newHost")}</DialogTitle>
+        </DialogHeader>
 
-        <div className="pf-form-row">
-          <div className="field">
-            <label>{t("knownHosts.host")}</label>
-            <input
-              autoFocus
-              className="mono"
-              placeholder="example.com"
-              value={host}
-              onChange={(e) => setHost(e.target.value)}
+        <DialogBody className="flex flex-col gap-3">
+          <div className="grid grid-cols-[1.4fr_1fr] gap-2.5">
+            <div>
+              <Label className="block mb-1">{t("knownHosts.host")}</Label>
+              <Input
+                autoFocus
+                className="font-mono"
+                placeholder="example.com"
+                value={host}
+                onChange={(e) => setHost(e.target.value)}
+                required
+              />
+            </div>
+            <div>
+              <Label className="block mb-1">{t("knownHosts.port")}</Label>
+              <Input
+                className="font-mono"
+                type="number"
+                min={1}
+                max={65535}
+                placeholder="22"
+                value={port}
+                onChange={(e) => setPort(e.target.value)}
+                required
+              />
+            </div>
+          </div>
+
+          <div>
+            <Label className="block mb-1">{t("knownHosts.publicKey")}</Label>
+            <textarea
+              className="font-mono resize-y"
+              rows={4}
+              placeholder="ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI..."
+              value={publicKey}
+              onChange={(e) => setPublicKey(e.target.value)}
               required
             />
+            <div className="text-label text-muted-foreground mt-1.5">{t("knownHosts.publicKeyHint")}</div>
           </div>
-          <div className="field">
-            <label>{t("knownHosts.port")}</label>
-            <input
-              className="mono"
-              type="number"
-              min={1}
-              max={65535}
-              placeholder="22"
-              value={port}
-              onChange={(e) => setPort(e.target.value)}
-              required
-            />
-          </div>
-        </div>
+        </DialogBody>
 
-        <div className="field">
-          <label>{t("knownHosts.publicKey")}</label>
-          <textarea
-            className="mono"
-            rows={4}
-            placeholder="ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI..."
-            value={publicKey}
-            onChange={(e) => setPublicKey(e.target.value)}
-            required
-            style={{ resize: "vertical" }}
-          />
-          <div className="kc-hint">{t("knownHosts.publicKeyHint")}</div>
-        </div>
-
-        <div className="footer">
-          <button type="button" className="btn" onClick={onClose}>
+        <DialogFooter>
+          <Button variant="secondary" onClick={onClose}>
             {t("common.cancel")}
-          </button>
-          <button type="submit" className="btn primary">
+          </Button>
+          <Button type="submit">
             {t("common.save")}
-          </button>
-        </div>
+          </Button>
+        </DialogFooter>
       </form>
-    </div>
+    </Dialog>
   );
 }

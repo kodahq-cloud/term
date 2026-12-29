@@ -532,7 +532,7 @@ function TerminalPane({ paneId, host, themeId, isPro, snippets, visible, focused
 
   return (
     <div
-      className="term-wrap"
+      className="absolute inset-0 bg-background"
       style={{ backgroundColor: getTerminalTheme(themeId).xterm.background }}
       onMouseDown={onFocus}
       onContextMenu={(e) => {
@@ -546,13 +546,15 @@ function TerminalPane({ paneId, host, themeId, isPro, snippets, visible, focused
       }}
     >
       <div
-        className="term"
+        className="absolute inset-x-0 top-0 bottom-12 pt-2 pl-2.5 bg-background select-text"
         ref={el}
         style={{ backgroundColor: getTerminalTheme(themeId).xterm.background }}
       />
       {isPro && suggestions.length > 0 && acPos && !closed && !reconnecting && (
         <div
-          className={`term-ac-popup ${acPos.above ? "above" : "below"}`}
+          className={`absolute z-18 min-w-55 max-w-[min(380px,calc(100%-16px))] p-1 rounded-lg border border-border-strong bg-surface/92 backdrop-blur-md shadow-2xl overflow-hidden pointer-events-auto ${
+            acPos.above ? "-translate-y-full" : ""
+          }`}
           role="listbox"
           aria-label="Command suggestions"
           style={{ left: `${acPos.left}px`, top: `${acPos.top}px` }}
@@ -581,16 +583,18 @@ function TerminalPane({ paneId, host, themeId, isPro, snippets, visible, focused
                 tabIndex={-1}
                 role="option"
                 aria-selected={isActive}
-                className={`term-ac-item ${isActive ? "active" : ""}`}
+                className={`w-full flex items-center justify-between gap-2.5 py-1.25 px-2 border-0 rounded-[5px] text-foreground text-xs leading-snug text-left cursor-pointer ${
+                  isActive ? "bg-primary/14" : "bg-transparent hover:bg-hover/60"
+                }`}
                 onClick={() => acceptSuggestion(item)}
               >
-                <span className="term-ac-text mono">
-                  {matched && <span className="term-ac-match">{matched}</span>}
-                  <span className="term-ac-rest">{rest}</span>
+                <span className="truncate font-mono">
+                  {matched && <span className={isActive ? "text-primary font-semibold" : "text-foreground font-semibold"}>{matched}</span>}
+                  <span className={isActive ? "text-foreground/90" : "text-muted-foreground"}>{rest}</span>
                 </span>
-                <span className="term-ac-meta">
-                  <span className="term-ac-tag">{item.label ?? shortSrc}</span>
-                  {isActive && <span className="term-ac-key">⇥</span>}
+                <span className="inline-flex items-center gap-1.5 shrink-0">
+                  <span className="text-2xs lowercase tracking-[0.02em] text-muted-foreground/75 max-w-27.5 truncate">{item.label ?? shortSrc}</span>
+                  {isActive && <span className="text-2xs text-primary/90">⇥</span>}
                 </span>
               </button>
             );
@@ -630,13 +634,13 @@ function TerminalPane({ paneId, host, themeId, isPro, snippets, visible, focused
       )}
       {(closed || reconnecting) && (
         <div
-          className="term-reconnect-bar"
+          className="absolute bottom-4.5 left-1/2 -translate-x-1/2 z-15 inline-flex items-center gap-2.5 py-2 pl-3.5 pr-3 rounded-[10px] border border-destructive/35 bg-surface/92 backdrop-blur-sm shadow-2xl text-destructive text-xs whitespace-nowrap"
           onMouseDown={(e) => e.stopPropagation()}
         >
           <span>{reconnecting ? "Reconnecting..." : "Connection closed"}</span>
           <button
             type="button"
-            className="term-reconnect-btn"
+            className="inline-flex items-center gap-1.5 py-1.25 px-2.5 rounded-[7px] border border-white/16 bg-primary text-primary-foreground text-xs font-semibold cursor-pointer transition-opacity hover:opacity-90 disabled:opacity-60 disabled:cursor-default"
             onClick={() => void openSession(true)}
             disabled={reconnecting}
           >
