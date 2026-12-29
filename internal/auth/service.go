@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
-	"crypto/tls"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -21,14 +20,13 @@ import (
 	"sync"
 	"time"
 
+	"github.com/kodahq-cloud/core/grpcendpoint"
 	platformv1 "github.com/kodahq-cloud/proto/gen/go/platform/v1"
 	"github.com/kodahq-cloud/term/internal/crypto"
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/zalando/go-keyring"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
-	"google.golang.org/grpc/credentials"
-	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
 )
@@ -180,92 +178,106 @@ func NewService() *Service {
 	return &Service{}
 }
 
-func resolveGRPCEndpoint() (string, bool) {
-	raw := strings.TrimSpace(os.Getenv("GRPC_SERVER_ADDR"))
-	if raw == "" {
-		raw = defaultGRPCAddr
+func parseEnvBool(key string, defaultVal bool) bool {
+	val := strings.ToLower(strings.TrimSpace(os.Getenv(key)))
+	if val == "" {
+		return defaultVal
 	}
-	explicitPlain := strings.HasPrefix(raw, "http://") || strings.HasPrefix(raw, "grpc://")
-	explicitTLS := strings.HasPrefix(raw, "https://") || strings.HasPrefix(raw, "grpcs://")
-	envTLS := strings.ToLower(strings.TrimSpace(os.Getenv("GRPC_USE_TLS")))
-	useEnvTLS := envTLS == "1" || envTLS == "true" || envTLS == "yes"
+	return val == "1" || val == "true" || val == "yes"
+}
 
-	hostPort := strings.TrimPrefix(raw, "https://")
-	hostPort = strings.TrimPrefix(hostPort, "http://")
-	hostPort = strings.TrimPrefix(hostPort, "grpcs://")
-	hostPort = strings.TrimPrefix(hostPort, "grpc://")
-
-	host := hostPort
-	if h, _, err := net.SplitHostPort(hostPort); err == nil {
-		host = h
+func grpcEndpointConfig() grpcendpoint.Config {
+	primaryAddr := strings.TrimSpace(os.Getenv("GRPC_SERVER_ADDR"))
+	if primaryAddr == "" {
+		primaryAddr = defaultGRPCAddr
 	}
-	ip := net.ParseIP(host)
-	isLoopback := strings.EqualFold(host, "localhost") || (ip != nil && ip.IsLoopback())
-
-	useTLS := useEnvTLS || explicitTLS || strings.HasSuffix(hostPort, ":443") || (!explicitPlain && !isLoopback)
-	return hostPort, useTLS
+	return grpcendpoint.Config{
+		PrimaryAddr:        primaryAddr,
+		PrimaryUseTLS:      parseEnvBool("GRPC_USE_TLS", false),
+		FallbackAddr:       strings.TrimSpace(os.Getenv("GRPC_SERVER_ADDR_FALLBACK")),
+		FallbackUseTLS:     parseEnvBool("GRPC_USE_TLS_FALLBACK", true),
+		FallbackServerName: strings.TrimSpace(os.Getenv("GRPC_TLS_SERVER_NAME_FALLBACK")),
+		DialOptions: []grpc.DialOption{
+			grpc.WithChainUnaryInterceptor(func(
+				ctx context.Context,
+				method string,
+				req, reply any,
+				cc *grpc.ClientConn,
+				invoker grpc.UnaryInvoker,
+				opts ...grpc.CallOption,
+			) error {
+				ctx = metadata.AppendToOutgoingContext(ctx, "x-koda-product", "term")
+				return invoker(ctx, method, req, reply, cc, opts...)
+			}),
+		},
+	}
 }
 
 var (
-	sharedGRPCMu     sync.Mutex
-	sharedGRPCConn   *grpc.ClientConn
-	sharedGRPCAddr   string
-	sharedGRPCUseTLS bool
+	sharedGRPCMu      sync.Mutex
+	sharedGRPCManager *grpcendpoint.Manager
+	sharedGRPCConn    *grpc.ClientConn
+	sharedGRPCCfgKey  string
 )
+
+func getGRPCManagerLocked(cfg grpcendpoint.Config) (*grpcendpoint.Manager, string, error) {
+	key := fmt.Sprintf("%s|%v|%s|%v|%s",
+		cfg.PrimaryAddr, cfg.PrimaryUseTLS,
+		cfg.FallbackAddr, cfg.FallbackUseTLS, cfg.FallbackServerName,
+	)
+	if sharedGRPCManager != nil && sharedGRPCCfgKey == key {
+		return sharedGRPCManager, key, nil
+	}
+	mgr, err := grpcendpoint.NewManager(cfg)
+	if err != nil {
+		return nil, "", errors.New("Unable to connect to server, please check your network connection.")
+	}
+	if sharedGRPCConn != nil {
+		_ = sharedGRPCConn.Close()
+		sharedGRPCConn = nil
+	}
+	if sharedGRPCManager != nil {
+		_ = sharedGRPCManager.Close()
+	}
+	sharedGRPCManager = mgr
+	sharedGRPCCfgKey = key
+	return mgr, key, nil
+}
 
 // SharedGRPC returns a lazily initialized, reusable gRPC connection for the
 // configured Koda server endpoint. Callers must NOT close the returned conn.
 func SharedGRPC() (*grpc.ClientConn, error) {
-	addr, useTLS := resolveGRPCEndpoint()
+	cfg := grpcEndpointConfig()
 
 	sharedGRPCMu.Lock()
 	defer sharedGRPCMu.Unlock()
 
-	if sharedGRPCConn != nil && sharedGRPCAddr == addr && sharedGRPCUseTLS == useTLS {
-		return sharedGRPCConn, nil
-	}
-
-	conn, err := dialGRPCWithEndpoint(addr, useTLS)
+	mgr, _, err := getGRPCManagerLocked(cfg)
 	if err != nil {
 		return nil, err
 	}
 	if sharedGRPCConn != nil {
-		_ = sharedGRPCConn.Close()
+		return sharedGRPCConn, nil
+	}
+	conn, err := mgr.Dial()
+	if err != nil {
+		return nil, errors.New("Unable to connect to server, please check your network connection.")
 	}
 	sharedGRPCConn = conn
-	sharedGRPCAddr = addr
-	sharedGRPCUseTLS = useTLS
 	return conn, nil
 }
 
 // DialGRPC opens a new gRPC connection using the configured Koda server endpoint.
 func DialGRPC() (*grpc.ClientConn, error) {
-	addr, useTLS := resolveGRPCEndpoint()
-	return dialGRPCWithEndpoint(addr, useTLS)
-}
+	cfg := grpcEndpointConfig()
 
-func dialGRPCWithEndpoint(addr string, useTLS bool) (*grpc.ClientConn, error) {
-	var creds credentials.TransportCredentials
-	if useTLS {
-		creds = credentials.NewTLS(&tls.Config{MinVersion: tls.VersionTLS12})
-	} else {
-		creds = insecure.NewCredentials()
+	sharedGRPCMu.Lock()
+	mgr, _, err := getGRPCManagerLocked(cfg)
+	sharedGRPCMu.Unlock()
+	if err != nil {
+		return nil, err
 	}
-	conn, err := grpc.NewClient(
-		addr,
-		grpc.WithTransportCredentials(creds),
-		grpc.WithUnaryInterceptor(func(
-			ctx context.Context,
-			method string,
-			req, reply any,
-			cc *grpc.ClientConn,
-			invoker grpc.UnaryInvoker,
-			opts ...grpc.CallOption,
-		) error {
-			ctx = metadata.AppendToOutgoingContext(ctx, "x-koda-product", "term")
-			return invoker(ctx, method, req, reply, cc, opts...)
-		}),
-	)
+	conn, err := mgr.Dial()
 	if err != nil {
 		return nil, errors.New("Unable to connect to server, please check your network connection.")
 	}
