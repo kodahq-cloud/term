@@ -199,6 +199,14 @@ export default function SettingsView({
   const [sessionsError, setSessionsError] = useState("");
   const [revokingId, setRevokingId] = useState<string | null>(null);
   const [revokingAll, setRevokingAll] = useState(false);
+  const [toast, setToast] = useState<{ type: "success" | "error"; message: string } | null>(null);
+
+  const showToast = useCallback((type: "success" | "error", message: string) => {
+    setToast({ type, message });
+    window.setTimeout(() => {
+      setToast((prev) => (prev?.message === message ? null : prev));
+    }, 3000);
+  }, []);
 
   const [checkStartup, setCheckStartup] = useState<boolean>(() => getCheckUpdatesOnStartup());
   const [checkPeriodic, setCheckPeriodic] = useState<boolean>(() => getCheckUpdatesPeriodically());
@@ -675,32 +683,51 @@ export default function SettingsView({
   }, []);
 
   useEffect(() => {
+    if (sessions.length === 0 && !loadingSessions) {
+      void fetchSessions();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
     if (tab === "sessions") {
       void fetchSessions();
     }
   }, [tab, fetchSessions]);
 
   const handleRevokeSession = async (sessionID: string) => {
+    if (!window.confirm(t("settings.sessions.confirmSignOut") || "Are you sure you want to sign out this session?")) {
+      return;
+    }
     setRevokingId(sessionID);
     setSessionsError("");
     try {
       await revokeSession(sessionID);
       await fetchSessions();
+      showToast("success", "Session signed out.");
     } catch (err) {
-      setSessionsError(err instanceof Error ? err.message : String(err));
+      const msg = err instanceof Error ? err.message : String(err);
+      setSessionsError(msg);
+      showToast("error", msg || "Failed to sign out session.");
     } finally {
       setRevokingId(null);
     }
   };
 
   const handleRevokeAllOther = async () => {
+    if (!window.confirm(t("settings.sessions.confirmSignOutAll") || "Are you sure you want to sign out all other devices?")) {
+      return;
+    }
     setRevokingAll(true);
     setSessionsError("");
     try {
       await revokeAllOtherSessions();
       await fetchSessions();
+      showToast("success", "Signed out all other devices.");
     } catch (err) {
-      setSessionsError(err instanceof Error ? err.message : String(err));
+      const msg = err instanceof Error ? err.message : String(err);
+      setSessionsError(msg);
+      showToast("error", msg || "Failed to sign out other devices.");
     } finally {
       setRevokingAll(false);
     }
@@ -873,15 +900,28 @@ export default function SettingsView({
             </button>
             <button
               type="button"
-              className={`flex items-center gap-2.5 px-3 py-2 rounded-lg border-0 text-xs font-medium transition-colors text-left cursor-pointer shrink-0 ${
+              className={`flex items-center justify-between gap-2 px-3 py-2 rounded-lg border-0 text-xs font-medium transition-colors text-left cursor-pointer shrink-0 ${
                 tab === "sessions"
                   ? "bg-primary text-white shadow-xs"
                   : "bg-transparent text-muted-foreground hover:text-foreground hover:bg-elevated"
               }`}
               onClick={() => setTab("sessions")}
             >
-              <span className="material-symbols-outlined text-base">devices</span>
-              <span>{t("settings.tab.sessions")}</span>
+              <span className="flex items-center gap-2.5">
+                <span className="material-symbols-outlined text-base">devices</span>
+                <span>{t("settings.tab.sessions")}</span>
+              </span>
+              {sessions.length > 0 && (
+                <span
+                  className={`px-1.5 py-0.5 rounded-full text-2xs font-mono font-semibold border ${
+                    tab === "sessions"
+                      ? "bg-white/20 border-white/30 text-white"
+                      : "bg-primary-hover/15 border-primary/30 text-primary-hover"
+                  }`}
+                >
+                  {sessions.length}/3
+                </span>
+              )}
             </button>
             <button
               type="button"
@@ -1055,7 +1095,7 @@ export default function SettingsView({
               </div>
             ) : tab === "sessions" ? (
               <div className="flex flex-col gap-3.5">
-                <div className="flex items-start justify-between gap-3">
+                <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">
                       {t("settings.sessions.title")}
@@ -1064,28 +1104,16 @@ export default function SettingsView({
                       {t("settings.sessions.sub")}
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-border-strong bg-surface hover:bg-hover text-foreground text-label font-medium transition-colors cursor-pointer disabled:opacity-50"
-                    onClick={() => void fetchSessions()}
-                    disabled={loadingSessions}
-                  >
-                    <span className="material-symbols-outlined text-sm">refresh</span>
-                    <span>{loadingSessions ? t("common.refreshing") : t("common.refresh")}</span>
-                  </button>
-                </div>
-
-                <div className="border border-border rounded-xl bg-surface p-4 flex flex-col gap-3.5">
-                  <div className="flex items-center justify-between gap-3 flex-wrap">
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="text-xs font-bold uppercase tracking-[0.04em] text-foreground">{t("settings.sessions.title")}</span>
-                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-2xs font-semibold bg-primary/15 text-primary border border-primary/30">{sessions.length} / 3</span>
-                      </div>
-                      <div className="text-label text-muted-foreground mt-1">
-                        {t("settings.sessions.hint")}
-                      </div>
-                    </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-border-strong bg-surface hover:bg-hover text-foreground text-label font-medium transition-colors cursor-pointer disabled:opacity-50"
+                      onClick={() => void fetchSessions()}
+                      disabled={loadingSessions}
+                    >
+                      <span className={`material-symbols-outlined text-sm ${loadingSessions ? "animate-spin" : ""}`}>refresh</span>
+                      <span>{loadingSessions ? t("common.refreshing") : t("common.refresh")}</span>
+                    </button>
                     {sessions.some((s) => !s.is_current) && (
                       <button
                         type="button"
@@ -1098,8 +1126,22 @@ export default function SettingsView({
                       </button>
                     )}
                   </div>
+                </div>
 
-                  <div className="grid grid-cols-3 gap-2">
+                <div className="border border-border rounded-xl bg-surface p-4 flex flex-col gap-3.5">
+                  <div className="flex items-center justify-between gap-3 flex-wrap">
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-bold uppercase tracking-[0.04em] text-foreground">{t("settings.sessions.title")}</span>
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-2xs font-semibold bg-primary/15 text-primary border border-primary/30">{Math.min(sessions.length, 3)} / 3</span>
+                      </div>
+                      <div className="text-label text-muted-foreground mt-1">
+                        {t("settings.sessions.hint")}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                     {[0, 1, 2].map((slotIdx) => {
                       const slot = sessions[slotIdx];
                       const occupied = Boolean(slot);
@@ -1139,13 +1181,27 @@ export default function SettingsView({
                 </div>
 
                 {loadingSessions && sessions.length === 0 ? (
-                  <div className="bg-background border border-border rounded-xl p-6 text-xs text-muted-foreground text-center">{t("settings.sessions.loading")}</div>
+                  <div className="bg-background border border-border rounded-xl p-8 text-xs text-muted-foreground text-center space-y-2">
+                    <div className="size-8 mx-auto border-2 border-primary border-t-transparent rounded-full animate-spin" />
+                    <p>{t("settings.sessions.loading")}</p>
+                  </div>
                 ) : sessions.length === 0 ? (
                   <div className="bg-background border border-border rounded-xl p-6 text-xs text-muted-foreground text-center">{t("settings.sessions.empty")}</div>
                 ) : (
                   <div className="flex flex-col gap-2">
                     {sessions.map((sess) => {
                       const busy = revokingId === sess.id;
+                      const deviceLower = (sess.device_name || "").toLowerCase();
+                      let deviceIcon = "computer";
+                      if (deviceLower.includes("mac") || deviceLower.includes("darwin") || deviceLower.includes("laptop")) {
+                        deviceIcon = "laptop_mac";
+                      } else if (deviceLower.includes("windows")) {
+                        deviceIcon = "desktop_windows";
+                      } else if (deviceLower.includes("linux")) {
+                        deviceIcon = "terminal";
+                      } else if (deviceLower.includes("phone") || deviceLower.includes("android") || deviceLower.includes("ios") || deviceLower.includes("iphone")) {
+                        deviceIcon = "smartphone";
+                      }
                       return (
                         <div
                           key={sess.id}
@@ -1153,7 +1209,7 @@ export default function SettingsView({
                         >
                           <div className="flex items-center gap-3 min-w-0">
                             <div className={`size-9 rounded-[10px] flex items-center justify-center shrink-0 ${sess.is_current ? "bg-primary/14 text-primary" : "bg-elevated text-muted-foreground"}`}>
-                              <span className="material-symbols-outlined text-base">terminal</span>
+                              <span className="material-symbols-outlined text-base">{deviceIcon}</span>
                             </div>
                             <div className="flex flex-col gap-0.75 min-w-0">
                               <div className="flex items-center gap-2 text-ui font-semibold text-foreground flex-wrap">
@@ -2813,6 +2869,31 @@ export default function SettingsView({
           </div>
         </div>
       </div>
+
+      {toast && (
+        <div className="fixed bottom-5 right-5 z-[60] max-w-sm w-full pointer-events-none select-none">
+          <div
+            className={`pointer-events-auto flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl border bg-elevated shadow-xl ${
+              toast.type === "success" ? "border-success/30 text-success" : "border-destructive/30 text-destructive"
+            }`}
+          >
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="material-symbols-outlined text-base shrink-0">
+                {toast.type === "success" ? "check_circle" : "error"}
+              </span>
+              <span className="text-xs font-medium text-foreground truncate">{toast.message}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setToast(null)}
+              className="text-muted-foreground hover:text-foreground cursor-pointer shrink-0"
+              aria-label="Dismiss notification"
+            >
+              <span className="material-symbols-outlined text-sm">close</span>
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

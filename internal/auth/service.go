@@ -1087,7 +1087,7 @@ func (s *Service) ListSessions() ([]UserSession, error) {
 
 	var res *platformv1.ListSessionsResponse
 	err = WithAuthRetry(func(accessToken string) error {
-		ctx, cancel := context.WithTimeout(withAuth(context.Background(), accessToken), 15*time.Second)
+		ctx, cancel := context.WithTimeout(withAuth(context.Background(), accessToken), 10*time.Second)
 		defer cancel()
 		var callErr error
 		res, callErr = platformv1.NewAuthServiceClient(conn).ListSessions(ctx, &platformv1.ListSessionsRequest{})
@@ -1123,7 +1123,7 @@ func (s *Service) RevokeSession(sessionID string) error {
 	defer func() { _ = conn.Close() }()
 
 	err = WithAuthRetry(func(accessToken string) error {
-		ctx, cancel := context.WithTimeout(withAuth(context.Background(), accessToken), 15*time.Second)
+		ctx, cancel := context.WithTimeout(withAuth(context.Background(), accessToken), 10*time.Second)
 		defer cancel()
 		_, callErr := platformv1.NewAuthServiceClient(conn).RevokeSession(ctx, &platformv1.RevokeSessionRequest{
 			SessionId: strings.TrimSpace(sessionID),
@@ -1147,7 +1147,7 @@ func (s *Service) RevokeAllOtherSessions() error {
 	defer func() { _ = conn.Close() }()
 
 	err = WithAuthRetry(func(accessToken string) error {
-		ctx, cancel := context.WithTimeout(withAuth(context.Background(), accessToken), 15*time.Second)
+		ctx, cancel := context.WithTimeout(withAuth(context.Background(), accessToken), 10*time.Second)
 		defer cancel()
 		_, callErr := platformv1.NewAuthServiceClient(conn).RevokeAllOtherSessions(ctx, &platformv1.RevokeAllOtherSessionsRequest{})
 		return callErr
