@@ -4,7 +4,8 @@
 	build\:deb build-deb build\:rpm build-rpm build\:appimage build-appimage \
 	build\:android build-android build\:android\:apk build-android-apk build\:android\:aab build-android-aab build\:ios build-ios \
 	tidy bindings update-assets update-asset reset\:sqlite reset-sqlite db\:reset reset-db \
-	migrate migrate\:up migrate-up migrate\:down migrate-down migrate\:reset migrate-reset reset\:migration reset-migration migrate\:force migrate-force clean
+	migrate migrate\:up migrate-up migrate\:down migrate-down migrate\:reset migrate-reset reset\:migration reset-migration migrate\:force migrate-force \
+	env\:update env-update clean
 
 WAILS ?= wails3
 BUN ?= bun
@@ -13,6 +14,9 @@ BIN_DIR ?= bin
 INSTALL_SCOPE ?= user
 ANDROID_ARCH ?= arm64
 ANDROID_FAT ?= 0
+ENV_FILE ?= .env
+GH_SECRET_NAME ?= ENV_FILE
+GH_REPO ?=
 
 ifeq ($(shell uname -s),Darwin)
 DB_DIR ?= $(HOME)/Library/Application Support/cloud.kodahq.term
@@ -49,6 +53,7 @@ help:
 	@echo "  make migrate:reset       - Reset SQLite database migrations (down all -> up)"
 	@echo "  make migrate:force       - Force SQLite migration version (VERSION=2026122701)"
 	@echo "  make reset:sqlite        - Reset local SQLite database file"
+	@echo "  make env:update          - Update GitHub secret $(GH_SECRET_NAME) from $(ENV_FILE) via gh CLI"
 	@echo "  make clean               - Remove temporary build files"
 
 ## Development
@@ -253,6 +258,25 @@ reset\:sqlite:
 reset-sqlite: reset\:sqlite
 db\:reset: reset\:sqlite
 reset-db: reset\:sqlite
+
+env-update: env\:update
+env\:update:
+	@command -v gh >/dev/null 2>&1 || { echo "Error: gh CLI is not installed."; exit 1; }
+	@if [ ! -f "$(ENV_FILE)" ]; then \
+		echo "Error: $(ENV_FILE) not found."; \
+		exit 1; \
+	fi
+	@if [ ! -s "$(ENV_FILE)" ]; then \
+		echo "Error: $(ENV_FILE) is empty."; \
+		exit 1; \
+	fi
+	@echo "==> Updating GitHub secret $(GH_SECRET_NAME) from $(ENV_FILE)..."
+	@if [ -n "$(GH_REPO)" ]; then \
+		gh secret set "$(GH_SECRET_NAME)" --repo "$(GH_REPO)" < "$(ENV_FILE)"; \
+	else \
+		gh secret set "$(GH_SECRET_NAME)" < "$(ENV_FILE)"; \
+	fi
+	@echo "==> Done."
 
 ## Cleanup
 clean:
