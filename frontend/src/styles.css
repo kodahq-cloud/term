@@ -1,17 +1,17 @@
 :root {
   /* Derived from shared core/ui/themes.css */
-  --koda-muted: var(--koda-text-muted, #a1a1aa);
+  --koda-muted: var(--koda-text-muted, #9aa5b8);
 
   /* Koda Term Accent */
-  --term-primary: var(--koda-accent, #2563eb);
-  --term-hover: var(--koda-accent-hover, #3b82f6);
-  --term-badge-bg: color-mix(in srgb, var(--koda-accent, #2563eb) 14%, transparent);
-  --term-glow: 0 0 0 1px color-mix(in srgb, var(--koda-accent, #2563eb) 40%, transparent), 0 0 14px color-mix(in srgb, var(--koda-accent, #2563eb) 16%, transparent);
+  --term-primary: var(--koda-accent, #3b82f6);
+  --term-hover: var(--koda-accent-hover, #60a5fa);
+  --term-badge-bg: color-mix(in srgb, var(--koda-accent, #3b82f6) 16%, transparent);
+  --term-glow: 0 0 0 1px color-mix(in srgb, var(--koda-accent, #3b82f6) 50%, transparent), 0 0 14px color-mix(in srgb, var(--koda-accent, #3b82f6) 22%, transparent);
 
   /* Status */
   --status-connected: var(--koda-success, #10b981);
-  --status-connecting: var(--koda-warning, #f59e0b);
-  --status-error: var(--koda-danger, #ef4444);
+  --status-connecting: var(--koda-warning, #fbbf24);
+  --status-error: var(--koda-danger, #fb7185);
 
   /* Fonts (matched with Koda API) */
   --font-ui: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
