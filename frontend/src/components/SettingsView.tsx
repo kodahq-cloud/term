@@ -45,15 +45,18 @@ import { applyKodaTheme, getStoredKodaTheme, type KodaThemeId } from "../../../.
 import { ThemePicker } from "../../../../core/ui/ThemePicker";
 import type { User, Workspace } from "../types";
 import {
+  applyUpdate,
   checkForUpdate,
-  downloadAndInstallUpdate,
+  downloadAndStage,
   getAppInfo,
   getCheckUpdatesOnStartup,
   getCheckUpdatesPeriodically,
+  onUpdateProgress,
   setCheckUpdatesOnStartup,
   setCheckUpdatesPeriodically,
   type AppInfo,
   type UpdateInfo,
+  type UpdateProgress,
 } from "../update";
 import { Icon } from "./Icon";
 
@@ -178,8 +181,18 @@ export default function SettingsView({
   const [appInfo, setAppInfo] = useState<AppInfo | null>(null);
   const [checking, setChecking] = useState(false);
   const [updateInfo, setUpdateInfo] = useState<UpdateInfo | null>(null);
+  const [lastCheckedAt, setLastCheckedAt] = useState<string | null>(null);
   const [updateError, setUpdateError] = useState("");
   const [downloading, setDownloading] = useState(false);
+  const [readyToInstall, setReadyToInstall] = useState(false);
+  const [installing, setInstalling] = useState(false);
+  const [stagedPath, setStagedPath] = useState<string | null>(null);
+  const [updateProgress, setUpdateProgress] = useState<UpdateProgress>({
+    status: "idle",
+    downloaded: 0,
+    total: 0,
+    percent: 0,
+  });
 
   const [sessions, setSessions] = useState<UserSession[]>([]);
   const [loadingSessions, setLoadingSessions] = useState(false);
@@ -717,12 +730,54 @@ export default function SettingsView({
       });
   }, [tab, appInfo]);
 
+  // Auto-check update once when Settings opens (matches koda-db)
+  useEffect(() => {
+    let cancelled = false;
+    setChecking(true);
+    checkForUpdate()
+      .then((info) => {
+        if (!cancelled) {
+          setUpdateInfo(info);
+          setLastCheckedAt(new Date().toLocaleTimeString());
+        }
+      })
+      .catch(() => {
+        // silent auto-check
+      })
+      .finally(() => {
+        if (!cancelled) setChecking(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    const unsub = onUpdateProgress((p) => {
+      if (!p) return;
+      setUpdateProgress(p);
+      if (p.status === "completed") {
+        setDownloading(false);
+        setReadyToInstall(true);
+      } else if (p.status === "error") {
+        setDownloading(false);
+        setInstalling(false);
+        setReadyToInstall(false);
+        setUpdateError(p.error || "Failed to download update");
+      }
+    });
+    return () => {
+      if (typeof unsub === "function") unsub();
+    };
+  }, []);
+
   const handleCheckUpdate = async () => {
     setChecking(true);
     setUpdateError("");
     try {
       const info = await checkForUpdate();
       setUpdateInfo(info);
+      setLastCheckedAt(new Date().toLocaleTimeString());
     } catch (err) {
       setUpdateError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -733,13 +788,27 @@ export default function SettingsView({
   const handleDownload = async () => {
     if (!updateInfo?.downloadUrl) return;
     setDownloading(true);
+    setReadyToInstall(false);
     setUpdateError("");
     try {
-      await downloadAndInstallUpdate(updateInfo);
-    } catch (err) {
-      setUpdateError(err instanceof Error ? err.message : String(err));
-    } finally {
+      const destPath = await downloadAndStage(updateInfo);
+      setStagedPath(destPath);
       setDownloading(false);
+      setReadyToInstall(true);
+    } catch (err) {
+      setDownloading(false);
+      setUpdateError(err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  const handleApplyUpdate = async () => {
+    setInstalling(true);
+    setUpdateError("");
+    try {
+      await applyUpdate(stagedPath || "");
+    } catch (err) {
+      setInstalling(false);
+      setUpdateError(err instanceof Error ? err.message : String(err));
     }
   };
 
@@ -853,15 +922,46 @@ export default function SettingsView({
               </span>
               {updateInfo?.hasUpdate && (
                 <span
-                  className={`size-2 rounded-full ${
-                    tab === "about" ? "bg-success/80" : "bg-success"
+                  className={`flex items-center gap-1 rounded-full px-1.5 py-0.5 text-2xs font-semibold border ${
+                    tab === "about"
+                      ? "bg-white/20 border-white/35 text-white"
+                      : "bg-success/15 border-success/40 text-success"
                   }`}
-                />
+                >
+                  <span
+                    className={`size-1.5 rounded-full animate-pulse ${
+                      tab === "about" ? "bg-white" : "bg-success"
+                    }`}
+                  />
+                  <span>New</span>
+                </span>
               )}
             </button>
           </aside>
 
           <div className="flex-1 overflow-y-auto p-6 md:p-8 bg-surface">
+            {tab !== "about" && updateInfo?.hasUpdate && (
+              <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-success/10 border border-success/30 px-3.5 py-2.5">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <span className="material-symbols-outlined text-base text-success shrink-0">auto_awesome</span>
+                  <div className="min-w-0">
+                    <p className="m-0 text-xs font-semibold text-success truncate">
+                      Update Available: {formatVersion(updateInfo.latestVersion)}
+                    </p>
+                    <p className="m-0 text-2xs text-muted-foreground truncate">
+                      Current version {formatVersion(appInfo?.version || updateInfo.currentVersion)} • New release is ready to download and install
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setTab("about")}
+                  className="px-2.5 py-1 rounded-md border border-success/30 bg-surface hover:bg-hover text-success text-label font-medium cursor-pointer shrink-0"
+                >
+                  View Details
+                </button>
+              </div>
+            )}
             {tab === "themes" ? (
               <div className="flex flex-col gap-4.5 space-y-4">
                 <div className="bg-background border border-border rounded-xl p-4 space-y-3">
@@ -2531,16 +2631,38 @@ export default function SettingsView({
                     </div>
                   </div>
 
-                  <div className="mt-3.5 flex gap-2">
+                  <div className="mt-3.5 flex items-center justify-between gap-2 flex-wrap">
                     <button
                       type="button"
                       className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border-0 bg-primary hover:bg-primary-hover text-white text-xs font-semibold shadow-sm shadow-blue-600/20 transition-colors cursor-pointer disabled:opacity-50"
                       onClick={() => void handleCheckUpdate()}
-                      disabled={checking}
+                      disabled={checking || downloading || installing}
                     >
-                      <span className="material-symbols-outlined text-sm">refresh</span>
+                      <span className={`material-symbols-outlined text-sm ${checking ? "animate-spin" : ""}`}>refresh</span>
                       <span>{checking ? t("settings.about.checking") : t("settings.about.checkUpdates")}</span>
                     </button>
+                    {lastCheckedAt && (
+                      <span className="text-2xs text-muted-foreground font-mono">
+                        Last checked: {lastCheckedAt}
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-4">
+                    <div className="p-3 rounded-lg bg-surface border border-border">
+                      <span className="text-2xs text-muted-foreground uppercase tracking-wider block">Current Version</span>
+                      <span className="text-sm font-mono font-semibold text-foreground mt-0.5 block">
+                        {formatVersion(appInfo?.version || updateInfo?.currentVersion)}
+                      </span>
+                    </div>
+                    <div className="p-3 rounded-lg bg-surface border border-border">
+                      <span className={`text-2xs uppercase tracking-wider block ${updateInfo?.hasUpdate ? "text-success" : "text-muted-foreground"}`}>
+                        Latest Version
+                      </span>
+                      <span className={`text-sm font-mono font-bold mt-0.5 block ${updateInfo?.hasUpdate ? "text-success" : "text-foreground"}`}>
+                        {updateInfo?.latestVersion ? formatVersion(updateInfo.latestVersion) : formatVersion(appInfo?.version)}
+                      </span>
+                    </div>
                   </div>
                 </div>
 
@@ -2576,22 +2698,67 @@ export default function SettingsView({
                       <pre className="rounded-xl bg-surface-alt border border-border p-3 text-label text-foreground font-sans leading-relaxed">{updateInfo.releaseNotes}</pre>
                     )}
 
+                    {(downloading || readyToInstall || installing) && (
+                      <div className="p-3 rounded-lg bg-surface-alt border border-border space-y-2 my-3">
+                        <div className="flex items-center justify-between text-label">
+                          <span className="font-semibold text-foreground">
+                            {installing
+                              ? "Launching installer & restarting..."
+                              : readyToInstall
+                                ? "Download complete! Ready to install."
+                                : "Downloading update in app..."}
+                          </span>
+                          <span className="font-mono font-semibold text-foreground">
+                            {Math.round(updateProgress.percent || 0)}%
+                          </span>
+                        </div>
+                        <div className="h-2 w-full bg-background rounded-full overflow-hidden border border-border">
+                          <div
+                            className="h-full bg-primary rounded-full transition-all duration-200"
+                            style={{ width: `${Math.max(5, Math.min(100, updateProgress.percent || 0))}%` }}
+                          />
+                        </div>
+                        {updateProgress.downloaded > 0 && (
+                          <div className="text-2xs text-muted-foreground font-mono">
+                            {formatBytes(updateProgress.downloaded)} of{" "}
+                            {formatBytes(updateProgress.total || updateInfo.assetSize)}
+                          </div>
+                        )}
+                      </div>
+                    )}
+
                     <div className="flex items-center justify-between gap-2.5">
                       <span className="text-label text-muted-foreground">
                         {updateInfo.publishedAt
                           ? t("settings.about.released", { date: updateInfo.publishedAt })
                           : ""}
                       </span>
-                      {updateInfo.downloadUrl && (
+                      {readyToInstall ? (
+                        <button
+                          type="button"
+                          className="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-lg border-0 bg-success hover:bg-success/90 text-white text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
+                          onClick={() => void handleApplyUpdate()}
+                          disabled={installing}
+                        >
+                          {installing ? "Applying..." : "Install & Restart"}
+                        </button>
+                      ) : downloading ? (
+                        <button
+                          type="button"
+                          className="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-lg border-0 bg-primary/60 text-white/80 text-xs font-semibold cursor-not-allowed"
+                          disabled
+                        >
+                          {`Downloading... (${Math.round(updateProgress.percent || 0)}%)`}
+                        </button>
+                      ) : updateInfo.downloadUrl ? (
                         <button
                           type="button"
                           className="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-lg border-0 bg-primary hover:bg-primary-hover text-white text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
                           onClick={() => void handleDownload()}
-                          disabled={downloading}
                         >
-                          {downloading ? t("settings.about.opening") : t("settings.about.downloadUpdate")}
+                          {t("settings.about.downloadUpdate")}
                         </button>
-                      )}
+                      ) : null}
                     </div>
                   </div>
                 )}

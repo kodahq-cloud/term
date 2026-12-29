@@ -43,6 +43,14 @@ export async function resendOTP(email: string): Promise<string> {
   return callService<string>(`${AUTH}.ResendOTP`, email);
 }
 
+export async function forgotPassword(email: string): Promise<void> {
+  await callService<void>(`${AUTH}.ForgotPassword`, email);
+}
+
+export async function resetPassword(email: string, otp: string, newPassword: string): Promise<void> {
+  await callService<void>(`${AUTH}.ResetPassword`, email, otp, newPassword);
+}
+
 type NativeGoogleWindow = Window & {
   wails?: {
     googleSignIn?: (callbackId: string, serverClientId: string) => void;

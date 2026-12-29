@@ -686,3 +686,24 @@ func (s *Service) LeaveWorkspace(workspaceID, password string) error {
 	}
 	return s.store.DeleteWorkspace(workspaceID)
 }
+
+func (s *Service) UpdateWorkspace(workspaceID, name string) error {
+	_, token, err := requireSession()
+	if err != nil {
+		return err
+	}
+	conn, err := auth.SharedGRPC()
+	if err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(auth.WithAuth(context.Background(), token), 15*time.Second)
+	defer cancel()
+	_, err = kodaapiv1.NewWorkspaceServiceClient(conn).UpdateWorkspace(ctx, &kodaapiv1.UpdateWorkspaceRequest{
+		WorkspaceId: workspaceID,
+		Name:        name,
+	})
+	if err != nil {
+		return auth.CleanError(err)
+	}
+	return nil
+}

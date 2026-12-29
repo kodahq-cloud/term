@@ -41,6 +41,10 @@ func (s *Service) ListInvoices(workspaceID string, page, limit int32, product st
 	return s.client.ListInvoices(workspaceID, page, limit, product)
 }
 
+func (s *Service) ListInvoicesFiltered(workspaceID string, page, limit int32, product string, statuses []string, search string) (*InvoiceListResult, error) {
+	return s.client.ListInvoicesFiltered(workspaceID, page, limit, product, statuses, search)
+}
+
 func (s *Service) GetPlans(product string) ([]Plan, error) {
 	return s.client.GetPlans(product)
 }

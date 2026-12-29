@@ -66,3 +66,35 @@ export async function deleteCloudWorkspace(workspaceId: string, password: string
 export async function leaveCloudWorkspace(workspaceId: string, password: string): Promise<void> {
   await callService<void>(`${SYNC}.LeaveWorkspace`, workspaceId, password);
 }
+
+export async function updateCloudWorkspace(workspaceId: string, name: string): Promise<void> {
+  await callService<void>(`${SYNC}.UpdateWorkspace`, workspaceId, name);
+}
+
+export interface ResourceAccessItem {
+  resource_type: string;
+  resource_id: string;
+  has_access: boolean;
+  role: string;
+}
+
+export interface UserResourceAccessResult {
+  items: ResourceAccessItem[];
+  can_manage: boolean;
+}
+
+export async function getUserResourceAccess(
+  workspaceId: string,
+  targetUserId: string,
+  resourceType = ""
+): Promise<UserResourceAccessResult> {
+  return callService<UserResourceAccessResult>(`${SYNC}.GetUserResourceAccess`, workspaceId, targetUserId, resourceType);
+}
+
+export async function setUserResourceAccess(
+  workspaceId: string,
+  targetUserId: string,
+  items: ResourceAccessItem[]
+): Promise<ResourceAccessItem[]> {
+  return callService<ResourceAccessItem[]>(`${SYNC}.SetUserResourceAccess`, workspaceId, targetUserId, items);
+}

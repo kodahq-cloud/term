@@ -1,18 +1,37 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "../../../../core/ui";
 import appIcon from "../assets/icon.png";
-import { login, lastEmail, oauthLogin, register, resendOTP, verifyOTP } from "../auth";
+import { forgotPassword, login, lastEmail, oauthLogin, register, resendOTP, resetPassword, verifyOTP } from "../auth";
 import { useI18n } from "../i18n";
 import type { Session } from "../types";
 import RecoveryCodeModal from "./RecoveryCodeModal";
-import TopBar from "./TopBar";
-import { isMobile } from "./WindowControls";
+import { controlsOnLeft, dragStyle, isMobile, noDragStyle, TrafficLights, useWindowControls, WinControls } from "./WindowControls";
 
 interface Props {
   onSuccess: (s: Session) => void;
+  initialError?: string | null;
 }
 
-type AuthView = "login" | "register" | "otp";
+type AuthView = "login" | "register" | "otp" | "forgot";
+
+function ErrorIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="shrink-0" aria-hidden="true">
+      <circle cx="12" cy="12" r="10" />
+      <line x1="12" x2="12" y1="8" y2="12" />
+      <line x1="12" x2="12.01" y1="16" y2="16" />
+    </svg>
+  );
+}
+
+function ArrowLeftIcon() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="m12 19-7-7 7-7" />
+      <path d="M19 12H5" />
+    </svg>
+  );
+}
 
 function MailIcon() {
   return (
@@ -85,8 +104,9 @@ function GitHubLogo({ size = 20 }: { size?: number }) {
   );
 }
 
-export default function Login({ onSuccess }: Props) {
+export default function Login({ onSuccess, initialError }: Props) {
   const { t } = useI18n();
+  const ctl = useWindowControls();
   const [view, setView] = useState<AuthView>("login");
   const [name, setName] = useState("");
   const [email, setEmail] = useState(lastEmail);
@@ -95,12 +115,35 @@ export default function Login({ onSuccess }: Props) {
   const [otp, setOtp] = useState("");
   const [loading, setLoading] = useState(false);
   const [oauthLoading, setOauthLoading] = useState<"google" | "github" | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(initialError || null);
   const [info, setInfo] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (initialError) setError(initialError);
+  }, [initialError]);
   const [recoveryCode, setRecoveryCode] = useState("");
   const [showRecoveryModal, setShowRecoveryModal] = useState(false);
   const [pendingSession, setPendingSession] = useState<Session | null>(null);
+  const [forgotStep, setForgotStep] = useState<1 | 2 | 3>(1);
+  const [forgotDigits, setForgotDigits] = useState<string[]>(["", "", "", "", "", ""]);
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [forgotCooldown, setForgotCooldown] = useState(0);
+  const [forgotResending, setForgotResending] = useState(false);
+  const forgotInputsRef = useRef<(HTMLInputElement | null)[]>([]);
   const busy = loading || oauthLoading !== null;
+
+  useEffect(() => {
+    if (forgotCooldown <= 0) return;
+    const timer = setTimeout(() => setForgotCooldown((c) => c - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [forgotCooldown]);
+
+  const formatCooldown = (seconds: number) => {
+    const m = Math.floor(seconds / 60);
+    const s = seconds % 60;
+    return m > 0 ? `${m}m ${s > 0 ? `${s}s` : ""}`.trim() : `${s}s`;
+  };
 
   const submitLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -127,6 +170,9 @@ export default function Login({ onSuccess }: Props) {
     e.preventDefault();
     if (!name.trim() || !email.trim() || !password) {
       return setError(t("auth.fillAllFields"));
+    }
+    if (password.length < 6) {
+      return setError("Password must be at least 6 characters.");
     }
     setLoading(true);
     setError(null);
@@ -179,6 +225,108 @@ export default function Login({ onSuccess }: Props) {
     }
   };
 
+  const openForgotPassword = () => {
+    setError(null);
+    setInfo(null);
+    setForgotStep(1);
+    setForgotDigits(["", "", "", "", "", ""]);
+    setNewPassword("");
+    setConfirmPassword("");
+    setView("forgot");
+  };
+
+  const handleForgotSendOTP = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!email.trim()) return setError("Please enter your account email.");
+    setLoading(true);
+    setError(null);
+    setInfo(null);
+    try {
+      await forgotPassword(email.trim());
+      setInfo("Reset code has been sent to your email.");
+      setForgotCooldown(180);
+      setForgotStep(2);
+      setTimeout(() => forgotInputsRef.current[0]?.focus(), 150);
+    } catch (err) {
+      setError(typeof err === "string" ? err : (err as Error).message || "Failed to send recovery OTP.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleForgotResendOTP = async () => {
+    if (forgotCooldown > 0 || forgotResending) return;
+    setForgotResending(true);
+    setError(null);
+    try {
+      await forgotPassword(email.trim());
+      setInfo("New reset code has been sent to your email.");
+      setForgotCooldown(180);
+    } catch (err) {
+      setError(typeof err === "string" ? err : (err as Error).message || "Failed to resend recovery OTP.");
+    } finally {
+      setForgotResending(false);
+    }
+  };
+
+  const handleForgotDigitChange = (index: number, value: string) => {
+    if (!/^\d*$/.test(value)) return;
+    const next = [...forgotDigits];
+    next[index] = value.slice(-1);
+    setForgotDigits(next);
+    if (value && index < 5) forgotInputsRef.current[index + 1]?.focus();
+  };
+
+  const handleForgotDigitKeyDown = (index: number, e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "Backspace" && !forgotDigits[index] && index > 0) {
+      forgotInputsRef.current[index - 1]?.focus();
+    }
+  };
+
+  const handleForgotDigitPaste = (e: React.ClipboardEvent<HTMLInputElement>) => {
+    e.preventDefault();
+    const paste = e.clipboardData.getData("text").trim();
+    if (/^\d{6}$/.test(paste)) {
+      setForgotDigits(paste.split(""));
+      forgotInputsRef.current[5]?.focus();
+    }
+  };
+
+  const handleForgotVerifyOTP = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (forgotDigits.join("").length !== 6) {
+      return setError("Please enter all 6 digits of the OTP code.");
+    }
+    setError(null);
+    setInfo("Code accepted. Now choose your new password.");
+    setForgotStep(3);
+  };
+
+  const handleForgotResetPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newPassword || !confirmPassword) return setError("Please fill in both password fields.");
+    if (newPassword.length < 6) return setError("Password must be at least 6 characters.");
+    if (newPassword !== confirmPassword) return setError("Passwords do not match.");
+    setLoading(true);
+    setError(null);
+    try {
+      await resetPassword(email.trim(), forgotDigits.join(""), newPassword);
+      setInfo("Password has been successfully updated! Redirecting to login...");
+      setTimeout(() => {
+        setPassword("");
+        setView("login");
+        setForgotStep(1);
+        setForgotDigits(["", "", "", "", "", ""]);
+        setNewPassword("");
+        setConfirmPassword("");
+      }, 1500);
+    } catch (err) {
+      setError(typeof err === "string" ? err : (err as Error).message || "Failed to reset password. The code might have expired.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const handleOAuth = async (provider: "google" | "github") => {
     setOauthLoading(provider);
     setError(null);
@@ -202,14 +350,33 @@ export default function Login({ onSuccess }: Props) {
 
   return (
     <div className={isMobile ? "shell mobile" : "shell"}>
-      {!isMobile && <TopBar session={null} onSearch={() => {}} onLogout={() => {}} />}
-      <div className="relative flex-1 flex items-center justify-center p-4 bg-background text-foreground overflow-auto">
+      <div className="relative min-h-screen flex items-center justify-center p-4 bg-surface-alt text-foreground overflow-auto">
         <div
           className="fixed inset-0 pointer-events-none opacity-30 z-0"
           style={{ background: "radial-gradient(ellipse at center, color-mix(in srgb, var(--term-primary) 15%, transparent) 0%, var(--koda-bg) 70%)" }}
         />
+        {!isMobile && (
+          <div
+            style={dragStyle}
+            onDoubleClick={(e) => {
+              if (e.target === e.currentTarget) ctl.toggleMaximize();
+            }}
+            className={`fixed top-0 left-0 right-0 z-40 flex h-10 items-center justify-between select-none ${
+              controlsOnLeft ? "px-3" : "pl-3 pr-0"
+            }`}
+          >
+            <div className="flex items-center h-full" style={noDragStyle}>
+              {controlsOnLeft && <TrafficLights {...ctl} />}
+            </div>
+            {!controlsOnLeft && (
+              <div className="flex items-center h-full">
+                <WinControls {...ctl} />
+              </div>
+            )}
+          </div>
+        )}
         {view === "register" ? (
-          <main className="relative z-1 w-full max-w-md bg-surface border border-border rounded-xl p-8 shadow-[0_25px_50px_-12px_rgba(0,0,0,0.35)] flex flex-col gap-2">
+          <main className="relative z-1 w-full max-w-md bg-surface border border-border rounded-xl p-8 shadow-2xl shadow-black/50 flex flex-col gap-2">
             <div className="flex flex-col items-center text-center mb-6">
               <img src={appIcon} alt="Koda Term" className="size-16 rounded-2xl object-contain mb-2 shadow-[0_10px_15px_-3px_rgba(0,0,0,0.35)]" />
               <div className="text-lg leading-6 font-semibold text-foreground mb-1">
@@ -218,8 +385,13 @@ export default function Login({ onSuccess }: Props) {
               <p className="m-0 text-xs text-muted-foreground">{t("auth.createAccountSub")}</p>
             </div>
 
-            {error && <div className="rounded-lg border border-destructive/30 bg-destructive/10 text-destructive px-2.5 py-2 mb-2.5 mb-4">{error}</div>}
-            {info && <div className="rounded-lg px-3.5 py-2.5 text-xs border border-success/35 bg-success/12 text-success mb-4">{info}</div>}
+            {error && (
+              <div className="mb-4 p-3 rounded border border-destructive/30 bg-destructive/10 text-destructive text-xs flex items-center gap-2">
+                <ErrorIcon />
+                <span>{error}</span>
+              </div>
+            )}
+            {info && <div className="mb-4 p-3 rounded border border-success/35 bg-success/12 text-success text-xs">{info}</div>}
 
             <form onSubmit={submitRegister} className="flex flex-col gap-4">
               <div className="flex flex-col gap-1">
@@ -316,6 +488,165 @@ export default function Login({ onSuccess }: Props) {
               </button>
             </div>
           </main>
+        ) : view === "forgot" ? (
+        <main className="relative z-1 w-full max-w-[480px] bg-surface border border-border rounded-xl p-7 shadow-2xl shadow-black/50 flex flex-col gap-5">
+          <button
+            type="button"
+            onClick={() => { setError(null); setInfo(null); setForgotStep(1); setView("login"); }}
+            className="bg-transparent border-0 p-0 inline-flex items-center gap-1 self-start text-label font-semibold text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+          >
+            <ArrowLeftIcon />
+            <span>Back to Login</span>
+          </button>
+
+          <div className="flex flex-col items-center gap-2.5 text-center">
+            <img src={appIcon} alt="Koda Term" className="size-14 rounded-2xl object-contain shadow-lg" />
+            <div>
+              <h1 className="m-0 text-lg leading-6 text-foreground mb-0.5 font-semibold">
+                Recover your access
+              </h1>
+              <p className="m-0 text-xs text-muted-foreground">
+                Follow the steps below to reset your Koda Term password.
+              </p>
+            </div>
+          </div>
+
+          {error && (
+            <div className="p-3 rounded border border-destructive/30 bg-destructive/10 text-destructive text-xs flex items-center gap-2">
+              <ErrorIcon />
+              <span>{error}</span>
+            </div>
+          )}
+          {info && <div className="p-3 rounded border border-success/35 bg-success/12 text-success text-xs">{info}</div>}
+
+          {forgotStep === 1 && (
+            <form onSubmit={handleForgotSendOTP} className="flex flex-col gap-5">
+              <fieldset className="flex flex-col gap-3 border-0 p-0 m-0">
+                <div className="flex items-center gap-2 mb-1">
+                  <span className="flex items-center justify-center size-5 rounded-full bg-primary/20 text-primary text-2xs font-bold">1</span>
+                  <legend className="text-label uppercase tracking-wider font-semibold text-foreground">Account Identity</legend>
+                </div>
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <div className="relative flex-1 flex items-center">
+                    <span className="absolute left-3 flex items-center text-muted-foreground pointer-events-none"><MailIcon /></span>
+                    <input
+                      id="forgot-email"
+                      type="email"
+                      required
+                      autoFocus
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="developer@company.com"
+                      className="w-full h-10 py-2 pl-9 pr-3 rounded-lg border border-border bg-surface text-foreground text-ui font-mono outline-none transition-colors placeholder:text-muted-foreground/50 focus:border-ring focus:shadow-[0_0_0_1px_var(--koda-accent)]"
+                    />
+                  </div>
+                  <Button type="submit" className="h-10 px-4 rounded-lg text-label font-semibold whitespace-nowrap" disabled={loading}>
+                    {loading ? <SpinnerIcon size={16} /> : <span>Send OTP</span>}
+                  </Button>
+                </div>
+              </fieldset>
+            </form>
+          )}
+
+          {forgotStep === 2 && (
+            <form onSubmit={handleForgotVerifyOTP} className="flex flex-col gap-5">
+              <fieldset className="flex flex-col gap-3 border-0 p-0 m-0">
+                <div className="flex items-center justify-between mb-1">
+                  <div className="flex items-center gap-2">
+                    <span className="flex items-center justify-center size-5 rounded-full bg-primary/20 text-primary text-2xs font-bold">2</span>
+                    <legend className="text-label uppercase tracking-wider font-semibold text-foreground">Verification Code</legend>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => { setError(null); setForgotStep(1); }}
+                    className="bg-transparent border-0 text-primary text-label font-semibold cursor-pointer p-0 hover:underline"
+                  >
+                    Change Email
+                  </button>
+                </div>
+                <p className="m-0 text-xs text-muted-foreground">
+                  Enter the 6-digit code sent to <span className="text-foreground font-mono">{email}</span>
+                </p>
+                <div className="flex justify-between gap-2 mb-2" onPaste={handleForgotDigitPaste}>
+                  {forgotDigits.map((digit, i) => (
+                    <input
+                      key={i}
+                      ref={(el) => { forgotInputsRef.current[i] = el; }}
+                      type="text"
+                      maxLength={1}
+                      value={digit}
+                      onChange={(e) => handleForgotDigitChange(i, e.target.value)}
+                      onKeyDown={(e) => handleForgotDigitKeyDown(i, e)}
+                      className="size-12 text-center font-mono text-lg bg-surface border border-border rounded-lg text-foreground outline-none transition-colors focus:border-ring focus:shadow-[0_0_0_1px_var(--koda-accent)]"
+                    />
+                  ))}
+                </div>
+                <Button type="submit" className="w-full h-10 rounded-lg text-label font-semibold" disabled={forgotDigits.join("").length !== 6}>
+                  Verify Code
+                </Button>
+                <div className="text-center text-xs text-muted-foreground mt-1">
+                  <span>Didn&apos;t receive the code?</span>
+                  <button
+                    type="button"
+                    onClick={handleForgotResendOTP}
+                    disabled={forgotCooldown > 0 || forgotResending}
+                    className="bg-transparent border-0 text-primary font-medium ml-1 p-0 cursor-pointer hover:underline disabled:text-muted-foreground/50 disabled:no-underline disabled:cursor-not-allowed"
+                  >
+                    {forgotCooldown > 0 ? `Resend in ${formatCooldown(forgotCooldown)}` : "Resend Code"}
+                  </button>
+                </div>
+              </fieldset>
+            </form>
+          )}
+
+          {forgotStep === 3 && (
+            <form onSubmit={handleForgotResetPassword} className="flex flex-col gap-4">
+              <fieldset className="flex flex-col gap-3 border-0 p-0 m-0">
+                <div className="flex items-center gap-2 mb-0.5">
+                  <span className="flex items-center justify-center size-5 rounded-full bg-primary/20 text-primary text-2xs font-bold">3</span>
+                  <legend className="text-label uppercase tracking-wider font-semibold text-foreground">Set New Password</legend>
+                </div>
+                <div className="p-2.5 bg-primary/10 border border-primary/30 rounded-lg text-primary text-xs">
+                  Your encryption key is protected by your Recovery Code and will remain intact.
+                </div>
+                <div className="relative flex items-center">
+                  <span className="absolute left-3 flex items-center text-muted-foreground pointer-events-none"><LockIcon /></span>
+                  <input
+                    type={showPassword ? "text" : "password"}
+                    required
+                    autoFocus
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    placeholder="New password (min 6 chars)"
+                    className="w-full h-10 py-2 px-9 rounded-lg border border-border bg-surface text-foreground text-ui font-mono outline-none transition-colors placeholder:text-muted-foreground/50 focus:border-ring focus:shadow-[0_0_0_1px_var(--koda-accent)]"
+                  />
+                  <button
+                    type="button"
+                    className="absolute right-3 flex items-center justify-center bg-transparent border-0 text-muted-foreground cursor-pointer p-0 hover:text-primary"
+                    onClick={() => setShowPassword((v) => !v)}
+                    aria-label={t("auth.togglePassword")}
+                  >
+                    <EyeIcon off={showPassword} />
+                  </button>
+                </div>
+                <div className="relative flex items-center">
+                  <span className="absolute left-3 flex items-center text-muted-foreground pointer-events-none"><LockIcon /></span>
+                  <input
+                    type={showPassword ? "text" : "password"}
+                    required
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    placeholder="Confirm new password"
+                    className="w-full h-10 py-2 pl-9 pr-3 rounded-lg border border-border bg-surface text-foreground text-ui font-mono outline-none transition-colors placeholder:text-muted-foreground/50 focus:border-ring focus:shadow-[0_0_0_1px_var(--koda-accent)]"
+                  />
+                </div>
+                <Button type="submit" className="w-full h-10 rounded-lg text-label font-semibold mt-1" disabled={loading}>
+                  {loading ? <SpinnerIcon size={16} /> : <span>Update Password</span>}
+                </Button>
+              </fieldset>
+            </form>
+          )}
+        </main>
         ) : (
         <main className="relative z-1 w-full max-w-100 px-3 flex flex-col">
           {/* Brand header outside the card (matching Koda API) */}
@@ -332,9 +663,14 @@ export default function Login({ onSuccess }: Props) {
           </div>
 
           {/* Login / OTP Card */}
-          <div className="bg-surface border border-border rounded-xl p-6 shadow-[0_25px_50px_-12px_rgba(0,0,0,0.35)]">
-            {error && <div className="rounded-lg border border-destructive/30 bg-destructive/10 text-destructive px-2.5 py-2 mb-2.5 mb-4">{error}</div>}
-            {info && <div className="rounded-lg px-3.5 py-2.5 text-xs border border-success/35 bg-success/12 text-success mb-4">{info}</div>}
+          <div className="bg-surface border border-border rounded-xl p-6 shadow-2xl shadow-black/50">
+            {error && (
+              <div className="mb-4 p-3 rounded border border-destructive/30 bg-destructive/10 text-destructive text-xs flex items-center gap-2">
+                <ErrorIcon />
+                <span>{error}</span>
+              </div>
+            )}
+            {info && <div className="mb-4 p-3 rounded border border-success/35 bg-success/12 text-success text-xs">{info}</div>}
 
             {view === "otp" ? (
               <form onSubmit={submitOTP} className="flex flex-col gap-4">
@@ -392,7 +728,7 @@ export default function Login({ onSuccess }: Props) {
                       />
                     </div>
                   </div>
-                  <div className="flex flex-col gap-1">
+                  <div className="relative flex flex-col gap-1">
                     <label className="text-label leading-4 tracking-[0.02em] font-semibold text-muted-foreground" htmlFor="password">{t("auth.password")}</label>
                     <div className="relative flex items-center">
                       <span className="absolute left-3 flex items-center text-muted-foreground pointer-events-none"><LockIcon /></span>
@@ -414,6 +750,13 @@ export default function Login({ onSuccess }: Props) {
                         <EyeIcon off={showPassword} />
                       </button>
                     </div>
+                    <button
+                      type="button"
+                      onClick={openForgotPassword}
+                      className="absolute top-0 right-0 bg-transparent border-0 p-0 text-label leading-4 tracking-[0.02em] font-semibold text-primary hover:brightness-115 transition-colors cursor-pointer"
+                    >
+                      Forgot?
+                    </button>
                   </div>
 
                   <div className="flex flex-col gap-2 mt-2">

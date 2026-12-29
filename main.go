@@ -106,6 +106,9 @@ func main() {
 	authSvc.SetBrowserOpener(func(rawURL string) error {
 		return wailsApp.Browser.OpenURL(rawURL)
 	})
+	authSvc.SetEmitter(func(name string, data any) {
+		wailsApp.Event.Emit(name, data)
+	})
 	ptySvc.SetEmitter(func(name string, data any) {
 		wailsApp.Event.Emit(name, data)
 	})

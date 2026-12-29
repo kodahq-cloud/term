@@ -196,7 +196,7 @@ export const id: Record<string, string> = {
   "settings.users.verifyUpdateEmail": "Verifikasi & Perbarui Email",
   "settings.users.emailUpdated": "Alamat email berhasil diperbarui!",
   "settings.users.changePassword": "Ubah Kata Sandi",
-  "settings.users.changePasswordSub": "Pastikan akun Anda menggunakan kata sandi kuat minimal 8 karakter.",
+  "settings.users.changePasswordSub": "Pastikan akun Anda menggunakan kata sandi kuat minimal 6 karakter.",
   "settings.users.currentPassword": "Kata Sandi Saat Ini",
   "settings.users.newPassword": "Kata Sandi Baru",
   "settings.users.confirmNewPassword": "Konfirmasi Kata Sandi Baru",

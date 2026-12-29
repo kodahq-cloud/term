@@ -39,8 +39,25 @@ const (
 
 var (
 	refreshMu         sync.Mutex
+	authEmitterMu     sync.RWMutex
+	authEventEmitter  func(name string, data any)
 	ErrSessionExpired = errors.New("SESSION_EXPIRED: Your session has expired, please sign in again.")
 )
+
+func (s *Service) SetEmitter(fn func(name string, data any)) {
+	authEmitterMu.Lock()
+	authEventEmitter = fn
+	authEmitterMu.Unlock()
+}
+
+func emitAuthExpired(reason string) {
+	authEmitterMu.RLock()
+	fn := authEventEmitter
+	authEmitterMu.RUnlock()
+	if fn != nil {
+		fn("auth:expired", map[string]string{"reason": reason})
+	}
+}
 
 func isAuthError(err error) bool {
 	if err == nil {
@@ -69,6 +86,7 @@ func refreshAccessToken(staleAccessToken string) (string, error) {
 	_, currentAccess, refresh, profile, ok := loadSession()
 	if !ok {
 		clearLocalSession()
+		emitAuthExpired("missing session")
 		return "", ErrSessionExpired
 	}
 	// Another goroutine already refreshed the token while we were waiting.
@@ -77,6 +95,7 @@ func refreshAccessToken(staleAccessToken string) (string, error) {
 	}
 	if refresh == "" {
 		clearLocalSession()
+		emitAuthExpired("missing refresh token")
 		return "", ErrSessionExpired
 	}
 
@@ -95,11 +114,13 @@ func refreshAccessToken(staleAccessToken string) (string, error) {
 			return "", cleanError(rErr)
 		}
 		clearLocalSession()
+		emitAuthExpired(rErr.Error())
 		return "", ErrSessionExpired
 	}
 	tokens := rRes.GetTokens()
 	if tokens == nil || tokens.GetAccessToken() == "" {
 		clearLocalSession()
+		emitAuthExpired("empty access token")
 		return "", ErrSessionExpired
 	}
 	if err := saveSession(profile, tokens.GetAccessToken(), tokens.GetRefreshToken()); err != nil {
@@ -648,6 +669,46 @@ func (s *Service) ResendOTP(email string) (string, error) {
 		return "", cleanError(err)
 	}
 	return resp.GetMessage(), nil
+}
+
+func (s *Service) ForgotPassword(email string) error {
+	client, conn, err := dialAuth()
+	if err != nil {
+		return err
+	}
+	defer conn.Close()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+
+	_, err = client.ForgotPassword(ctx, &platformv1.ForgotPasswordRequest{
+		Email: email,
+	})
+	if err != nil {
+		return cleanError(err)
+	}
+	return nil
+}
+
+func (s *Service) ResetPassword(email, otp, newPassword string) error {
+	client, conn, err := dialAuth()
+	if err != nil {
+		return err
+	}
+	defer conn.Close()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+
+	_, err = client.ResetPassword(ctx, &platformv1.ResetPasswordRequest{
+		Email:       email,
+		Otp:         otp,
+		NewPassword: newPassword,
+	})
+	if err != nil {
+		return cleanError(err)
+	}
+	return nil
 }
 
 // RestoreSession validates the shared Koda session from the OS keychain via gRPC,

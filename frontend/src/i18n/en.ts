@@ -196,7 +196,7 @@ export const en: Record<string, string> = {
   "settings.users.verifyUpdateEmail": "Verify & Update Email",
   "settings.users.emailUpdated": "Email address updated successfully!",
   "settings.users.changePassword": "Change Password",
-  "settings.users.changePasswordSub": "Ensure your account uses a strong password of at least 8 characters.",
+  "settings.users.changePasswordSub": "Ensure your account uses a strong password of at least 6 characters.",
   "settings.users.currentPassword": "Current Password",
   "settings.users.newPassword": "New Password",
   "settings.users.confirmNewPassword": "Confirm New Password",

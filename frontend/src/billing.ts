@@ -109,12 +109,25 @@ export async function listInvoices(params?: {
   page?: number;
   limit?: number;
   product?: string;
+  statuses?: string[];
+  search?: string;
 }): Promise<InvoiceListResult> {
+  if ((params?.statuses && params.statuses.length > 0) || (params?.search && params.search.trim() !== "")) {
+    return callService<InvoiceListResult>(
+      `${BILLING}.ListInvoicesFiltered`,
+      params?.workspaceId ?? "",
+      params?.page ?? 1,
+      params?.limit ?? 10,
+      params?.product ?? "term",
+      params?.statuses ?? [],
+      params?.search?.trim() ?? "",
+    );
+  }
   return callService<InvoiceListResult>(
     `${BILLING}.ListInvoices`,
     params?.workspaceId ?? "",
     params?.page ?? 1,
-    params?.limit ?? 20,
+    params?.limit ?? 10,
     params?.product ?? "term",
   );
 }

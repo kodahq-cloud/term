@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Button,
   Dialog,
@@ -9,8 +9,17 @@ import {
   Input,
   Label,
 } from "../../../../core/ui";
-import { cancelInvoice, checkPaymentStatus, listInvoices, type InvoiceItem } from "../billing";
+import { restoreSession } from "../auth";
+import {
+  cancelInvoice,
+  checkPaymentStatus,
+  createPaymentTransaction,
+  listInvoices,
+  type InvoiceItem,
+  type PaymentTransaction,
+} from "../billing";
 import { deleteWorkspaceLocal } from "../db";
+import { QrCodeImage } from "./QrCodeImage";
 import {
   acceptInvitation,
   deleteCloudWorkspace,
@@ -31,6 +40,7 @@ import type { Session, TeamMember, Workspace, WorkspaceInvitation, WorkspaceTeam
 import { openDownloadURL } from "../update";
 import { useI18n } from "../i18n";
 import { Icon, type IconName } from "./Icon";
+import { countGrantedAccess, FolderHostAccessModal } from "./FolderHostAccessModal";
 
 function formatRoleLabel(role?: string): string {
   const r = (role || "member").toLowerCase();
@@ -81,10 +91,13 @@ export function WorkspacePage({
   const [teams, setTeams] = useState<WorkspaceTeams | null>(null);
   const [invitations, setInvitations] = useState<WorkspaceInvitation[]>([]);
   const [loading, setLoading] = useState(false);
+  const [fetchError, setFetchError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [statusMsg, setStatusMsg] = useState("");
   const [errorMsg, setErrorMsg] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
+  const [accessMember, setAccessMember] = useState<TeamMember | null>(null);
+  const [accessVersion, setAccessVersion] = useState(0);
 
   // Invite modal state
   const [showInviteModal, setShowInviteModal] = useState(false);
@@ -115,9 +128,11 @@ export function WorkspacePage({
     if (!pro && !isSynced) {
       setTeams(null);
       setInvitations([]);
+      setFetchError(null);
       return;
     }
     setLoading(true);
+    setFetchError(null);
     try {
       if (pro) {
         try {
@@ -133,8 +148,13 @@ export function WorkspacePage({
       } else {
         setTeams(null);
       }
-    } catch {
+    } catch (err) {
       setTeams(null);
+      setFetchError(
+        err instanceof Error && err.message
+          ? err.message
+          : "Failed to load team members from server. Please check your internet connection and try again."
+      );
     } finally {
       setLoading(false);
     }
@@ -195,6 +215,15 @@ export function WorkspacePage({
   const activeCount = teams ? teams.seatsUsed : allMembers.length;
   const isProExpired = pro && !!teams?.isExpired;
   const workspaceDisplayName = workspace?.name || teams?.workspaceName || "Workspace";
+
+  const expiryDate = session.user.subscription_end_at ? new Date(session.user.subscription_end_at) : null;
+  const hasValidExpiry = expiryDate && !Number.isNaN(expiryDate.getTime());
+  const formattedExpiryDate = hasValidExpiry
+    ? expiryDate.toLocaleDateString("id-ID", { day: "2-digit", month: "short", year: "numeric" })
+    : null;
+  const remainingDays = hasValidExpiry
+    ? Math.max(0, Math.ceil((expiryDate.getTime() - Date.now()) / (1000 * 60 * 60 * 24)))
+    : null;
 
   const handleInviteSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -278,71 +307,119 @@ export function WorkspacePage({
   };
 
   return (
-    <div className="px-8 py-7 max-w-180 overflow-y-auto w-full max-w-none px-7 py-6 gap-4">
-      {/* Header */}
-      <div className="flex items-center justify-between gap-4 pb-4 border-b border-border flex-wrap">
-        <div>
-          <div className="flex items-center gap-2 flex-wrap">
-            <h1 className="m-0 text-lg font-bold text-foreground">{t("ws.title")}</h1>
-            {isSynced ? (
-              <span className="inline-flex items-center gap-1.25 px-2 py-0.5 rounded-[5px] text-2xs font-bold tracking-[0.05em] uppercase bg-primary/14 text-primary border border-primary/30">
-                <span className="size-1.5 rounded-full bg-current" />
-                {t("ws.liveServerData")}
-              </span>
-            ) : (
-              <span className="inline-flex items-center gap-1.25 px-2 py-0.5 rounded-[5px] text-2xs font-bold tracking-[0.05em] uppercase bg-muted text-foreground border border-border-strong">
-                <span className="size-1.5 rounded-full bg-current" />
-                {t("ws.localData")}
-              </span>
-            )}
-            {pro && !isProExpired && (
-              <span className="inline-flex items-center gap-1.25 px-2 py-0.5 rounded-[5px] text-2xs font-bold tracking-[0.05em] uppercase bg-primary/14 text-primary border border-primary/35">
-                <Icon name="award" size={12} />
-                {t("ws.proActive")}
-              </span>
-            )}
-            {isProExpired && (
-              <span className="inline-flex items-center gap-1.25 px-2 py-0.5 rounded-[5px] text-2xs font-bold tracking-[0.05em] uppercase bg-destructive/14 text-destructive border border-destructive/35">
-                <Icon name="xCircle" size={12} />
-                {t("ws.proExpired")}
-              </span>
-            )}
-            {!pro && (
-              <span className="inline-flex items-center gap-1.25 px-2 py-0.5 rounded-[5px] text-2xs font-bold tracking-[0.05em] uppercase bg-muted text-foreground border border-border-strong">
-                <Icon name="user" size={12} />
-                {t("ws.freePlan")}
-              </span>
-            )}
+    <div className="flex-1 flex flex-col h-full bg-background overflow-hidden relative">
+      {/* Offline / Error Overlay (matching Koda API) */}
+      {fetchError && (
+        <div className="absolute inset-0 z-30 flex items-center justify-center p-6 bg-background/60 backdrop-blur-md">
+          <div className="w-full max-w-md bg-surface border border-destructive/30 rounded-2xl p-6 shadow-2xl shadow-black/60 flex flex-col items-center text-center gap-4">
+            <div className="size-16 rounded-2xl bg-destructive/15 border border-destructive/30 flex items-center justify-center text-destructive">
+              <Icon name="xCircle" size={28} />
+            </div>
+            <div className="space-y-1.5">
+              <h3 className="m-0 text-base font-bold text-foreground">
+                {/unauthorized|forbidden|permission|expired|session/i.test(fetchError)
+                  ? "Access or session error"
+                  : "Unable to connect to server"}
+              </h3>
+              <p className="m-0 text-xs text-muted-foreground max-w-sm">{fetchError}</p>
+            </div>
+            <p className="m-0 text-xs text-muted-foreground/80 border-t border-border/60 pt-3 w-full">
+              {/unauthorized|forbidden|permission|expired|session/i.test(fetchError)
+                ? "Please retry or sign in again if your session or workspace permissions changed."
+                : "Teams & Access Management requires an active server connection."}
+            </p>
+            <Button className="w-full" disabled={loading} onClick={() => void loadCloudData()}>
+              <Icon name="refresh" size={15} />
+              <span>{loading ? "Connecting..." : "Retry Online"}</span>
+            </Button>
           </div>
-          <div className="text-xs text-muted-foreground mt-1">
-            {t("ws.subtitle")}
+        </div>
+      )}
+
+      {/* Main Content */}
+      <div className={`flex-1 flex flex-col h-full overflow-hidden transition-all duration-300 ${fetchError ? "filter blur-[5px] pointer-events-none select-none opacity-30" : ""}`}>
+        {/* Fixed Header (matching Koda API) */}
+        <div className="px-6 py-5 border-b border-border flex items-center justify-between gap-4 flex-wrap shrink-0 bg-surface-alt">
+          <div>
+            <div className="flex items-center gap-2 flex-wrap">
+              <h1 className="m-0 text-base font-bold text-foreground">{t("ws.title")}</h1>
+              {isSynced ? (
+                <span className="inline-flex items-center gap-1.25 px-2 py-0.5 rounded-[5px] text-2xs font-bold tracking-[0.05em] uppercase bg-primary/14 text-primary border border-primary/30">
+                  <span className="size-1.5 rounded-full bg-current animate-pulse" />
+                  {t("ws.liveServerData")}
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1.25 px-2 py-0.5 rounded-[5px] text-2xs font-bold tracking-[0.05em] uppercase bg-muted text-foreground border border-border-strong">
+                  <span className="size-1.5 rounded-full bg-current" />
+                  {t("ws.localData")}
+                </span>
+              )}
+              {pro && !isProExpired && (
+                <span className="inline-flex items-center gap-1.25 px-2 py-0.5 rounded-[5px] text-2xs font-bold tracking-[0.05em] uppercase bg-primary/14 text-primary border border-primary/35">
+                  <Icon name="award" size={12} />
+                  {t("ws.proActive")}
+                </span>
+              )}
+              {isProExpired && (
+                <span className="inline-flex items-center gap-1.25 px-2 py-0.5 rounded-[5px] text-2xs font-bold tracking-[0.05em] uppercase bg-destructive/14 text-destructive border border-destructive/35">
+                  <Icon name="xCircle" size={12} />
+                  {t("ws.proExpired")}
+                </span>
+              )}
+              {!pro && (
+                <span className="inline-flex items-center gap-1.25 px-2 py-0.5 rounded-[5px] text-2xs font-bold tracking-[0.05em] uppercase bg-muted text-foreground border border-border-strong">
+                  <Icon name="user" size={12} />
+                  {t("ws.freePlan")}
+                </span>
+              )}
+              {pro && formattedExpiryDate && (
+                <span
+                  className={`inline-flex items-center gap-1.25 px-2 py-0.5 rounded-[5px] text-label font-medium border ${
+                    isProExpired || (remainingDays !== null && remainingDays <= 7)
+                      ? "bg-warning/10 text-warning border-warning/30"
+                      : "bg-muted text-muted-foreground border-border"
+                  }`}
+                >
+                  <span>
+                    {isProExpired
+                      ? `Expired: ${formattedExpiryDate}`
+                      : `Expires: ${formattedExpiryDate}${remainingDays !== null ? ` (${remainingDays} hari lagi)` : ""}`}
+                  </span>
+                </span>
+              )}
+            </div>
+            <div className="text-xs text-muted-foreground mt-0.5">
+              {t("ws.subtitle")}
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <Button
+              variant="secondary"
+              size="icon"
+              disabled={loading || !!busy}
+              onClick={() => void loadCloudData()}
+              title={t("ws.refreshTeams")}
+              aria-label={t("ws.refreshTeams")}
+            >
+              <Icon name="refresh" size={15} />
+            </Button>
+            <Button
+              disabled={isProExpired}
+              onClick={() => {
+                setInviteError("");
+                setInviteSuccess("");
+                setShowInviteModal(true);
+              }}
+            >
+              <Icon name="userPlus" size={15} />
+              {t("ws.inviteMember")}
+            </Button>
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
-          <Button
-            variant="secondary"
-            size="icon"
-            disabled={loading || !!busy}
-            onClick={() => void loadCloudData()}
-            title={t("ws.refreshTeams")}
-            aria-label={t("ws.refreshTeams")}
-          >
-            <Icon name="refresh" size={15} />
-          </Button>
-          <Button
-            disabled={isProExpired}
-            onClick={() => {
-              setInviteError("");
-              setInviteSuccess("");
-              setShowInviteModal(true);
-            }}
-          >
-            <Icon name="userPlus" size={15} />
-            {t("ws.inviteMember")}
-          </Button>
-        </div>
-      </div>
+        {/* Scrollable Content */}
+        <div className="flex-1 overflow-y-auto px-6 py-5 flex flex-col gap-4">
 
       {statusMsg && <div className="rounded-lg px-3.5 py-2.5 text-xs border border-success/35 bg-success/12 text-success">{statusMsg}</div>}
       {errorMsg && <div className="rounded-lg px-3.5 py-2.5 text-xs border border-destructive/40 bg-destructive/12 text-destructive">{errorMsg}</div>}
@@ -482,10 +559,28 @@ export function WorkspacePage({
                   </div>
 
                   <div>
-                    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.75 rounded-md text-label font-semibold bg-primary/12 text-primary border border-primary/30 font-mono">
-                      <Icon name="infinity" size={13} />
-                      {t("ws.allProjects")}
-                    </span>
+                    {isMemberOwner || !workspace?.id ? (
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-0.75 rounded-md text-label font-semibold bg-primary/12 text-primary border border-primary/30 font-mono">
+                        <Icon name="infinity" size={13} />
+                        All Folders &amp; Hosts
+                      </span>
+                    ) : (
+                      (() => {
+                        void accessVersion;
+                        const info = countGrantedAccess(workspace.id, m.userId || m.id);
+                        return (
+                          <button
+                            type="button"
+                            onClick={() => setAccessMember(m)}
+                            className="inline-flex items-center gap-1.5 px-2.5 py-0.75 rounded-md text-label font-semibold bg-primary/12 hover:bg-primary/20 text-primary border border-primary/30 font-mono cursor-pointer transition-colors"
+                            title="Manage Folder & Host Access"
+                          >
+                            <Icon name="folder" size={13} />
+                            <span>{info.custom ? `${info.count} Selected` : "All Folders & Hosts"}</span>
+                          </button>
+                        );
+                      })()
+                    )}
                   </div>
 
                   <div className="flex justify-center">
@@ -860,6 +955,19 @@ export function WorkspacePage({
           </form>
         )}
       </Dialog>
+
+      {workspace?.id && (
+        <FolderHostAccessModal
+          isOpen={!!accessMember}
+          onClose={() => setAccessMember(null)}
+          workspaceId={workspace.id}
+          targetMember={accessMember}
+          canManage={canManageMembers}
+          onSaved={() => setAccessVersion((v) => v + 1)}
+        />
+      )}
+        </div>
+      </div>
     </div>
   );
 }
@@ -920,63 +1028,233 @@ function formatStatusLabel(st: string): string {
   return st.charAt(0).toUpperCase() + st.slice(1).toLowerCase();
 }
 
+type TermInvoiceStatus = "paid" | "pending" | "cancelled" | "failed";
+
+const TERM_ALL_STATUSES: { value: TermInvoiceStatus; labelKey: string; dotClass: string }[] = [
+  { value: "paid", labelKey: "inv.status.paid", dotClass: "bg-success" },
+  { value: "pending", labelKey: "inv.status.pending", dotClass: "bg-warning animate-pulse" },
+  { value: "cancelled", labelKey: "inv.status.cancelled", dotClass: "bg-destructive" },
+  { value: "failed", labelKey: "inv.status.failed", dotClass: "bg-destructive" },
+];
+
 export function InvoicesPage({
   session,
   workspaceName,
   refreshKey = 0,
   onOpenUpgrade,
+  onUserUpdated,
 }: {
   session: Session;
   workspaceName?: string;
   refreshKey?: number;
   onOpenUpgrade?: () => void;
+  onUserUpdated?: (user: Session["user"]) => void;
 }) {
   const { t } = useI18n();
   const pro = isProActive(session.user);
+  const subEndMs = session.user.subscription_end_at ? Date.parse(session.user.subscription_end_at) : NaN;
+  const planLower = (session.user.plan ?? "").trim().toLowerCase();
+  const proExpired =
+    !Number.isNaN(subEndMs) &&
+    subEndMs <= Date.now() &&
+    (planLower === "pro" || planLower === "team" || planLower === "enterprise");
+
   const [items, setItems] = useState<InvoiceItem[]>([]);
+  const [total, setTotal] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState("all");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [selectedStatuses, setSelectedStatuses] = useState<TermInvoiceStatus[]>([]);
+  const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(10);
+
+  // Detail & payment flow (matches koda-api InvoicesView)
   const [detail, setDetail] = useState<InvoiceItem | null>(null);
+  const [paymentTx, setPaymentTx] = useState<PaymentTransaction | null>(null);
+  const [loadingPayment, setLoadingPayment] = useState(false);
   const [detailBusy, setDetailBusy] = useState(false);
-  const [detailMsg, setDetailMsg] = useState("");
+  const [cancellingId, setCancellingId] = useState<string | null>(null);
+  const [copiedVA, setCopiedVA] = useState(false);
+  const [detailMsg, setDetailMsg] = useState<{ type: "success" | "error"; text: string } | null>(null);
+
+  const dropdownRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
+        setIsDropdownOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(search.trim());
+      setPage(1);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [search]);
+
+  const syncCurrentUser = useCallback(async () => {
+    try {
+      const fresh = await restoreSession();
+      if (fresh?.user && onUserUpdated) {
+        onUserUpdated(fresh.user);
+      }
+    } catch {
+      // ignore silently
+    }
+  }, [onUserUpdated]);
 
   const load = useCallback(async () => {
     setLoading(true);
     setError("");
+    const statusesToSend =
+      selectedStatuses.length === 0 || selectedStatuses.length === TERM_ALL_STATUSES.length
+        ? []
+        : selectedStatuses;
     try {
-      const res = await listInvoices({ product: "term", page: 1, limit: 100 });
-      setItems(Array.isArray(res?.invoices) ? res.invoices : []);
+      const res = await listInvoices({
+        product: "term",
+        page,
+        limit,
+        statuses: statusesToSend,
+        search: debouncedSearch,
+      });
+      const list = Array.isArray(res?.invoices) ? res.invoices : [];
+      setItems(list);
+      const resTotal = res?.total ?? list.length;
+      setTotal(resTotal);
+      setTotalPages(Math.max(1, res?.totalPages ?? Math.ceil(resTotal / limit)));
+      if (!pro && list.some((inv) => (inv.status || "").toLowerCase() === "paid")) {
+        void syncCurrentUser();
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
+      setItems([]);
+      setTotal(0);
+      setTotalPages(1);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [page, limit, selectedStatuses, debouncedSearch, pro, syncCurrentUser]);
 
   useEffect(() => {
     void load();
   }, [load, refreshKey]);
 
-  const filtered = items.filter((inv) => {
-    if (statusFilter !== "all" && inv.status.toLowerCase() !== statusFilter) return false;
-    const q = search.trim().toLowerCase();
-    if (q && !inv.id.toLowerCase().includes(q) && !(inv.paymentMethod || "").toLowerCase().includes(q)) {
-      return false;
-    }
-    return true;
-  });
+  const handleOpenInvoice = async (inv: InvoiceItem) => {
+    setDetail(inv);
+    setPaymentTx(null);
+    setDetailMsg(null);
+    setCopiedVA(false);
 
-  const total = filtered.length;
-  const totalPages = Math.max(1, Math.ceil(total / limit));
+    if ((inv.status || "").toLowerCase() === "pending") {
+      const defaultMethod = inv.paymentMethod || "BC";
+      setLoadingPayment(true);
+      try {
+        const tx = await createPaymentTransaction(inv.id, defaultMethod);
+        if (tx && tx.statusCode === "00") {
+          setPaymentTx(tx);
+        }
+      } catch {
+        // fallback to paymentUrl if available
+      } finally {
+        setLoadingPayment(false);
+      }
+    }
+  };
+
+  const handleCopyVA = (va: string) => {
+    navigator.clipboard.writeText(va);
+    setCopiedVA(true);
+    setTimeout(() => setCopiedVA(false), 2500);
+  };
+
+  const handleCheckStatus = async () => {
+    if (!detail?.id) return;
+    setDetailBusy(true);
+    setDetailMsg(null);
+    try {
+      const res = await checkPaymentStatus(detail.id);
+      if (res?.isPaid) {
+        setDetailMsg({ type: "success", text: t("upg.paymentSuccess") !== "upg.paymentSuccess" ? t("upg.paymentSuccess") : "Payment confirmed and subscription updated!" });
+        setDetail((prev) => (prev ? { ...prev, status: "paid" } : null));
+        void load();
+        await syncCurrentUser();
+      } else {
+        setDetailMsg({
+          type: "error",
+          text: res?.statusMessage || `Payment status: ${res?.status || "pending"}`,
+        });
+      }
+    } catch (e) {
+      setDetailMsg({ type: "error", text: e instanceof Error ? e.message : String(e) });
+    } finally {
+      setDetailBusy(false);
+    }
+  };
+
+  const handleCancelInvoice = async (invoiceId: string) => {
+    if (!invoiceId || cancellingId) return;
+    setCancellingId(invoiceId);
+    setDetailMsg(null);
+    try {
+      await cancelInvoice(invoiceId);
+      setItems((prev) => prev.map((inv) => (inv.id === invoiceId ? { ...inv, status: "cancelled" } : inv)));
+      if (detail?.id === invoiceId) {
+        setDetail((prev) => (prev ? { ...prev, status: "cancelled" } : null));
+        setPaymentTx(null);
+      }
+      await load();
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      if (detail?.id === invoiceId) {
+        setDetailMsg({ type: "error", text: msg });
+      } else {
+        setError(msg);
+      }
+    } finally {
+      setCancellingId(null);
+    }
+  };
+
+  const handleToggleStatus = (status: TermInvoiceStatus) => {
+    setSelectedStatuses((prev) => (prev.includes(status) ? prev.filter((s) => s !== status) : [...prev, status]));
+    setPage(1);
+  };
+
+  const handleToggleSelectAll = () => {
+    if (selectedStatuses.length === TERM_ALL_STATUSES.length) {
+      setSelectedStatuses([]);
+    } else {
+      setSelectedStatuses(TERM_ALL_STATUSES.map((s) => s.value));
+    }
+    setPage(1);
+  };
+
+  const isAllChecked = selectedStatuses.length === TERM_ALL_STATUSES.length;
+  const isPartiallyChecked = selectedStatuses.length > 0 && selectedStatuses.length < TERM_ALL_STATUSES.length;
+
+  const getDropdownButtonLabel = () => {
+    if (selectedStatuses.length === 0 || selectedStatuses.length === TERM_ALL_STATUSES.length) {
+      return `${t("inv.filterByStatus")}: ${t("inv.status.all")}`;
+    }
+    if (selectedStatuses.length === 1) {
+      const match = TERM_ALL_STATUSES.find((s) => s.value === selectedStatuses[0]);
+      return `${t("inv.filterByStatus")}: ${match ? t(match.labelKey) : selectedStatuses[0]}`;
+    }
+    return `${t("inv.filterByStatus")} (${selectedStatuses.length})`;
+  };
+
   const safePage = Math.min(page, totalPages);
-  const startIdx = (safePage - 1) * limit;
-  const pageItems = filtered.slice(startIdx, startIdx + limit);
-  const showingFrom = total === 0 ? 0 : startIdx + 1;
-  const showingTo = Math.min(total, startIdx + pageItems.length);
+  const showingFrom = total === 0 ? 0 : (safePage - 1) * limit + 1;
+  const showingTo = Math.min(total, safePage * limit);
 
   const invStatusClass = (status: string) => {
     const s = status.toLowerCase();
@@ -986,7 +1264,7 @@ export function InvoicesPage({
   };
 
   return (
-    <div className="px-8 py-7 max-w-180 overflow-y-auto w-full max-w-none px-7 py-6 gap-4.5">
+    <div className="px-8 py-7 overflow-y-auto w-full max-w-none flex flex-col gap-4.5">
       {/* Header */}
       <div className="flex items-center justify-between gap-4 pb-3.5 border-b border-border">
         <div>
@@ -997,67 +1275,139 @@ export function InvoicesPage({
               : t("inv.subtitle")}
           </div>
         </div>
-        <Button variant="secondary" disabled={loading} onClick={() => void load()}>
+        <Button
+          variant="secondary"
+          disabled={loading}
+          onClick={() => {
+            void load();
+            void syncCurrentUser();
+          }}
+        >
           <Icon name="refresh" size={14} /> {loading ? t("common.loading") : t("common.refresh")}
         </Button>
       </div>
 
-      {/* Plan status banner */}
-      <div className="flex items-center justify-between gap-4 px-5 py-4.5 rounded-xl border border-border bg-surface">
+      {/* Plan status banner (matches koda-api InvoicesView) */}
+      <div className="flex items-center justify-between gap-4 px-5 py-4.5 rounded-xl border border-border bg-surface flex-wrap">
         <div className="flex flex-col gap-1.5">
           <div className="flex items-center gap-2.5">
-            <span className={`inline-flex items-center px-2.5 py-0.75 rounded-full text-label font-bold tracking-[0.04em] border ${pro ? "bg-primary/20 text-primary border-primary/35" : "bg-muted text-foreground border-border-strong"}`}>
-              {pro ? t("inv.proPlan") : t("inv.freePlan")}
+            <span
+              className={`inline-flex items-center px-2.5 py-0.75 rounded-full text-label font-bold tracking-[0.04em] border ${
+                pro
+                  ? "bg-primary/20 text-primary border-primary/35"
+                  : proExpired
+                    ? "bg-destructive/15 text-destructive border-destructive/35"
+                    : "bg-muted text-foreground border-border-strong"
+              }`}
+            >
+              {pro
+                ? t("inv.proPlan")
+                : proExpired
+                  ? t("settings.users.planProExpired")
+                  : t("inv.freePlan")}
             </span>
-            {pro && session.user.subscription_end_at && (
+            {session.user.subscription_end_at && (
               <span className="text-xs text-foreground">
-                {t("inv.validUntil", { date: formatDateSlash(session.user.subscription_end_at) })}
+                {proExpired ? "Expired on " : ""}
+                {pro
+                  ? t("inv.validUntil", { date: formatDateSlash(session.user.subscription_end_at) })
+                  : formatDateSlash(session.user.subscription_end_at)}
               </span>
             )}
           </div>
           <div className="text-xs text-muted-foreground">
-            {pro ? t("inv.proDesc") : t("inv.freeDesc")}
+            {pro
+              ? t("inv.proDesc")
+              : proExpired
+                ? t("settings.users.proExpiredDesc")
+                : t("inv.freeDesc")}
           </div>
         </div>
-        <Button
-          onClick={() => onOpenUpgrade?.()}
-        >
-          {pro ? t("settings.users.extendPro") : t("settings.users.upgradeToPro")}
+        <Button onClick={() => onOpenUpgrade?.()}>
+          {pro
+            ? t("settings.users.extendPro")
+            : proExpired
+              ? t("settings.users.renewPro")
+              : t("settings.users.upgradeToPro")}
         </Button>
       </div>
 
-      {/* Search & Status filter bar */}
-      <div className="flex items-center gap-3">
-        <div className="flex-1 flex items-center gap-2 h-9 px-3 rounded-lg border border-border bg-surface text-muted-foreground">
+      {/* Search & Multi-Select Status Filter bar */}
+      <div className="flex items-center gap-3 flex-wrap">
+        <div className="flex-1 min-w-[220px] flex items-center gap-2 h-9 px-3 rounded-lg border border-border bg-surface text-muted-foreground">
           <Icon name="search" size={15} />
           <input
             className="flex-1 bg-transparent border-0 outline-none text-foreground text-xs p-0 focus:border-0 focus:shadow-none"
             type="text"
             value={search}
-            onChange={(e) => {
-              setSearch(e.target.value);
-              setPage(1);
-            }}
+            onChange={(e) => setSearch(e.target.value)}
             placeholder={t("inv.searchPlaceholder")}
           />
+          {search && (
+            <button
+              type="button"
+              onClick={() => setSearch("")}
+              className="bg-transparent border-0 p-0 text-muted-foreground hover:text-foreground cursor-pointer"
+            >
+              <Icon name="x" size={14} />
+            </button>
+          )}
         </div>
-        <label className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-border bg-surface text-foreground text-xs whitespace-nowrap">
-          <span>{t("inv.filterByStatus")}</span>
-          <select
-            className="bg-transparent border-0 outline-none text-foreground text-xs font-semibold cursor-pointer p-0 pr-5 focus:border-0 focus:shadow-none"
-            value={statusFilter}
-            onChange={(e) => {
-              setStatusFilter(e.target.value);
-              setPage(1);
-            }}
+
+        <div className="relative shrink-0" ref={dropdownRef}>
+          <button
+            type="button"
+            onClick={() => setIsDropdownOpen((prev) => !prev)}
+            className={`inline-flex items-center gap-2 h-9 px-3 rounded-lg border text-xs font-medium cursor-pointer transition-colors ${
+              isPartiallyChecked
+                ? "bg-primary/10 border-primary/40 text-primary"
+                : "bg-surface border-border text-foreground hover:bg-hover"
+            }`}
           >
-            <option value="all">{t("inv.status.all")}</option>
-            <option value="paid">{t("inv.status.paid")}</option>
-            <option value="pending">{t("inv.status.pending")}</option>
-            <option value="expired">{t("inv.status.expired")}</option>
-            <option value="cancelled">{t("inv.status.cancelled")}</option>
-          </select>
-        </label>
+            <span>{getDropdownButtonLabel()}</span>
+            {isPartiallyChecked && <span className="size-1.5 rounded-full bg-primary shrink-0" />}
+            <Icon name="chevronRight" size={12} />
+          </button>
+
+          {isDropdownOpen && (
+            <div className="absolute right-0 mt-1.5 w-52 bg-elevated border border-border rounded-xl shadow-xl z-30 py-2 divide-y divide-border">
+              <div className="px-3 pb-2 flex items-center justify-between">
+                <span className="text-label font-semibold text-muted-foreground uppercase tracking-wider">
+                  {t("inv.filterByStatus")}
+                </span>
+                <button
+                  type="button"
+                  onClick={handleToggleSelectAll}
+                  className="bg-transparent border-0 p-0 text-label font-medium text-primary hover:underline cursor-pointer"
+                >
+                  {isAllChecked ? "Deselect All" : "Select All"}
+                </button>
+              </div>
+              <div className="py-1.5 px-1 space-y-0.5">
+                {TERM_ALL_STATUSES.map((st) => {
+                  const checked = selectedStatuses.includes(st.value);
+                  return (
+                    <label
+                      key={st.value}
+                      className="flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg hover:bg-hover cursor-pointer text-xs select-none"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() => handleToggleStatus(st.value)}
+                        className="size-3.5 rounded border-border accent-primary cursor-pointer"
+                      />
+                      <span className={`size-2 rounded-full ${st.dotClass} shrink-0`} />
+                      <span className="flex-1 text-foreground font-medium capitalize">
+                        {t(st.labelKey) !== st.labelKey ? t(st.labelKey) : st.value}
+                      </span>
+                    </label>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </div>
       </div>
 
       {error && (
@@ -1085,22 +1435,34 @@ export function InvoicesPage({
                 <tr>
                   <td colSpan={8} className="text-center text-muted-foreground px-4 py-7 border-b border-border">{t("inv.loading")}</td>
                 </tr>
-              ) : pageItems.length === 0 ? (
+              ) : items.length === 0 ? (
                 <tr>
                   <td colSpan={8} className="text-center text-muted-foreground px-4 py-7 border-b border-border">{t("inv.empty")}</td>
                 </tr>
               ) : (
-                pageItems.map((inv) => {
+                items.map((inv) => {
                   const totalAmt = inv.amount > 0 ? inv.amount : inv.price;
                   const typeLabel = inv.type
                     ? inv.type.charAt(0).toUpperCase() + inv.type.slice(1).toLowerCase()
                     : "-";
+                  const isPending = inv.status.toLowerCase() === "pending";
                   return (
-                    <tr key={inv.id}>
+                    <tr
+                      key={inv.id}
+                      onClick={() => void handleOpenInvoice(inv)}
+                      className="hover:bg-hover/40 cursor-pointer transition-colors"
+                    >
                       <td className="px-4 py-3.5 border-b border-border align-middle whitespace-nowrap font-mono text-xs font-semibold text-foreground">{inv.id}</td>
                       <td className="px-4 py-3.5 border-b border-border align-middle whitespace-nowrap text-muted-foreground text-xs">{formatInvoiceDateTime(inv.createdAt)}</td>
                       <td className="px-4 py-3.5 border-b border-border align-middle whitespace-nowrap font-semibold text-foreground">{typeLabel}</td>
-                      <td className="px-4 py-3.5 border-b border-border align-middle whitespace-nowrap text-muted-foreground text-xs">{formatPlanLabel(inv)}</td>
+                      <td className="px-4 py-3.5 border-b border-border align-middle whitespace-nowrap text-muted-foreground text-xs">
+                        <div>{formatPlanLabel(inv)}</div>
+                        {inv.voucherCode && (
+                          <div className="text-2xs text-success font-mono mt-0.5">
+                            {t("inv.voucher")}: {inv.voucherCode}
+                          </div>
+                        )}
+                      </td>
                       <td className="px-4 py-3.5 border-b border-border align-middle whitespace-nowrap font-mono font-semibold text-foreground">{formatIDR(totalAmt)}</td>
                       <td className="px-4 py-3.5 border-b border-border align-middle whitespace-nowrap font-semibold text-foreground">{inv.paymentMethod || "-"}</td>
                       <td className="px-4 py-3.5 border-b border-border align-middle whitespace-nowrap">
@@ -1112,14 +1474,33 @@ export function InvoicesPage({
                         </span>
                       </td>
                       <td className="px-4 py-3.5 border-b border-border align-middle whitespace-nowrap text-right">
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="text-primary hover:text-primary"
-                          onClick={() => setDetail(inv)}
-                        >
-                          {t("inv.viewDetails")} <Icon name="chevronRight" size={12} />
-                        </Button>
+                        <div className="inline-flex items-center justify-end gap-1.5">
+                          {isPending && (
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className="text-destructive hover:text-destructive"
+                              disabled={cancellingId === inv.id}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                void handleCancelInvoice(inv.id);
+                              }}
+                            >
+                              {cancellingId === inv.id ? "..." : t("common.cancel")}
+                            </Button>
+                          )}
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="text-primary hover:text-primary"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              void handleOpenInvoice(inv);
+                            }}
+                          >
+                            {isPending ? t("inv.payNow") : t("inv.viewDetails")} <Icon name="chevronRight" size={12} />
+                          </Button>
+                        </div>
                       </td>
                     </tr>
                   );
@@ -1129,7 +1510,7 @@ export function InvoicesPage({
           </table>
         </div>
 
-        {/* Pagination footer */}
+        {/* Pagination footer (5 / 10 / 20 / 50) */}
         <div className="flex items-center justify-between gap-3 px-4 py-3 text-xs text-muted-foreground flex-wrap">
           <div className="flex items-center gap-3.5">
             <span>
@@ -1145,6 +1526,7 @@ export function InvoicesPage({
                   setPage(1);
                 }}
               >
+                <option value={5}>5</option>
                 <option value={10}>10</option>
                 <option value={20}>20</option>
                 <option value={50}>50</option>
@@ -1152,37 +1534,49 @@ export function InvoicesPage({
             </label>
           </div>
           <div className="flex items-center gap-1">
-            <Button variant="secondary" size="icon" className="size-7" disabled={safePage <= 1} onClick={() => setPage(1)} title={t("inv.firstPage")}>
+            <Button variant="secondary" size="icon" className="size-7" disabled={safePage <= 1 || loading} onClick={() => setPage(1)} title={t("inv.firstPage")}>
               «
             </Button>
-            <Button variant="secondary" size="icon" className="size-7" disabled={safePage <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))} title={t("inv.prevPage")}>
+            <Button variant="secondary" size="icon" className="size-7" disabled={safePage <= 1 || loading} onClick={() => setPage((p) => Math.max(1, p - 1))} title={t("inv.prevPage")}>
               ‹
             </Button>
             <span className="h-7 px-2.5 inline-flex items-center rounded-md border border-border bg-elevated text-foreground text-label font-mono">
               {t("inv.pageOf", { page: safePage, total: totalPages })}
             </span>
-            <Button variant="secondary" size="icon" className="size-7" disabled={safePage >= totalPages} onClick={() => setPage((p) => Math.min(totalPages, p + 1))} title={t("inv.nextPage")}>
+            <Button variant="secondary" size="icon" className="size-7" disabled={safePage >= totalPages || loading} onClick={() => setPage((p) => Math.min(totalPages, p + 1))} title={t("inv.nextPage")}>
               ›
             </Button>
-            <Button variant="secondary" size="icon" className="size-7" disabled={safePage >= totalPages} onClick={() => setPage(totalPages)} title={t("inv.lastPage")}>
+            <Button variant="secondary" size="icon" className="size-7" disabled={safePage >= totalPages || loading} onClick={() => setPage(totalPages)} title={t("inv.lastPage")}>
               »
             </Button>
           </div>
         </div>
       </div>
 
-      {/* Invoice detail modal */}
-      <Dialog open={Boolean(detail)} onClose={() => { setDetail(null); setDetailMsg(""); }} className="max-w-130" ariaLabel={t("inv.detailTitle")}>
+      {/* Invoice detail & payment modal */}
+      <Dialog open={Boolean(detail)} onClose={() => { setDetail(null); setPaymentTx(null); setDetailMsg(null); }} className="max-w-160" ariaLabel={t("inv.detailTitle")}>
         {detail && (
           <>
             <DialogHeader>
               <DialogTitle>{t("inv.detailTitle")}</DialogTitle>
-              <Button variant="ghost" size="icon" onClick={() => setDetail(null)} aria-label={t("common.close")}>
+              <Button variant="ghost" size="icon" onClick={() => { setDetail(null); setPaymentTx(null); setDetailMsg(null); }} aria-label={t("common.close")}>
                 <Icon name="x" size={16} />
               </Button>
             </DialogHeader>
-            <DialogBody className="space-y-3">
-              <div className="grid grid-cols-2 gap-3 text-xs">
+            <DialogBody className="space-y-4">
+              {detailMsg && (
+                <div
+                  className={`rounded-[10px] border px-3.5 py-2.5 text-xs ${
+                    detailMsg.type === "success"
+                      ? "border-success/35 bg-success/12 text-success"
+                      : "border-destructive/40 bg-destructive/12 text-destructive"
+                  }`}
+                >
+                  {detailMsg.text}
+                </div>
+              )}
+
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs p-3.5 rounded-xl border border-border bg-surface-alt">
                 <div className="flex flex-col gap-0.5">
                   <span className="text-label text-muted-foreground">{t("inv.col.id")}</span>
                   <span className="font-mono text-foreground break-all">{detail.id}</span>
@@ -1197,6 +1591,10 @@ export function InvoicesPage({
                   </span>
                 </div>
                 <div className="flex flex-col gap-0.5">
+                  <span className="text-label text-muted-foreground">{t("inv.col.amount")}</span>
+                  <span className="font-mono font-bold text-primary">{formatIDR(detail.amount > 0 ? detail.amount : detail.price)}</span>
+                </div>
+                <div className="flex flex-col gap-0.5">
                   <span className="text-label text-muted-foreground">{t("inv.col.type")}</span>
                   <span className="text-foreground capitalize">{detail.type || "-"}</span>
                 </div>
@@ -1205,20 +1603,8 @@ export function InvoicesPage({
                   <span className="text-foreground">{formatPlanLabel(detail)}</span>
                 </div>
                 <div className="flex flex-col gap-0.5">
-                  <span className="text-label text-muted-foreground">{t("inv.col.amount")}</span>
-                  <span className="font-mono text-foreground">{formatIDR(detail.amount > 0 ? detail.amount : detail.price)}</span>
-                </div>
-                <div className="flex flex-col gap-0.5">
                   <span className="text-label text-muted-foreground">{t("inv.col.paymentMethod")}</span>
                   <span className="text-foreground">{detail.paymentMethod || "-"}</span>
-                </div>
-                <div className="flex flex-col gap-0.5">
-                  <span className="text-label text-muted-foreground">{t("inv.period")}</span>
-                  <span className="text-foreground">
-                    {detail.periodStart && detail.periodEnd
-                      ? `${formatDateSlash(detail.periodStart)} – ${formatDateSlash(detail.periodEnd)}`
-                      : "-"}
-                  </span>
                 </div>
                 <div className="flex flex-col gap-0.5">
                   <span className="text-label text-muted-foreground">{t("inv.createdAt")}</span>
@@ -1233,78 +1619,86 @@ export function InvoicesPage({
                 {detail.voucherCode && (
                   <div className="flex flex-col gap-0.5">
                     <span className="text-label text-muted-foreground">{t("inv.voucher")}</span>
-                    <span className="font-mono text-foreground">{detail.voucherCode}</span>
+                    <span className="font-mono text-success">{detail.voucherCode}</span>
                   </div>
                 )}
               </div>
-              {detailMsg && (
-                <div className="rounded-[10px] border border-destructive/40 bg-destructive/12 text-destructive px-3.5 py-2.5 text-xs">{detailMsg}</div>
+
+              {detail.status.toLowerCase() === "pending" && (
+                <div className="p-4 rounded-xl border border-border bg-surface-alt space-y-3.5">
+                  {loadingPayment ? (
+                    <div className="py-6 text-center text-xs text-muted-foreground">
+                      {t("inv.loading")}
+                    </div>
+                  ) : (
+                    <>
+                      {paymentTx?.vaNumber && (
+                        <div className="space-y-1.5">
+                          <span className="text-label font-semibold text-foreground uppercase tracking-wider block">
+                            Virtual Account Number
+                          </span>
+                          <div className="flex items-center justify-between p-3.5 rounded-xl bg-background border border-primary/40">
+                            <span className="text-lg font-mono font-black text-foreground tracking-wider">
+                              {paymentTx.vaNumber}
+                            </span>
+                            <Button size="sm" onClick={() => handleCopyVA(paymentTx.vaNumber)}>
+                              {copiedVA ? "Copied!" : "Copy"}
+                            </Button>
+                          </div>
+                        </div>
+                      )}
+
+                      {paymentTx?.qrString && (
+                        <div className="space-y-2 text-center p-3.5 rounded-xl bg-background border border-border">
+                          <span className="block text-label font-semibold text-foreground uppercase tracking-wider">
+                            Scan QRIS to Pay
+                          </span>
+                          <QrCodeImage qrString={paymentTx.qrString} />
+                        </div>
+                      )}
+
+                      {(paymentTx?.paymentUrl || detail.paymentUrl) && (
+                        <Button
+                          variant="secondary"
+                          className="w-full"
+                          onClick={() => void openDownloadURL("", paymentTx?.paymentUrl || detail.paymentUrl)}
+                        >
+                          {t("inv.payNow")}
+                        </Button>
+                      )}
+                    </>
+                  )}
+                </div>
               )}
             </DialogBody>
             <DialogFooter>
-              <Button
-                variant="secondary"
-                onClick={() => {
-                  setDetail(null);
-                  setDetailMsg("");
-                }}
-              >
-                {t("common.close")}
-              </Button>
               {detail.status.toLowerCase() === "pending" && (
                 <>
                   <Button
                     variant="secondary"
-                    disabled={detailBusy}
-                    onClick={async () => {
-                      setDetailBusy(true);
-                      setDetailMsg("");
-                      try {
-                        await cancelInvoice(detail.id);
-                        setDetail(null);
-                        await load();
-                      } catch (e) {
-                        setDetailMsg(e instanceof Error ? e.message : String(e));
-                      } finally {
-                        setDetailBusy(false);
-                      }
-                    }}
+                    disabled={cancellingId === detail.id}
+                    onClick={() => void handleCancelInvoice(detail.id)}
                   >
                     {t("upg.cancelInvoice") !== "upg.cancelInvoice" ? t("upg.cancelInvoice") : "Cancel Invoice"}
                   </Button>
                   <Button
                     variant="secondary"
                     disabled={detailBusy}
-                    onClick={async () => {
-                      setDetailBusy(true);
-                      setDetailMsg("");
-                      try {
-                        const res = await checkPaymentStatus(detail.id);
-                        if (res?.isPaid) {
-                          setDetail(null);
-                          await load();
-                        } else {
-                          setDetailMsg(res?.statusMessage || `Status: ${res?.status || "pending"}`);
-                        }
-                      } catch (e) {
-                        setDetailMsg(e instanceof Error ? e.message : String(e));
-                      } finally {
-                        setDetailBusy(false);
-                      }
-                    }}
+                    onClick={() => void handleCheckStatus()}
                   >
                     {t("upg.checkStatus") !== "upg.checkStatus" ? t("upg.checkStatus") : "Check Status"}
                   </Button>
                 </>
               )}
-              {detail.status === "pending" && detail.paymentUrl && (
-                <Button
-                  variant="success"
-                  onClick={() => void openDownloadURL("", detail.paymentUrl)}
-                >
-                  {t("inv.payNow")}
-                </Button>
-              )}
+              <Button
+                onClick={() => {
+                  setDetail(null);
+                  setPaymentTx(null);
+                  setDetailMsg(null);
+                }}
+              >
+                {t("common.close")}
+              </Button>
             </DialogFooter>
           </>
         )}

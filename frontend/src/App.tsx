@@ -37,6 +37,7 @@ const AUTO_FOCUS_PULL_COOLDOWN_MS = 60_000;
 
 export default function App() {
   const { setLanguage } = useI18n();
+  const [authNoticeMsg, setAuthNoticeMsg] = useState<string | null>(null);
   const [session, setSession] = useState<Session | null | undefined>(undefined); // undefined = restoring
   const [nav, setNav] = useState<Nav>("hosts");
   const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
@@ -65,11 +66,19 @@ export default function App() {
     const onForceLogout = () => {
       setSettingsOpen(false);
       setUpgradeOpen(false);
+      setAuthNoticeMsg("Session has expired or is invalid. Please log in again.");
       setSession(null);
     };
+    let offAuthExpired: (() => void) | undefined;
+    try {
+      offAuthExpired = Events.On("auth:expired", onForceLogout);
+    } catch {
+      // ignore outside wails runtime
+    }
     window.addEventListener(UPDATE_PREFS_EVENT, onPrefsChanged);
     window.addEventListener(FORCE_LOGOUT_EVENT, onForceLogout);
     return () => {
+      offAuthExpired?.();
       window.removeEventListener(UPDATE_PREFS_EVENT, onPrefsChanged);
       window.removeEventListener(FORCE_LOGOUT_EVENT, onForceLogout);
     };
@@ -261,6 +270,7 @@ export default function App() {
   }, []);
 
   const startSession = async (s: Session) => {
+    setAuthNoticeMsg(null);
     setSession(s);
     if (!localStorage.getItem(LANGUAGE_STORAGE_KEY)) {
       const userLang = normalizeLanguage(s.user.language);
@@ -296,7 +306,7 @@ export default function App() {
   if (session === undefined) return <div className="flex flex-col h-full" />;
 
   if (!session) {
-    return <Login onSuccess={startSession} />;
+    return <Login onSuccess={startSession} initialError={authNoticeMsg} />;
   }
 
   const active = workspaces.find((w) => w.id === activeWs);
@@ -356,7 +366,14 @@ export default function App() {
               workspace={active}
               workspaceCount={workspaces.length}
               session={session}
-              onRename={async (n) => { await renameWorkspace(activeWs, n).catch(console.error); await refreshWorkspaces(); }}
+              onRename={async (n) => {
+                await renameWorkspace(activeWs, n).catch(console.error);
+                if (active?.isSynced) {
+                  const { updateCloudWorkspace } = await import("./sync");
+                  await updateCloudWorkspace(activeWs, n).catch(console.error);
+                }
+                await refreshWorkspaces();
+              }}
               onRefreshWorkspaces={refreshWorkspaces}
               onSelectWorkspace={(id) => setActiveWs(id)}
               onWorkspaceRemoved={async () => {
@@ -373,6 +390,7 @@ export default function App() {
               workspaceName={active?.name}
               refreshKey={invoiceRefreshKey}
               onOpenUpgrade={() => setUpgradeOpen(true)}
+              onUserUpdated={(user) => setSession((prev) => (prev ? { ...prev, user } : prev))}
             />
           )}
           {nav === "help" && <HelpPage />}
