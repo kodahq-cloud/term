@@ -1,12 +1,12 @@
 {
 	"fixed": {
-		"file_version": "0.1.6",
-		"product_version": "0.1.6"
+		"file_version": "0.1.7",
+		"product_version": "0.1.7"
 	},
 	"info": {
 		"0409": {
-			"FileVersion": "0.1.6",
-			"ProductVersion": "0.1.6",
+			"FileVersion": "0.1.7",
+			"ProductVersion": "0.1.7",
 			"CompanyName": "Koda",
 			"FileDescription": "Koda Term - fast, minimal SSH terminal client",
 			"LegalCopyright": "(c) 2026, Triyana Suryapraja Sukmana",
