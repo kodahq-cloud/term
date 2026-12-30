@@ -213,11 +213,8 @@ func grpcEndpointConfig() grpcendpoint.Config {
 		primaryAddr = defaultGRPCAddr
 	}
 	return grpcendpoint.Config{
-		PrimaryAddr:        primaryAddr,
-		PrimaryUseTLS:      parseEnvBool("GRPC_USE_TLS", false),
-		FallbackAddr:       strings.TrimSpace(os.Getenv("GRPC_SERVER_ADDR_FALLBACK")),
-		FallbackUseTLS:     parseEnvBool("GRPC_USE_TLS_FALLBACK", true),
-		FallbackServerName: strings.TrimSpace(os.Getenv("GRPC_TLS_SERVER_NAME_FALLBACK")),
+		PrimaryAddr:   primaryAddr,
+		PrimaryUseTLS: parseEnvBool("GRPC_USE_TLS", false),
 		DialOptions: []grpc.DialOption{
 			grpc.WithChainUnaryInterceptor(func(
 				ctx context.Context,
@@ -242,10 +239,7 @@ var (
 )
 
 func getGRPCManagerLocked(cfg grpcendpoint.Config) (*grpcendpoint.Manager, string, error) {
-	key := fmt.Sprintf("%s|%v|%s|%v|%s",
-		cfg.PrimaryAddr, cfg.PrimaryUseTLS,
-		cfg.FallbackAddr, cfg.FallbackUseTLS, cfg.FallbackServerName,
-	)
+	key := fmt.Sprintf("%s|%v", cfg.PrimaryAddr, cfg.PrimaryUseTLS)
 	if sharedGRPCManager != nil && sharedGRPCCfgKey == key {
 		return sharedGRPCManager, key, nil
 	}
