@@ -568,21 +568,72 @@ jobs:
             bin/koda-term-${{ needs.prepare-version.outputs.version }}-macos.dmg
           if-no-files-found: error
 
-  upload-r2:
+  sign-linux:
     needs:
       - prepare-version
-      - typecheck
       - build-linux
-      - build-windows
-      - build-macos
     if: needs.prepare-version.outputs.is_main == 'true'
     runs-on: ubuntu-24.04
     steps:
-      - name: Download all build artifacts
+      - name: Download Linux artifacts
         uses: actions/download-artifact@v8.0.2
         with:
-          path: dist-release
-          merge-multiple: true
+          name: linux-artifacts
+          path: dist-linux
+
+      - name: Sign Linux Packages (GPG)
+        env:
+          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+          GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+        run: |
+          if [ -z "$GPG_PRIVATE_KEY" ]; then
+            echo "Skipping Linux GPG signing: GPG_PRIVATE_KEY secret is not set."
+            exit 0
+          fi
+
+          GNUPGHOME=$(mktemp -d /tmp/gnupg-XXXXXX)
+          chmod 700 "$GNUPGHOME"
+          export GNUPGHOME
+          trap 'rm -rf "$GNUPGHOME"' EXIT
+
+          if [ -n "$GPG_PASSPHRASE" ]; then
+            printf '%s' "$GPG_PRIVATE_KEY" | gpg --batch --yes --pinentry-mode loopback --passphrase "$GPG_PASSPHRASE" --import
+            sign_file() {
+              gpg --batch --yes --armor --detach-sign --pinentry-mode loopback --passphrase "$GPG_PASSPHRASE" --output "$1.asc" "$1"
+            }
+          else
+            printf '%s' "$GPG_PRIVATE_KEY" | gpg --batch --yes --import
+            sign_file() {
+              gpg --batch --yes --armor --detach-sign --output "$1.asc" "$1"
+            }
+          fi
+
+          for pkg in dist-linux/*.deb dist-linux/*.rpm dist-linux/*.AppImage dist-linux/*.appimage; do
+            [ -f "$pkg" ] || continue
+            echo "GPG signing $pkg..."
+            sign_file "$pkg"
+            gpg --verify "$pkg.asc" "$pkg"
+          done
+
+      - name: Upload Signed Linux Artifacts
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: linux-artifacts-signed
+          path: dist-linux/*
+          if-no-files-found: error
+
+  sign-windows:
+    needs:
+      - prepare-version
+      - build-windows
+    if: needs.prepare-version.outputs.is_main == 'true'
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Download Windows artifacts
+        uses: actions/download-artifact@v8.0.2
+        with:
+          name: windows-artifacts
+          path: dist-windows
 
       - name: Sign Windows Installers
         env:
@@ -605,7 +656,7 @@ jobs:
           trap 'rm -f "$PFX_FILE"' EXIT
           printf '%s' "$WINDOWS_PFX_BASE64" | base64 -d > "$PFX_FILE"
 
-          for exe in dist-release/*.exe; do
+          for exe in dist-windows/*.exe; do
             [ -f "$exe" ] || continue
             echo "Signing $exe..."
             osslsigncode sign \
@@ -619,12 +670,71 @@ jobs:
             mv "${exe}.signed" "$exe"
           done
 
+      - name: Upload Signed Windows Artifacts
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: windows-artifacts-signed
+          path: dist-windows/*
+          if-no-files-found: error
+
+  upload-r2:
+    needs:
+      - prepare-version
+      - typecheck
+      - sign-linux
+      - sign-windows
+      - build-macos
+    if: needs.prepare-version.outputs.is_main == 'true'
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Download signed Linux artifacts
+        uses: actions/download-artifact@v8.0.2
+        with:
+          name: linux-artifacts-signed
+          path: dist-release
+
+      - name: Download signed Windows artifacts
+        uses: actions/download-artifact@v8.0.2
+        with:
+          name: windows-artifacts-signed
+          path: dist-release
+
+      - name: Download macOS artifacts
+        uses: actions/download-artifact@v8.0.2
+        with:
+          name: macos-artifacts
+          path: dist-release
+
       - name: Generate SHA256 Checksums
         run: |
           cd dist-release
-          find . -maxdepth 1 -type f ! -name 'checksums.txt' -exec sha256sum {} + > checksums.txt
+          find . -maxdepth 1 -type f ! -name 'checksums.txt' ! -name '*.asc' -exec sha256sum {} + > checksums.txt
           ls -lh
           cat checksums.txt
+
+      - name: Sign Checksums (GPG)
+        env:
+          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+          GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+        run: |
+          if [ -z "$GPG_PRIVATE_KEY" ]; then
+            echo "Skipping checksums GPG signing: GPG_PRIVATE_KEY secret is not set."
+            exit 0
+          fi
+
+          GNUPGHOME=$(mktemp -d /tmp/gnupg-XXXXXX)
+          chmod 700 "$GNUPGHOME"
+          export GNUPGHOME
+          trap 'rm -rf "$GNUPGHOME"' EXIT
+
+          if [ -n "$GPG_PASSPHRASE" ]; then
+            printf '%s' "$GPG_PRIVATE_KEY" | gpg --batch --yes --pinentry-mode loopback --passphrase "$GPG_PASSPHRASE" --import
+            gpg --batch --yes --armor --detach-sign --pinentry-mode loopback --passphrase "$GPG_PASSPHRASE" --output dist-release/checksums.txt.asc dist-release/checksums.txt
+          else
+            printf '%s' "$GPG_PRIVATE_KEY" | gpg --batch --yes --import
+            gpg --batch --yes --armor --detach-sign --output dist-release/checksums.txt.asc dist-release/checksums.txt
+          fi
+          gpg --verify dist-release/checksums.txt.asc dist-release/checksums.txt
 
       - name: Upload to S3-compatible storage (Cloudflare R2)
         env:
