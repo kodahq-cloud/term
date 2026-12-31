@@ -391,10 +391,10 @@ jobs:
           fi
           echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
 
-      - name: Install NSIS
+      - name: Install NSIS & Linux binding dependencies
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq --no-install-recommends nsis
+          sudo apt-get install -y -qq --no-install-recommends nsis libglib2.0-dev libgtk-4-dev libwebkitgtk-6.0-dev pkg-config
 
       - name: Set up Bun
         uses: oven-sh/setup-bun@v2
