@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { Icon } from "./Icon";
 import { Button, Dialog, DialogBody, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "../../../../core/ui";
 import {
   applyUpdate,
@@ -153,7 +154,7 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({ isOpen, updateInfo, on
       <DialogHeader className="px-6 py-4">
         <div className="flex items-center gap-3">
           <div className="p-2 rounded-xl bg-primary/15 border border-primary/30 text-primary flex items-center justify-center">
-            <span className="material-symbols-outlined text-xl">auto_awesome</span>
+            <Icon name="sparkles" size={20} />
           </div>
           <div>
             <div className="flex items-center gap-2">
@@ -169,7 +170,7 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({ isOpen, updateInfo, on
         </div>
         {!isDownloading && !isInstalling && (
           <Button variant="ghost" size="icon" onClick={onClose} aria-label="Close">
-            <span className="material-symbols-outlined text-lg">close</span>
+            <Icon name="x" size={18} />
           </Button>
         )}
       </DialogHeader>
@@ -191,7 +192,7 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({ isOpen, updateInfo, on
               </span>
               <p className="text-sm font-bold text-success font-mono m-0 mt-0.5 flex items-center gap-1.5">
                 {latestVersionLabel}
-                <span className="material-symbols-outlined text-base">check_circle</span>
+                <Icon name="checkCircle" size={16} />
               </p>
             </div>
           </div>
@@ -235,7 +236,7 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({ isOpen, updateInfo, on
           {/* Error message */}
           {errorMsg && (
             <div className="flex items-start gap-2.5 p-3 rounded-xl bg-destructive/12 border border-destructive/30 text-destructive text-label">
-              <span className="material-symbols-outlined text-base text-destructive shrink-0 mt-0.5">error</span>
+              <Icon name="alertCircle" size={16} className="text-destructive mt-0.5" />
               <div className="space-y-1">
                 <span className="font-semibold text-destructive">Update Error</span>
                 <p className="text-muted-foreground text-2xs m-0">{errorMsg}</p>
@@ -255,7 +256,7 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({ isOpen, updateInfo, on
           {/* Platform note */}
           {!isDownloading && !isReadyToInstall && (
             <div className="flex items-start gap-2.5 p-3 rounded-xl bg-background border border-border text-foreground">
-              <span className="material-symbols-outlined text-base text-primary shrink-0 mt-0.5">verified_user</span>
+              <Icon name="shield" size={16} className="text-primary mt-0.5" />
               <div className="text-label leading-relaxed">
                 <span className="font-semibold text-foreground">
                   {getPlatformLabel(updateInfo.platformOS)}

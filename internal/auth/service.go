@@ -888,9 +888,9 @@ func runOAuthPKCE(client platformv1.AuthServiceClient, provider string) (code, v
 			return
 		}
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		actionHTML := `<div class="hint">You can close this tab and return to the Koda Term app.</div>`
+		actionHTML := `<button type="button" class="btn" onclick="closeAndOpen()">Close &amp; Open Koda Term</button><div id="fallback" class="fallback">You can close this tab manually and return to the Koda Term app.</div>`
 		if runtime.GOOS == "android" {
-			actionHTML = `<a class="btn" href="intent://callback#Intent;package=cloud.kodahq.term;end">Return to Koda Term</a>`
+			actionHTML = `<a class="btn" href="intent://callback#Intent;package=cloud.kodahq.term;end" onclick="setTimeout(function(){window.close();},300)">Close &amp; Open Koda Term</a>`
 		}
 		_, _ = fmt.Fprintf(w, `<!DOCTYPE html>
 <html lang="en">
@@ -905,7 +905,9 @@ func runOAuthPKCE(client platformv1.AuthServiceClient, provider string) (code, v
   h1 { margin: 0 0 10px; font-size: 20px; font-weight: 700; color: #f8fafc; }
   p { margin: 0; font-size: 14px; line-height: 1.6; color: #94a3b8; }
   .hint { margin-top: 14px; padding: 10px 14px; border-radius: 10px; background: rgba(59,130,246,0.1); border: 1px solid rgba(59,130,246,0.25); color: #93c5fd; font-size: 13px; font-weight: 500; }
-  .btn { display: inline-block; margin-top: 16px; padding: 12px 20px; border-radius: 10px; background: #1B91FF; color: #fff; text-decoration: none; font-size: 13px; font-weight: 600; }
+  .btn { display: inline-block; margin-top: 18px; padding: 11px 22px; border: 0; border-radius: 10px; background: #1B91FF; color: #fff; text-decoration: none; font-size: 13px; font-weight: 600; cursor: pointer; transition: background 0.15s ease; }
+  .btn:hover { background: #1577d6; }
+  .fallback { display: none; margin-top: 12px; font-size: 12px; color: #94a3b8; }
 </style>
 </head>
 <body>
@@ -915,6 +917,16 @@ func runOAuthPKCE(client platformv1.AuthServiceClient, provider string) (code, v
     <p>Your account has been authenticated. You can close this tab and return to Koda Term.</p>
     %s
   </div>
+  <script>
+    function closeAndOpen() {
+      window.open('', '_self');
+      window.close();
+      setTimeout(function () {
+        var el = document.getElementById('fallback');
+        if (el) el.style.display = 'block';
+      }, 250);
+    }
+  </script>
 </body>
 </html>`, actionHTML)
 		resCh <- cbResult{code: c}

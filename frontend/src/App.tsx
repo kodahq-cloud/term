@@ -149,6 +149,53 @@ export default function App() {
     return () => window.removeEventListener("keydown", h);
   }, [session]);
 
+  const ensureDefaultWorkspaceForUser = useCallback(async (user?: Session["user"] | null) => {
+    const first = user?.name?.trim().split(/\s+/)[0] || "My";
+    const defaultName = `${first}'s Workspace`;
+
+    // For Pro users, sync with the server first to confirm whether any
+    // workspaces already exist remotely before creating a local default.
+    if (user && isProActive(user)) {
+      let synced: Workspace[];
+      try {
+        synced = await syncWorkspaces();
+      } catch (err) {
+        console.warn("syncWorkspaces failed before default workspace check:", err);
+        await refreshWorkspaces();
+        return;
+      }
+      if (synced.some((w) => w.isSynced)) {
+        await refreshWorkspaces();
+        return;
+      }
+      if (synced.length === 0) {
+        await insertWorkspace({ id: "default", name: defaultName }).catch(console.error);
+        await refreshWorkspaces();
+        return;
+      }
+      const def = synced.find((w) => w.id === "default");
+      if (def && def.name === "Personal") {
+        await renameWorkspace("default", defaultName).catch(console.error);
+        await refreshWorkspaces();
+      }
+      return;
+    }
+
+    // Local / Free users: create or rename the default workspace locally.
+    const ws = await listWorkspaces();
+    if (ws.length === 0) {
+      const w = { id: "default", name: defaultName };
+      await insertWorkspace(w).catch(console.error);
+      await refreshWorkspaces();
+      return;
+    }
+    const def = ws.find((w) => w.id === "default");
+    if (def && def.name === "Personal") {
+      await renameWorkspace("default", defaultName).catch(console.error);
+      await refreshWorkspaces();
+    }
+  }, [refreshWorkspaces]);
+
   useEffect(() => {
     restoreSession().then((restored) => {
       setSession(restored);
@@ -156,8 +203,11 @@ export default function App() {
         const userLang = normalizeLanguage(restored?.user?.language);
         if (userLang) setLanguage(userLang);
       }
+      if (restored?.user) {
+        ensureDefaultWorkspaceForUser(restored.user).catch(console.error);
+      }
     });
-  }, [setLanguage]);
+  }, [setLanguage, ensureDefaultWorkspaceForUser]);
 
   // Auto-sync for active Pro sessions:
   // 1. Initial sync + pull on startup/login
@@ -276,14 +326,8 @@ export default function App() {
       const userLang = normalizeLanguage(s.user.language);
       if (userLang) setLanguage(userLang);
     }
-    // First sign-in: name the untouched default workspace after the user.
-    const first = s.user.name.split(" ")[0];
-    const ws = await listWorkspaces();
-    const def = ws.find((w) => w.id === "default");
-    if (def && def.name === "Personal" && first) {
-      await renameWorkspace("default", `${first}'s Workspace`).catch(console.error);
-      await refreshWorkspaces();
-    }
+    // First sign-in: ensure the default workspace is created/named after the user.
+    await ensureDefaultWorkspaceForUser(s.user).catch(console.error);
     if (!isProActive(s.user) && !localStorage.getItem(PLAN_PROMPT_SEEN_KEY)) {
       setUpgradeOpen(true);
     }

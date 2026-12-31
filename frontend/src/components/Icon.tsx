@@ -1,67 +1,136 @@
-const PATHS = {
-  server: "M3 4h18v7H3z M3 13h18v7H3z M7 7.5h.01 M7 16.5h.01",
-  building: "M5 21V4l9-2v19 M14 9h5v12 M3 21h18 M8 7h2 M8 11h2 M8 15h2",
-  receipt: "M6 3h12v18l-3-2-3 2-3-2-3 2z M9 8h6 M9 12h6",
-  folder: "M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z",
-  plus: "M12 5v14 M5 12h14",
-  chevronRight: "M9 6l6 6-6 6",
-  chevronDown: "M6 9l6 6 6-6",
-  search: "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14z M20 20l-4-4",
-  unfold: "M8 9l4-4 4 4 M8 15l4 4 4-4",
-  trash: "M4 7h16 M9 7V4h6v3 M6 7l1 13h10l1-13",
-  edit: "M4 20h4L19 9l-4-4L4 16z",
-  split: "M3 5h18v14H3z M12 5v14",
-  splitH: "M3 5h18v14H3z M3 12h18",
-  sftp: "M12 3v12 M7 10l5 5 5-5 M4 20h16",
-  logout: "M9 4H5v16h4 M16 8l4 4-4 4 M20 12H9",
-  user: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M4 21a8 8 0 0 1 16 0",
-  bolt: "M13 2L4 14h7l-1 8 9-12h-7z",
-  x: "M6 6l12 12 M18 6L6 18",
-  terminal: "M4 5h16v14H4z M8 10l3 2-3 2 M13 15h3",
-  key: "M15 7a4 4 0 1 1-3.4 6.1L7 17.7V20H4.5v-2.5L9.1 12.9A4 4 0 0 1 15 7z M16.5 8.5h.01",
-  portfwd: "M4 7h12 M13 4l3 3-3 3 M20 17H8 M11 14l-3 3 3 3",
-  braces: "M8 4a2 2 0 0 0-2 2v4a2 2 0 0 1-2 2 2 2 0 0 1 2 2v4a2 2 0 0 0 2 2 M16 4a2 2 0 0 1 2 2v4a2 2 0 0 0 2 2 2 2 0 0 0-2 2v4a2 2 0 0 1-2 2",
-  fingerprint: "M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4 M14 13.12c0 2.38 0 6.38-1 8.88 M17.29 21.02c.12-.6.43-2.3.5-3.02 M2 12a10 10 0 0 1 18-6 M2 16h.01 M21.8 16c.2-2 .131-5.354 0-6 M5 19.5C5.5 18 6 15 6 12a6 6 0 0 1 .34-2 M8.65 22c.21-.66.45-1.32.57-2 M9 6.8a6 6 0 0 1 9 5.2v2",
-  download: "M12 3v12 M7 10l5 5 5-5 M5 21h14",
-  play: "M7 5l12 7-12 7z",
-  stop: "M6 6h12v12H6z",
-  lock: "M5 11h14v10H5z M8 11V8a4 4 0 0 1 8 0v3",
-  eye: "M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z",
-  eyeOff: "M3 3l18 18 M10.6 10.6a2 2 0 0 0 2.8 2.8 M9.9 5.2A9.7 9.7 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3.1 4.1 M6.2 6.2A17 17 0 0 0 2 12s3.5 7 10 7a9.7 9.7 0 0 0 5.1-1.4",
-  copy: "M9 9h10v10H9z M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1",
-  upload: "M12 16V4 M7 9l5-5 5 5 M4 20h16",
-  help: "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3 M12 17h.01",
-  info: "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z M12 16v-4 M12 8h.01",
-  refresh: "M21 12a9 9 0 1 1-2.64-6.36L21 8 M21 3v5h-5",
-  users: "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2 M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M22 21v-2a4 4 0 0 0-3-3.87 M16 3.13a4 4 0 0 1 0 7.75",
-  userPlus: "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2 M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M19 8v6 M16 11h6",
-  userMinus: "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2 M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M22 11h-6",
-  shield: "M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z M9 12l2 2 4-4",
-  award: "M12 15a6 6 0 1 0 0-12 6 6 0 0 0 0 12z M8.21 13.89L7 23l5-3 5 3-1.21-9.12",
-  infinity: "M18.178 8c5.096 0 5.096 8 0 8-5.095 0-7.133-8-12.739-8-4.585 0-4.585 8 0 8 5.606 0 7.644-8 12.74-8z",
-  xCircle: "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z M15 9l-6 6 M9 9l6 6",
-  send: "M22 2L11 13 M22 2l-7 20-4-9-9-4 20-7z",
-  cloud: "M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z",
-  settings: "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z",
-} as const;
+import type { IconType } from "react-icons";
+import {
+  LuServer,
+  LuBuilding2,
+  LuReceipt,
+  LuFolder,
+  LuPlus,
+  LuChevronRight,
+  LuChevronDown,
+  LuSearch,
+  LuChevronsUpDown,
+  LuTrash2,
+  LuPencil,
+  LuColumns2,
+  LuRows2,
+  LuDownload,
+  LuLogOut,
+  LuUser,
+  LuZap,
+  LuX,
+  LuTerminal,
+  LuKeyRound,
+  LuArrowLeftRight,
+  LuBraces,
+  LuFingerprint,
+  LuPlay,
+  LuSquare,
+  LuLock,
+  LuEye,
+  LuEyeOff,
+  LuCopy,
+  LuUpload,
+  LuCircleHelp,
+  LuInfo,
+  LuRefreshCw,
+  LuUsers,
+  LuUserPlus,
+  LuUserMinus,
+  LuShieldCheck,
+  LuAward,
+  LuInfinity,
+  LuCircleX,
+  LuSend,
+  LuCloud,
+  LuSettings,
+  LuPalette,
+  LuMonitorSmartphone,
+  LuLaptop,
+  LuMonitor,
+  LuSmartphone,
+  LuPackage,
+  LuSparkles,
+  LuLoaderCircle,
+  LuCircleCheck,
+  LuCircleAlert,
+  LuBadgeCheck,
+} from "react-icons/lu";
 
-export type IconName = keyof typeof PATHS;
+const ICONS = {
+  server: LuServer,
+  building: LuBuilding2,
+  receipt: LuReceipt,
+  folder: LuFolder,
+  plus: LuPlus,
+  chevronRight: LuChevronRight,
+  chevronDown: LuChevronDown,
+  search: LuSearch,
+  unfold: LuChevronsUpDown,
+  trash: LuTrash2,
+  edit: LuPencil,
+  split: LuColumns2,
+  splitH: LuRows2,
+  sftp: LuDownload,
+  logout: LuLogOut,
+  user: LuUser,
+  bolt: LuZap,
+  x: LuX,
+  terminal: LuTerminal,
+  key: LuKeyRound,
+  portfwd: LuArrowLeftRight,
+  braces: LuBraces,
+  fingerprint: LuFingerprint,
+  download: LuDownload,
+  play: LuPlay,
+  stop: LuSquare,
+  lock: LuLock,
+  eye: LuEye,
+  eyeOff: LuEyeOff,
+  copy: LuCopy,
+  upload: LuUpload,
+  help: LuCircleHelp,
+  info: LuInfo,
+  refresh: LuRefreshCw,
+  users: LuUsers,
+  userPlus: LuUserPlus,
+  userMinus: LuUserMinus,
+  shield: LuShieldCheck,
+  award: LuAward,
+  infinity: LuInfinity,
+  xCircle: LuCircleX,
+  send: LuSend,
+  cloud: LuCloud,
+  settings: LuSettings,
+  palette: LuPalette,
+  devices: LuMonitorSmartphone,
+  laptop: LuLaptop,
+  monitor: LuMonitor,
+  smartphone: LuSmartphone,
+  package: LuPackage,
+  sparkles: LuSparkles,
+  loader: LuLoaderCircle,
+  checkCircle: LuCircleCheck,
+  alertCircle: LuCircleAlert,
+  badgeCheck: LuBadgeCheck,
+} as const satisfies Record<string, IconType>;
 
-export function Icon({ name, size = 16 }: { name: IconName; size?: number }) {
+export type IconName = keyof typeof ICONS;
+
+export function Icon({
+  name,
+  size = 16,
+  className = "",
+}: {
+  name: IconName;
+  size?: number;
+  className?: string;
+}) {
+  const Component = ICONS[name];
   return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      strokeLinecap="round"
-      strokeLinejoin="round"
+    <Component
+      size={size}
       aria-hidden="true"
-      className="shrink-0"
-    >
-      <path d={PATHS[name]} />
-    </svg>
+      className={className ? `shrink-0 ${className}` : "shrink-0"}
+    />
   );
 }

@@ -40,7 +40,7 @@ import {
 import { isProActive } from "../sync";
 import { SUPPORTED_LANGUAGES, useI18n, type Language } from "../i18n";
 import { TERMINAL_THEMES, type TerminalTheme } from "../themes";
-import { Button } from "../../../../core/ui";
+import { Button, Dialog, DialogBody, DialogFooter, DialogHeader, DialogTitle } from "../../../../core/ui";
 import { applyKodaTheme, getStoredKodaTheme, type KodaThemeId } from "../../../../core/ui/theme";
 import { ThemePicker } from "../../../../core/ui/ThemePicker";
 import type { User, Workspace } from "../types";
@@ -199,6 +199,10 @@ export default function SettingsView({
   const [sessionsError, setSessionsError] = useState("");
   const [revokingId, setRevokingId] = useState<string | null>(null);
   const [revokingAll, setRevokingAll] = useState(false);
+  const [pendingSessionConfirm, setPendingSessionConfirm] = useState<{
+    type: "single" | "all";
+    sessionId?: string;
+  } | null>(null);
   const [toast, setToast] = useState<{ type: "success" | "error"; message: string } | null>(null);
 
   const showToast = useCallback((type: "success" | "error", message: string) => {
@@ -253,6 +257,37 @@ export default function SettingsView({
   const [recoveryBusy, setRecoveryBusy] = useState(false);
   const [recoveryMessage, setRecoveryMessage] = useState<StatusMessage | null>(null);
   const [recoveryCopied, setRecoveryCopied] = useState(false);
+  const [recoveryDownloading, setRecoveryDownloading] = useState(false);
+  const [recoveryDownloaded, setRecoveryDownloaded] = useState(false);
+
+  const handleDownloadRecoveryCode = async () => {
+    if (!recoveryCode || recoveryDownloading) return;
+    setRecoveryDownloading(true);
+    const content =
+      `Koda Term Recovery Code\n` +
+      `Account: ${user?.email || ""}\n` +
+      `Recovery Code: ${recoveryCode}\n\n` +
+      `Keep this code in a safe place. It is required to unlock your encrypted workspaces on a new device.\n`;
+    try {
+      const targetPath = await Dialogs.SaveFile({
+        Title: "Save Recovery Code",
+        Filename: "koda_recovery_code.txt",
+        CanCreateDirectories: true,
+        Filters: [{ DisplayName: "Text Files (*.txt)", Pattern: "*.txt" }],
+      });
+      if (!targetPath) return;
+      await writeExportFile(targetPath, content);
+      setRecoveryDownloaded(true);
+      window.setTimeout(() => setRecoveryDownloaded(false), 2000);
+    } catch (err) {
+      setRecoveryMessage({
+        type: "error",
+        text: err instanceof Error ? err.message : "Failed to save recovery code file",
+      });
+    } finally {
+      setRecoveryDownloading(false);
+    }
+  };
 
   // Export state
   const [exportScope, setExportScope] = useState<"current" | "all">("current");
@@ -695,35 +730,43 @@ export default function SettingsView({
     }
   }, [tab, fetchSessions]);
 
-  const handleRevokeSession = async (sessionID: string) => {
-    if (!window.confirm(t("settings.sessions.confirmSignOut") || "Are you sure you want to sign out this session?")) {
-      return;
-    }
-    setRevokingId(sessionID);
-    setSessionsError("");
-    try {
-      await revokeSession(sessionID);
-      await fetchSessions();
-      showToast("success", "Session signed out.");
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      setSessionsError(msg);
-      showToast("error", msg || "Failed to sign out session.");
-    } finally {
-      setRevokingId(null);
-    }
+  const handleRevokeSession = (sessionID: string) => {
+    setPendingSessionConfirm({ type: "single", sessionId: sessionID });
   };
 
-  const handleRevokeAllOther = async () => {
-    if (!window.confirm(t("settings.sessions.confirmSignOutAll") || "Are you sure you want to sign out all other devices?")) {
+  const handleRevokeAllOther = () => {
+    setPendingSessionConfirm({ type: "all" });
+  };
+
+  const handleConfirmSessionSignOut = async () => {
+    const action = pendingSessionConfirm;
+    if (!action) return;
+
+    if (action.type === "single" && action.sessionId) {
+      setRevokingId(action.sessionId);
+      setSessionsError("");
+      try {
+        await revokeSession(action.sessionId);
+        await fetchSessions();
+        showToast("success", "Session signed out.");
+        setPendingSessionConfirm(null);
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        setSessionsError(msg);
+        showToast("error", msg || "Failed to sign out session.");
+      } finally {
+        setRevokingId(null);
+      }
       return;
     }
+
     setRevokingAll(true);
     setSessionsError("");
     try {
       await revokeAllOtherSessions();
       await fetchSessions();
       showToast("success", "Signed out all other devices.");
+      setPendingSessionConfirm(null);
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       setSessionsError(msg);
@@ -858,7 +901,7 @@ export default function SettingsView({
         >
           <div className="flex items-center gap-2.5">
             <div className="p-1.5 rounded-lg bg-primary/15 border border-primary/30 text-primary flex items-center justify-center">
-              <span className="material-symbols-outlined text-base">settings</span>
+              <Icon name="settings" size={16} />
             </div>
             <div>
               <h2 className="text-sm font-semibold text-foreground m-0 flex items-center gap-2">
@@ -879,7 +922,7 @@ export default function SettingsView({
               aria-label={t("settings.close")}
               className="p-1.5 rounded-lg border-0 bg-transparent text-muted-foreground hover:text-white hover:bg-hover transition-colors cursor-pointer flex items-center justify-center"
             >
-              <span className="material-symbols-outlined text-base">close</span>
+              <Icon name="x" size={16} />
             </button>
           </div>
         </div>
@@ -895,7 +938,7 @@ export default function SettingsView({
               }`}
               onClick={() => setTab("themes")}
             >
-              <span className="material-symbols-outlined text-base">palette</span>
+              <Icon name="palette" size={16} />
               <span>{t("settings.tab.appearance")}</span>
             </button>
             <button
@@ -908,7 +951,7 @@ export default function SettingsView({
               onClick={() => setTab("sessions")}
             >
               <span className="flex items-center gap-2.5">
-                <span className="material-symbols-outlined text-base">devices</span>
+                <Icon name="devices" size={16} />
                 <span>{t("settings.tab.sessions")}</span>
               </span>
               {sessions.length > 0 && (
@@ -932,7 +975,7 @@ export default function SettingsView({
               }`}
               onClick={() => setTab("users")}
             >
-              <span className="material-symbols-outlined text-base">person</span>
+              <Icon name="user" size={16} />
               <span>{t("settings.tab.users")}</span>
             </button>
             <button
@@ -944,7 +987,7 @@ export default function SettingsView({
               }`}
               onClick={() => setTab("export")}
             >
-              <span className="material-symbols-outlined text-base">inventory_2</span>
+              <Icon name="package" size={16} />
               <span>{t("settings.tab.export")}</span>
             </button>
             <button
@@ -957,7 +1000,7 @@ export default function SettingsView({
               onClick={() => setTab("about")}
             >
               <span className="flex items-center gap-2.5">
-                <span className="material-symbols-outlined text-base">info</span>
+                <Icon name="info" size={16} />
                 <span>Version</span>
               </span>
               {updateInfo?.hasUpdate && (
@@ -983,7 +1026,7 @@ export default function SettingsView({
             {tab !== "about" && updateInfo?.hasUpdate && (
               <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-success/10 border border-success/30 px-3.5 py-2.5">
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <span className="material-symbols-outlined text-base text-success shrink-0">auto_awesome</span>
+                  <Icon name="sparkles" size={16} className="text-success" />
                   <div className="min-w-0">
                     <p className="m-0 text-xs font-semibold text-success truncate">
                       Update Available: {formatVersion(updateInfo.latestVersion)}
@@ -1111,7 +1154,7 @@ export default function SettingsView({
                       onClick={() => void fetchSessions()}
                       disabled={loadingSessions}
                     >
-                      <span className={`material-symbols-outlined text-sm ${loadingSessions ? "animate-spin" : ""}`}>refresh</span>
+                      <Icon name="refresh" size={14} className={loadingSessions ? "animate-spin" : ""} />
                       <span>{loadingSessions ? t("common.refreshing") : t("common.refresh")}</span>
                     </button>
                     {sessions.some((s) => !s.is_current) && (
@@ -1121,7 +1164,7 @@ export default function SettingsView({
                         onClick={() => void handleRevokeAllOther()}
                         disabled={revokingAll}
                       >
-                        <span className="material-symbols-outlined text-sm">logout</span>
+                        <Icon name="logout" size={14} />
                         <span>{revokingAll ? t("settings.sessions.signingOut") : t("settings.sessions.signOutAll")}</span>
                       </button>
                     )}
@@ -1192,11 +1235,11 @@ export default function SettingsView({
                     {sessions.map((sess) => {
                       const busy = revokingId === sess.id;
                       const deviceLower = (sess.device_name || "").toLowerCase();
-                      let deviceIcon = "computer";
+                      let deviceIcon: "monitor" | "laptop" | "terminal" | "smartphone" = "monitor";
                       if (deviceLower.includes("mac") || deviceLower.includes("darwin") || deviceLower.includes("laptop")) {
-                        deviceIcon = "laptop_mac";
+                        deviceIcon = "laptop";
                       } else if (deviceLower.includes("windows")) {
-                        deviceIcon = "desktop_windows";
+                        deviceIcon = "monitor";
                       } else if (deviceLower.includes("linux")) {
                         deviceIcon = "terminal";
                       } else if (deviceLower.includes("phone") || deviceLower.includes("android") || deviceLower.includes("ios") || deviceLower.includes("iphone")) {
@@ -1209,7 +1252,7 @@ export default function SettingsView({
                         >
                           <div className="flex items-center gap-3 min-w-0">
                             <div className={`size-9 rounded-[10px] flex items-center justify-center shrink-0 ${sess.is_current ? "bg-primary/14 text-primary" : "bg-elevated text-muted-foreground"}`}>
-                              <span className="material-symbols-outlined text-base">{deviceIcon}</span>
+                              <Icon name={deviceIcon} size={16} />
                             </div>
                             <div className="flex flex-col gap-0.75 min-w-0">
                               <div className="flex items-center gap-2 text-ui font-semibold text-foreground flex-wrap">
@@ -1218,8 +1261,8 @@ export default function SettingsView({
                                   <span className="text-2xs font-semibold py-0.5 px-1.75 rounded-full bg-success/14 text-success border border-success/30">{t("settings.sessions.currentDevice")}</span>
                                 )}
                               </div>
-                              <div className="flex items-center gap-3 text-label text-muted-foreground flex-wrap">
-                                {sess.ip_address && <span>{sess.ip_address}</span>}
+                              <div className="flex items-center gap-3 text-label text-muted-foreground font-mono flex-wrap">
+                                <span>IP: {sess.ip_address || "-"}</span>
                                 {sess.last_active_at && (
                                   <span>
                                     {t("settings.sessions.lastActive", {
@@ -1237,7 +1280,7 @@ export default function SettingsView({
                               onClick={() => void handleRevokeSession(sess.id)}
                               disabled={busy}
                             >
-                              <span className="material-symbols-outlined text-sm">logout</span>
+                              <Icon name="logout" size={14} />
                               <span>{busy ? t("settings.sessions.signingOut") : t("settings.sessions.signOut")}</span>
                             </button>
                           )}
@@ -1311,7 +1354,7 @@ export default function SettingsView({
                         onUpgradeToPro();
                       }}
                     >
-                      <span className="material-symbols-outlined text-sm">workspace_premium</span>
+                      <Icon name="award" size={14} />
                       <span>
                         {proActive
                           ? t("settings.users.extendPro")
@@ -1909,17 +1952,28 @@ export default function SettingsView({
                   {recoveryCode && (
                     <div className="mt-3 py-2.5 px-3 rounded-[10px] bg-background border border-primary/35 flex items-center justify-between gap-2.5 flex-wrap">
                       <code className="font-mono text-ui tracking-[0.04em] text-foreground select-text break-all">{recoveryCode}</code>
-                      <button
-                        type="button"
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-border-strong bg-elevated hover:bg-hover text-foreground text-label font-medium transition-colors cursor-pointer disabled:opacity-50"
-                        onClick={() => {
-                          navigator.clipboard.writeText(recoveryCode).catch(() => {});
-                          setRecoveryCopied(true);
-                          window.setTimeout(() => setRecoveryCopied(false), 1600);
-                        }}
-                      >
-                        <span className="material-symbols-outlined text-xs">content_copy</span> {recoveryCopied ? t("common.copied") : t("common.copy")}
-                      </button>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-border-strong bg-elevated hover:bg-hover text-foreground text-label font-medium transition-colors cursor-pointer disabled:opacity-50"
+                          onClick={() => {
+                            navigator.clipboard.writeText(recoveryCode).catch(() => {});
+                            setRecoveryCopied(true);
+                            window.setTimeout(() => setRecoveryCopied(false), 1600);
+                          }}
+                        >
+                          <Icon name="copy" size={12} /> {recoveryCopied ? t("common.copied") : t("common.copy")}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={recoveryDownloading}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-border-strong bg-elevated hover:bg-hover text-foreground text-label font-medium transition-colors cursor-pointer disabled:opacity-50"
+                          onClick={() => void handleDownloadRecoveryCode()}
+                        >
+                          <Icon name={recoveryDownloading ? "loader" : recoveryDownloaded ? "checkCircle" : "download"} size={12} className={recoveryDownloading ? "animate-spin" : ""} />
+                          <span>{recoveryDownloaded ? "Saved" : "Download"}</span>
+                        </button>
+                      </div>
                     </div>
                   )}
                 </div>
@@ -2111,7 +2165,7 @@ export default function SettingsView({
                         }
                       }}
                     >
-                      <span className="material-symbols-outlined text-sm">download</span>
+                      <Icon name="download" size={14} />
                       <span>{exportBusy ? t("settings.export.exporting") : t("settings.export.downloadBtn")}</span>
                     </button>
                     <button
@@ -2135,7 +2189,7 @@ export default function SettingsView({
                         }
                       }}
                     >
-                      <span className="material-symbols-outlined text-sm">content_copy</span>
+                      <Icon name="copy" size={14} />
                       <span>{t("settings.export.copyBtn")}</span>
                     </button>
                   </div>
@@ -2208,7 +2262,7 @@ export default function SettingsView({
                         }
                       }}
                     >
-                      <span className="material-symbols-outlined text-sm">upload</span>
+                      <Icon name="upload" size={14} />
                       <span>{t("settings.import.pickBtn")}</span>
                     </button>
                     {importData && (
@@ -2650,7 +2704,7 @@ export default function SettingsView({
                             }
                           }}
                         >
-                          <span className="material-symbols-outlined text-sm">upload</span>
+                          <Icon name="upload" size={14} />
                           <span>{importBusy ? t("settings.import.importing") : t("settings.import.importBtn")}</span>
                         </button>
                       </div>
@@ -2694,7 +2748,7 @@ export default function SettingsView({
                       onClick={() => void handleCheckUpdate()}
                       disabled={checking || downloading || installing}
                     >
-                      <span className={`material-symbols-outlined text-sm ${checking ? "animate-spin" : ""}`}>refresh</span>
+                      <Icon name="refresh" size={14} className={checking ? "animate-spin" : ""} />
                       <span>{checking ? t("settings.about.checking") : t("settings.about.checkUpdates")}</span>
                     </button>
                     {lastCheckedAt && (
@@ -2870,6 +2924,66 @@ export default function SettingsView({
         </div>
       </div>
 
+      <Dialog
+        open={Boolean(pendingSessionConfirm)}
+        onClose={() => {
+          if (!revokingId && !revokingAll) setPendingSessionConfirm(null);
+        }}
+        closeOnBackdrop={!revokingId && !revokingAll}
+        closeOnEscape={!revokingId && !revokingAll}
+        overlayClassName="z-[120] bg-black/70 backdrop-blur-xs"
+        className="w-full max-w-sm bg-surface border-border-strong rounded-xl shadow-2xl"
+      >
+        <DialogHeader className="px-5 py-3.5 bg-background border-border">
+          <div className="flex items-center gap-2.5">
+            <div className="size-8 rounded-lg bg-destructive/15 border border-destructive/30 text-destructive flex items-center justify-center shrink-0">
+              <Icon name="logout" size={16} />
+            </div>
+            <DialogTitle className="text-sm font-semibold text-foreground">
+              {pendingSessionConfirm?.type === "all"
+                ? t("settings.sessions.signOutAll") || "Sign Out All Other Devices"
+                : t("settings.sessions.signOut") || "Sign Out Session"}
+            </DialogTitle>
+          </div>
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={() => setPendingSessionConfirm(null)}
+            disabled={Boolean(revokingId) || revokingAll}
+            className="size-7 text-muted-foreground hover:text-foreground"
+            aria-label="Close"
+          >
+            <Icon name="x" size={14} />
+          </Button>
+        </DialogHeader>
+        <DialogBody className="p-5">
+          <p className="text-xs text-muted-foreground leading-relaxed m-0">
+            {pendingSessionConfirm?.type === "all"
+              ? t("settings.sessions.confirmSignOutAll") || "Are you sure you want to sign out all other devices?"
+              : t("settings.sessions.confirmSignOut") || "Are you sure you want to sign out this session?"}
+          </p>
+        </DialogBody>
+        <DialogFooter className="px-5 py-3 bg-background border-border gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setPendingSessionConfirm(null)}
+            disabled={Boolean(revokingId) || revokingAll}
+          >
+            {t("common.cancel") || "Cancel"}
+          </Button>
+          <Button
+            variant="destructive"
+            size="sm"
+            onClick={() => void handleConfirmSessionSignOut()}
+            disabled={Boolean(revokingId) || revokingAll}
+          >
+            {revokingId || revokingAll
+              ? t("settings.sessions.signingOut") || "Signing out..."
+              : t("settings.sessions.signOut") || "Sign Out"}
+          </Button>
+        </DialogFooter>
+      </Dialog>
       {toast && (
         <div className="fixed bottom-5 right-5 z-[60] max-w-sm w-full pointer-events-none select-none">
           <div
@@ -2878,9 +2992,7 @@ export default function SettingsView({
             }`}
           >
             <div className="flex items-center gap-2 min-w-0">
-              <span className="material-symbols-outlined text-base shrink-0">
-                {toast.type === "success" ? "check_circle" : "error"}
-              </span>
+              <Icon name={toast.type === "success" ? "checkCircle" : "alertCircle"} size={16} />
               <span className="text-xs font-medium text-foreground truncate">{toast.message}</span>
             </div>
             <button
@@ -2889,7 +3001,7 @@ export default function SettingsView({
               className="text-muted-foreground hover:text-foreground cursor-pointer shrink-0"
               aria-label="Dismiss notification"
             >
-              <span className="material-symbols-outlined text-sm">close</span>
+              <Icon name="x" size={14} />
             </button>
           </div>
         </div>
